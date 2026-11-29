@@ -22,13 +22,13 @@ Full market scan with sources: [research/market-2026-10-21.md](research/market-2
 
 ## What the source codebases have (useful for spikes and later integration)
 
-**Vibernt Assay** (`/Users/vid/cri-ci`):
+**Vibernt Assay** (`~/cri-ci`):
 - Its own suite: 5,135 declared tests in 511 files; Node suite 405–883 s per CI run on 2 vCPU, now 2 shards. 100 console test files with overlapping families (`ui-pipelines`, `-v2`, `-volt`); 61 files assert on source text.
 - A test-count guard (`scripts/test-counts.mjs`, `--accept-loss`) that blocks silent test deletion.
 - `npm run test:coverage` (Node built-in coverage), never run in CI. No priority labels; precedents `[fault:<id>]` titles and the `negative:` prefix.
 - Product test intelligence: per-test history (executions, fails, flips, durations, last failure), co-failure pairs, bisection, flakiness and quarantine, selection with holdout and a replay gate, sharding, a file-level test→source coverage map (`runner/tia_coverage.py`, `NODE_V8_COVERAGE` per test file, pytest-cov contexts, istanbul JSON).
 
-**CodeCrystal** (`/Users/vid/codecrystal`):
+**CodeCrystal** (`~/codecrystal`):
 - Python 1,587 tests (28% cover historical experiment scripts), hub-ts ~2,000 Vitest, web ~230, Rust 296. No coverage tooling; one unused `load` marker; CI runs the full pytest suite 12 times.
 - A static test↔code map: graph `tests` edges and `tests_for()` (98.7% precision on itself), learned `tested_by` links, `cri test` with local flaky and slow detection.
 - Agent test rules in the planner's `TEST_DESIGN` skill and language packs ("never edit, skip or weaken the acceptance tests").

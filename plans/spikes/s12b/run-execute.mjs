@@ -8,7 +8,7 @@ import { collectJest } from '../../../packages/cupel/src/collect/jest/index.mjs'
 import { linkVitestModules } from '../../../packages/cupel/test/vitest-modules.mjs';
 
 const repo = resolve(import.meta.dirname, '../../..');
-const vitestModules = '/Users/vid/codecrystal/hub-ts/node_modules';
+const vitestModules = `${process.env.HOME}/codecrystal/hub-ts/node_modules`;
 const jestModules = join(repo, '.scratch/jest-runtime/node_modules');
 export const python = join(repo, '.scratch/package-tools/runtime/bin/python');
 const pySrc = join(repo, 'packages/cupel-py/src');

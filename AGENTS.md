@@ -11,7 +11,7 @@ The plans in `plans/` are the source of truth. The locked decisions in `plans/DE
 - **Keep dependencies minimal.** Each one must be pinned to an exact version and justified in `plans/DECISIONS.md`. Prefer the Node and Python standard libraries.
 - **Never weaken a guardrail to make a test pass.** Every rule in the spec has a conformance case, including negative cases.
 - **Public GitHub source authorized (owner, 2026-10-26).** The owner approved making `Vibernt/cupel` public under MIT, satisfying L6's repository launch approval. Registry uploads to npm or PyPI, publishing releases/tags, and social posting still require separate explicit owner approval in chat. Packages retain `"private": true` (npm) and `Private :: Do Not Upload` (PyPI) until registry publication is authorized.
-- **Never modify `/Users/vid/cri-ci` or `/Users/vid/codecrystal`; only read them.** Do not run their deploy, publish or migration scripts. When a spike needs to change their files, use a scratch copy under `.scratch/`, which is git-ignored.
+- **Never modify `~/cri-ci` or `~/codecrystal`; only read them.** Do not run their deploy, publish or migration scripts. When a spike needs to change their files, use a scratch copy under `.scratch/`, which is git-ignored.
 - **Never read, print or commit secrets or credential files.**
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. PR descriptions end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - Do not use the Fable model for this work unless the owner asks.

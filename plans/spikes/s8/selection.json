@@ -4,7 +4,7 @@
     {
       "commit": "e785571074b8104df6073ad8ddcf864d5297d297",
       "subject": "Release integration: one user code and preset wording, Area › Page paths",
-      "author": "vidhatanand <vidhatanand@gmail.com>",
+      "author": "vidhatanand",
       "agentCoAuthor": true,
       "definitions": [
         {
@@ -32,7 +32,7 @@
     {
       "commit": "575005ecdc31bddfd052b1ee35bb6791085ce89e",
       "subject": "Connect a coding agent: first setup step and a shortcut on every screen",
-      "author": "vidhatanand <vidhatanand@gmail.com>",
+      "author": "vidhatanand",
       "agentCoAuthor": true,
       "definitions": [
         {
@@ -125,7 +125,7 @@
     {
       "commit": "c455ae43d0d3d8eedefda7766f5da4a723e2d733",
       "subject": "Agent connect: rate-limit namespace 4106, revoke tokens nobody collected",
-      "author": "vidhatanand <vidhatanand@gmail.com>",
+      "author": "vidhatanand",
       "agentCoAuthor": true,
       "definitions": [
         {
@@ -143,7 +143,7 @@
     {
       "commit": "dc6f3bc66cb76b57b680019f4fe93bb24e8bf685",
       "subject": "Agent connect: cri agent connect, a device-style approval for coding agents",
-      "author": "vidhatanand <vidhatanand@gmail.com>",
+      "author": "vidhatanand",
       "agentCoAuthor": true,
       "definitions": [
         {
@@ -246,7 +246,7 @@
     {
       "commit": "7ac1daf670ea1c8a8af464380c66dc71a6af639a",
       "subject": "Agent onboarding: docs tools over MCP and REST, Connect your coding agent",
-      "author": "vidhatanand <vidhatanand@gmail.com>",
+      "author": "vidhatanand",
       "agentCoAuthor": true,
       "definitions": [
         {
@@ -349,7 +349,7 @@
     {
       "commit": "d12d114959b169abe91a907bb97d5d29ddd4a927",
       "subject": "Console checks: stay under the API rate limit; drop heuristic false positives",
-      "author": "vidhatanand <vidhatanand@gmail.com>",
+      "author": "vidhatanand",
       "agentCoAuthor": true,
       "definitions": [
         {
@@ -362,7 +362,7 @@
     {
       "commit": "c8f95f57d4987f5788d94cb50c2fc307e36d08ed",
       "subject": "Pipelines: no Add runners button for a role that cannot add runners",
-      "author": "vidhatanand <vidhatanand@gmail.com>",
+      "author": "vidhatanand",
       "agentCoAuthor": true,
       "definitions": [
         {
@@ -375,7 +375,7 @@
     {
       "commit": "b9eee20e3e4b364f70b909446a5b818bc1be8236",
       "subject": "Console boot error: centred page with an h1, outside the shell grid",
-      "author": "vidhatanand <vidhatanand@gmail.com>",
+      "author": "vidhatanand",
       "agentCoAuthor": true,
       "definitions": [
         {
@@ -388,7 +388,7 @@
     {
       "commit": "76858f9467d66b1add4c95bd03324da7dd7e35ee",
       "subject": "Console: a principal that fails to load shows the error and a retry, not \"You do not have access\"",
-      "author": "vidhatanand <vidhatanand@gmail.com>",
+      "author": "vidhatanand",
       "agentCoAuthor": true,
       "definitions": [
         {
@@ -421,7 +421,7 @@
     {
       "commit": "d0185b2e5a278653547aa072c17b430f9d9af0bf",
       "subject": "Console checks: measure a page once it rendered, not while the loading skeleton shows",
-      "author": "vidhatanand <vidhatanand@gmail.com>",
+      "author": "vidhatanand",
       "agentCoAuthor": true,
       "definitions": [
         {

@@ -1,11 +1,12 @@
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 // Hosted CI prepares these dependency trees explicitly. Keep the maintainer's
 // read-only CodeCrystal trees as the local default so existing runs do not move.
 export function vitestModulePaths(env = process.env) {
   return {
-    v4: env.CUPEL_TEST_VITEST4_MODULES ?? '/Users/vid/codecrystal/hub-ts/node_modules',
-    v5: env.CUPEL_TEST_VITEST5_MODULES ?? '/Users/vid/codecrystal/web/node_modules',
+    v4: env.CUPEL_TEST_VITEST4_MODULES ?? join(homedir(), 'codecrystal/hub-ts/node_modules'),
+    v5: env.CUPEL_TEST_VITEST5_MODULES ?? join(homedir(), 'codecrystal/web/node_modules'),
   };
 }
 

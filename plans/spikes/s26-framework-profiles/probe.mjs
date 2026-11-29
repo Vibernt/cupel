@@ -16,11 +16,11 @@ const cases = [
     command: (root) => [join(root, 'node_modules/jest/bin/jest.js'), '--no-cache'] },
   { name: 'vitest-4.1.11', source: join(repo, 'spec/conformance/adapters/vitest'),
     files: ['package.json', 'vitest.config.mjs', 'src', 'tests'],
-    modules: '/Users/vid/codecrystal/hub-ts/node_modules',
+    modules: `${process.env.HOME}/codecrystal/hub-ts/node_modules`,
     command: (root) => [join(root, 'node_modules/vitest/vitest.mjs'), 'run'] },
   { name: 'vitest-5.0.1', source: join(repo, 'spec/conformance/adapters/vitest'),
     files: ['package.json', 'vitest.config.mjs', 'src', 'tests'],
-    modules: '/Users/vid/codecrystal/web/node_modules',
+    modules: `${process.env.HOME}/codecrystal/web/node_modules`,
     command: (root) => [join(root, 'node_modules/vitest/vitest.mjs'), 'run'] },
 ];
 const output = [];

@@ -20,7 +20,8 @@ if (!repo || ![...stages, 'all'].includes(requested)) {
   console.error(`usage: node bench/run.mjs <${repos.map((r) => r.name).join('|')}> <${[...stages, 'all'].join('|')}>`);
   process.exit(2);
 }
-if (repo.dir !== resolve('/Users/vid/cupel/.scratch/bench/repos', repo.name) || !existsSync(repo.dir)) {
+if (repo) repo.dir = resolve(benchDir, '..', repo.dir);
+if (repo.dir !== resolve(benchDir, '../.scratch/bench/repos', repo.name) || !existsSync(repo.dir)) {
   console.error(`repository path is missing or unexpected: ${repo.dir}`);
   process.exit(2);
 }

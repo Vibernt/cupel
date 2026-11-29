@@ -27,12 +27,12 @@ inventory and direct forbidden imports/operations. No original test was run.
 
 | Candidate | Existing test lane | Eligibility result |
 |---|---|---|
-| `/Users/vid/sweetdoc` | `npm test`: 19 core/integration `.test.mjs` files | Ineligible. The full lane directly imports `node:child_process` in core visual-evaluation and integration CLI/git-source tests; preview tests start a local server and use `fetch`. Selecting only core files would change the lane. |
-| `/Users/vid/experimets/stableeffect` | `test:js`: `node --test tests/lib.test.mjs` | Ineligible. One test file cannot yield a strict changed-file subset. |
-| `/Users/vid/maily/cli` | No test script | Ineligible. TypeScript/esbuild package, no configured Node unit lane. |
-| `/Users/vid/channelos` | `test`: Bash/Python smoke runner | Ineligible. No Node unit lane. |
-| `/Users/vid/experimets/theater` | `test`: Vitest | Ineligible. TypeScript/Vitest and npm dependencies. |
-| `/Users/vid/testvideo/qprep` | No test script | Ineligible. Only HyperFrames check/render scripts. |
+| Private project A | `npm test`: 19 core/integration `.test.mjs` files | Ineligible. The full lane directly imports `node:child_process` in core visual-evaluation and integration CLI/git-source tests; preview tests start a local server and use `fetch`. Selecting only core files would change the lane. |
+| Private project B | `test:js`: `node --test tests/lib.test.mjs` | Ineligible. One test file cannot yield a strict changed-file subset. |
+| Private project C | No test script | Ineligible. TypeScript/esbuild package, no configured Node unit lane. |
+| Private project D | `test`: Bash/Python smoke runner | Ineligible. No Node unit lane. |
+| Private project E | `test`: Vitest | Ineligible. TypeScript/Vitest and npm dependencies. |
+| Private project F | No test script | Ineligible. Only video check and render scripts. |
 
 The package script and direct-import evidence is available in the original
 read-only `package.json` and Sweetdoc test files. I did not read credential

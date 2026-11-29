@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const SCRATCH = process.env.CUPEL_SCRATCH ?? '/Users/vid/cupel/.scratch';
+export const SCRATCH = process.env.CUPEL_SCRATCH ?? `${process.env.HOME}/cupel/.scratch`;
 export const S9 = join(SCRATCH, 'out-s9');
 export const S6OUT = join(SCRATCH, 'out-s6');
 export const SUITES = {

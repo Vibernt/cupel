@@ -1,7 +1,7 @@
 [
   {
     "name": "n8n-mcp",
-    "dir": "/Users/vid/cupel/.scratch/bench/repos/n8n-mcp",
+    "dir": ".scratch/bench/repos/n8n-mcp",
     "language": "TypeScript",
     "runner": "vitest",
     "image": "node:22-bookworm",
@@ -26,7 +26,7 @@
   },
   {
     "name": "browser-tools-mcp",
-    "dir": "/Users/vid/cupel/.scratch/bench/repos/browser-tools-mcp",
+    "dir": ".scratch/bench/repos/browser-tools-mcp",
     "language": "TypeScript",
     "runner": "vitest",
     "image": "node:22-bookworm",
@@ -48,7 +48,7 @@
   },
   {
     "name": "apify-mcp-server",
-    "dir": "/Users/vid/cupel/.scratch/bench/repos/apify-mcp-server",
+    "dir": ".scratch/bench/repos/apify-mcp-server",
     "language": "TypeScript",
     "runner": "vitest",
     "image": "node:22-bookworm",
@@ -70,7 +70,7 @@
   },
   {
     "name": "locally-uncensored",
-    "dir": "/Users/vid/cupel/.scratch/bench/repos/locally-uncensored",
+    "dir": ".scratch/bench/repos/locally-uncensored",
     "language": "TypeScript",
     "runner": "vitest",
     "image": "cupel-bench-locally-uncensored:local",
@@ -94,7 +94,7 @@
   },
   {
     "name": "zotero-mcp",
-    "dir": "/Users/vid/cupel/.scratch/bench/repos/zotero-mcp",
+    "dir": ".scratch/bench/repos/zotero-mcp",
     "language": "Python",
     "runner": "pytest",
     "image": "python:3.13-bookworm",
@@ -132,7 +132,7 @@
   },
   {
     "name": "Skill_Seekers",
-    "dir": "/Users/vid/cupel/.scratch/bench/repos/Skill_Seekers",
+    "dir": ".scratch/bench/repos/Skill_Seekers",
     "language": "Python",
     "runner": "pytest",
     "image": "python:3.13-bookworm",
@@ -157,7 +157,7 @@
   },
   {
     "name": "github-mcp-server",
-    "dir": "/Users/vid/cupel/.scratch/bench/repos/github-mcp-server",
+    "dir": ".scratch/bench/repos/github-mcp-server",
     "language": "Go",
     "runner": "go",
     "image": "golang:1-bookworm",
@@ -184,7 +184,7 @@
   },
   {
     "name": "zeron",
-    "dir": "/Users/vid/cupel/.scratch/bench/repos/zeron",
+    "dir": ".scratch/bench/repos/zeron",
     "language": "Rust",
     "runner": "cargo",
     "image": "rust:1-bookworm",
@@ -205,7 +205,7 @@
   },
   {
     "name": "RazorConsole",
-    "dir": "/Users/vid/cupel/.scratch/bench/repos/RazorConsole",
+    "dir": ".scratch/bench/repos/RazorConsole",
     "language": "C#",
     "runner": "dotnet",
     "image": "mcr.microsoft.com/dotnet/sdk:9.0",
@@ -226,7 +226,7 @@
   },
   {
     "name": "activeagent",
-    "dir": "/Users/vid/cupel/.scratch/bench/repos/activeagent",
+    "dir": ".scratch/bench/repos/activeagent",
     "language": "Ruby",
     "runner": "minitest",
     "image": "ruby:3-bookworm",

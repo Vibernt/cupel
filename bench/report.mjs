@@ -6,7 +6,7 @@ import { auditComparison } from './evidence.mjs';
 import { renderDetails } from './report-details.mjs';
 
 const here = import.meta.dirname;
-const candidatePath = '/Users/vid/cupel/.scratch/bench/candidates.json';
+const candidatePath = join(here, '../.scratch/bench/candidates.json');
 const stages = ['install', 'baseline', 'report', 'guard-replay', 'plan-replay', 'all'];
 const safe = (value) => String(value ?? '—').replaceAll('|', '\\|').replaceAll('\n', ' ');
 const ms = (value) => Number.isFinite(value) ? `${(value / 1000).toFixed(2)} s` : '—';

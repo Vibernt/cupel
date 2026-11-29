@@ -83,7 +83,7 @@ The accepted full-protection scope remains the tested JS/TS/Python combinations.
 
 The owner approved private use with full guard and Jest, keeping selective PR
 execution experimental. The stable installed command is
-`/Users/vid/cupel/.scratch/cupel-install/node_modules/.bin/cupel`.
+`~/cupel/.scratch/cupel-install/node_modules/.bin/cupel`.
 Usage: [`docs/private-use.md`](../docs/private-use.md).
 
 Accepted handoff and artifact identities are recorded in

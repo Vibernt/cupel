@@ -10,14 +10,14 @@
       "parserHash": "29aee23c96018eb7064a0ff134320072419a96593a67a7b72b312b80900bed7b"
     },
     "control": {
-      "module": "/Users/vid/cupel/.scratch/s19/runtime-5vPupQ/control/packages/cupel/src/mutate/index.mjs",
+      "module": "~/cupel/.scratch/s19/runtime-5vPupQ/control/packages/cupel/src/mutate/index.mjs",
       "mutationSourceHash": "722a098548e747747a86e2a6cefea32472ed29dd1e439c7535a0d5ede4ee76df",
       "sourceHash": "c0ddbfac1c2452d176f28bba9c0c0079bd633f0dc05f426f591ab9503a82396c",
       "schemaHash": "1d8eec60a51a899e0802b02a87baf522471431f724d2559682e9b6e13bb3688a",
       "parserHash": "29aee23c96018eb7064a0ff134320072419a96593a67a7b72b312b80900bed7b"
     },
     "instrumented": {
-      "module": "/Users/vid/cupel/.scratch/s19/runtime-5vPupQ/instrumented/packages/cupel/src/mutate/index.mjs",
+      "module": "~/cupel/.scratch/s19/runtime-5vPupQ/instrumented/packages/cupel/src/mutate/index.mjs",
       "mutationSourceHash": "5f4e9bb5221278d3703d3ed0a4695aa8bc8c110724013dd7db9566b8f66062a2",
       "sourceHash": "524b55f21a50fe47eec8913de2afc22e3d9ab5f1eb405c92270607893f166083",
       "schemaHash": "1d8eec60a51a899e0802b02a87baf522471431f724d2559682e9b6e13bb3688a",

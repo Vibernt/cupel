@@ -20,7 +20,7 @@
     "tests": 1585,
     "skipped": 10,
     "failedInFinalRun": "tests/test_claude_launch_contract.py::test_owned_process_enforces_output_and_time_bounds (timing-bound, under load)",
-    "fallThroughToOriginal": "0 tests loaded code from /Users/vid/codecrystal/src (watched by the plugin)",
+    "fallThroughToOriginal": "0 tests loaded code from ~/codecrystal/src (watched by the plugin)",
     "plugin": { "restarts": 3171, "restartSeconds": 0.08, "writeSeconds": 0.19, "outputMB": 3.2, "bugFixed": "armed code objects were kept in a set (equality by value); a module loaded twice under two names was not recorded the second time; fixed by keying on id(). All numbers are from the fixed run (coverage-r3)" },
     "zeroUniqueTests": 891,
     "emptyOwnTests": 70,

@@ -2,12 +2,12 @@ You are a careful senior test reviewer judging test-retirement advice. Do not mo
 
 # Task: judge 48 "retire" suggestions (spike S6b)
 
-Cupel ran on Vibernt Assay's Node test suite. The snapshot is at /Users/vid/cupel/.scratch/assay-base, at HEAD 5a5a1313; treat it as read-only. Cupel advised retiring 48 tests under its strict rule. Each of these tests:
+Cupel ran on Vibernt Assay's Node test suite. The snapshot is at ~/cupel/.scratch/assay-base, at HEAD 5a5a1313; treat it as read-only. Cupel advised retiring 48 tests under its strict rule. Each of these tests:
 - is not critical, and passed;
 - has no line that no other test covers, confirmed by re-running it in its own process;
 - had every mutant on its own lines run (targeted mutation), and none of those mutants was caught by this test alone.
 
-The list is /Users/vid/cupel/.scratch/s6b/retire-48.json. Each entry gives:
+The list is ~/cupel/.scratch/s6b/retire-48.json. Each entry gives:
 - `unit`: the test id, `<file>::<full name>`, with ` > ` between describe levels;
 - `ownLines`;
 - `ownLineMutants`, `ownLineMutantsDetected` and `ownLineMutantsSurvived`;

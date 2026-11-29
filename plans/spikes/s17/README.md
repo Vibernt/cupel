@@ -61,12 +61,12 @@ run; there is no fallback to a different fixture or runner.
 ## Commands after the product source freezes
 
 ```sh
-node plans/spikes/s17/prepare.mjs /Users/vid/cupel/.scratch/s17/measure-final-node26
-/opt/homebrew/opt/node@22/bin/node plans/spikes/s17/prepare.mjs /Users/vid/cupel/.scratch/s17/measure-final-node22
-node plans/spikes/s17/compare.mjs check /Users/vid/cupel/.scratch/s17/measure-final-node26
-/opt/homebrew/opt/node@22/bin/node plans/spikes/s17/compare.mjs check /Users/vid/cupel/.scratch/s17/measure-final-node22
-node plans/spikes/s17/diagnostic.mjs /Users/vid/cupel/.scratch/s17/measure-final-node26
-node plans/spikes/s17/compare.mjs timing /Users/vid/cupel/.scratch/s17/measure-final-node26
+node plans/spikes/s17/prepare.mjs ~/cupel/.scratch/s17/measure-final-node26
+/opt/homebrew/opt/node@22/bin/node plans/spikes/s17/prepare.mjs ~/cupel/.scratch/s17/measure-final-node22
+node plans/spikes/s17/compare.mjs check ~/cupel/.scratch/s17/measure-final-node26
+/opt/homebrew/opt/node@22/bin/node plans/spikes/s17/compare.mjs check ~/cupel/.scratch/s17/measure-final-node22
+node plans/spikes/s17/diagnostic.mjs ~/cupel/.scratch/s17/measure-final-node26
+node plans/spikes/s17/compare.mjs timing ~/cupel/.scratch/s17/measure-final-node26
 ```
 
 The baseline, prepared inputs, full diagnostic outputs, and paired timing JSON
