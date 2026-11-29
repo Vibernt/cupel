@@ -241,5 +241,8 @@ Flutter support "anyway" (ahead of the plan's open decisions) and to try it on p
 code base and a Flutter mobile app; then to commit it and open a pull request (Vibernt/cupel#12, pushed with
 `--no-verify` on the owner's yes). Asked whether that makes a release, the owner chose to "prepare a 0.7.0 release
 candidate". That covers bumping the npm package to **0.7.0** (the Python collector stays 0.4.1), the release record,
-Dart and Flutter in the hosted CI, and the installed-package Dart smoke. Merging, tagging **v0.7.0** and a GitHub
-release are not yet approved; npm and PyPI publishing remain unapproved.
+Dart and Flutter in the hosted CI, and the installed-package Dart smoke. Then, asked about the earlier text still in git history, the owner approved (2026-11-30) rewriting the whole
+history to remove the maintainer's home-folder paths, private project names, a private product name and the author
+email (replaced by the GitHub no-reply address), force-pushing `main` and every tag and deleting the old branches;
+and approved merging this release, tagging **v0.7.0** and a GitHub release with the reproducible tarball. npm and
+PyPI publishing remain unapproved.
