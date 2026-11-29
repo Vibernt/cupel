@@ -5,7 +5,7 @@ Owner request: can Cupel work with Flutter and Dart code bases? A prototype answ
 `dart test` for Dart packages and `flutter test` for Flutter packages. It covers coverage collection, fault testing,
 docs, CI and acceptance. Target tier: **bounded preview**, like Go and Ruby (see [support](../docs/support.md)).
 
-## Status (2026-11-29): phases 1 to 5 built, ahead of the owner decisions
+## Status (2026-11-29): phases 1 to 5 and 7 built, phase 6 in the 0.7.0 release candidate; D29 recorded
 
 The owner asked to update the toolchains to the latest stable releases and to build it ("implement anyway"), then
 try it on public repositories. Decisions taken by default, as recommended below: the real Dart parser (analyzer),
