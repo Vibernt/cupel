@@ -5,6 +5,38 @@ Owner request: can Cupel work with Flutter and Dart code bases? A prototype answ
 `dart test` for Dart packages and `flutter test` for Flutter packages. It covers coverage collection, fault testing,
 docs, CI and acceptance. Target tier: **bounded preview**, like Go and Ruby (see [support](../docs/support.md)).
 
+## Status (2026-11-29): phases 1 to 5 built, ahead of the owner decisions
+
+The owner asked to update the toolchains to the latest stable releases and to build it ("implement anyway"), then
+try it on public repositories. Decisions taken by default, as recommended below: the real Dart parser (analyzer),
+one `dart` runner with Flutter detected, toolchains pinned to the latest stable (Dart 3.14.1, Flutter 3.50.1 with
+Dart 3.14.0, downloaded with checksums into `.scratch/tools`), bounded preview. What changed from the design below
+while building it:
+
+- **Line rule in the helper, not a JavaScript lexer.** The helper assigns every code token to the innermost probe
+  region and marks the lines holding its non-whitespace characters, so phase 1 merged into phase 2.
+- **Runtime identity:** `{ name: "dart", version: "3.14.1" }`, or `"3.14.0+flutter.3.50.1"` for Flutter, so one
+  runtime name drives mutation while guard (G1) still never compares toolchains.
+- **No separate wrapper file:** the hooks are installed by one call inserted first in each test file's own `main`
+  (a wrapper would change the suite path and lose `@Tags`); only the suite's own `main` installs, since a test file
+  may call another test file's `main` (found on PetitParser).
+- **Faults on type-narrowing code are not made.** Switching or negating an `is` test or a null comparison breaks
+  the promotion later code relies on; the switched build would not compile (found on PetitParser).
+- **Analysis errors are traced to sites** by marker-tracked spans, and a source whose switched build has an error no
+  fault explains falls back alone to individual builds.
+- **Faults run in parallel** in the switched build: the switch is read at run time (`--dart-define` for Flutter, the
+  environment for Dart), which took PetitParser from 71 to 200 faults in the same five minutes, with identical
+  answers on the 71 both runs had.
+- **Analytics off:** every `dart` / `flutter` call gets `--suppress-analytics` (and `--no-version-check`).
+- **Baselines are lazy:** each test file's switches-off baseline runs the first time a fault needs it (on wger,
+  baselining every covering file first used the whole budget).
+- **Not made:** faults on logging calls, swaps with an identity operand (`x * 1`), `negate-cond` where `cmp-flip`
+  or `remove-not` already covers the condition, and faults on a local `bool` that may carry a narrowing.
+- **Not done:** pub workspaces, hosted CI and the package smoke, Linux and Windows, brittleness and shapes, golden
+  tests marked apart, phase 8 (batched faults in one process).
+
+Results: [plans/results/2026-11-29-dart-real-repos.md](results/2026-11-29-dart-real-repos.md). Docs: [docs/dart.md](../docs/dart.md).
+
 ## What the prototype established
 
 - An external collector with no Cupel change already gives valid input. On the Dart fixture, `cupel report` ran and

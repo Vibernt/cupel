@@ -129,6 +129,11 @@ const COMMANDS = {
     options: { root: S, runs: S, tests: S, recheck: { type: 'string', multiple: true }, out: S },
     positionals: true,
   },
+  'collect-dart': {
+    usage: 'cupel collect-dart --root DIR [--runs N] [--tests GLOB] [--recheck UNIT…] [--out FILE]',
+    about: 'preview: collect Dart (dart test) or Flutter (flutter test) per-test coverage as cupel-spec/1 input',
+    options: { root: S, runs: S, tests: S, recheck: { type: 'string', multiple: true }, out: S },
+  },
   'collect-cargo': {
     usage: 'cupel collect-cargo --root DIR [--runs N] [--recheck UNIT…] [--out FILE] [-- cargo test args]',
     about: 'preview: collect Rust cargo test coverage as cupel-spec/1 input',
@@ -827,6 +832,23 @@ async function runCommand(argv, io) {
       if (o.runs !== undefined && (!/^[1-9][0-9]*$/.test(o.runs) || !Number.isSafeInteger(Number(o.runs)))) throw usage('--runs needs a positive safe integer');
       const { collectGo } = await import('../collect/go/index.mjs');
       const input = await collectGo({ root: resolve(io.cwd, o.root), runs: o.runs === undefined ? 2 : Number(o.runs), tests: o.tests, recheck: o.recheck ?? [], packages: parsed.positionals.length ? parsed.positionals : ['./...'], note: (message) => io.err(`cupel collect-go: ${message}\n`) });
+      if (o.out) writeJson(resolve(io.cwd, o.out), input);
+      else io.out(`${JSON.stringify(input, null, 2)}\n`);
+      return EXIT_OK;
+    }
+    if (cmd === 'collect-dart') {
+      const o = parsed.values;
+      if (!o.root) throw usage('collect-dart needs --root DIR');
+      if (parsed.positionals.length) throw usage('collect-dart takes no positional arguments');
+      if (o.runs !== undefined && (!/^[1-9][0-9]*$/.test(o.runs) || !Number.isSafeInteger(Number(o.runs)))) throw usage('--runs needs a positive safe integer');
+      const { collectDart, DartError } = await import('../collect/dart/index.mjs');
+      let input;
+      try {
+        input = await collectDart({ root: resolve(io.cwd, o.root), runs: o.runs === undefined ? 2 : Number(o.runs), tests: o.tests, recheck: o.recheck ?? [], log: (message) => io.err(`cupel collect-dart: ${message}\n`) });
+      } catch (error) {
+        if (error instanceof DartError) throw environment(`collect-dart: ${error.message}`);
+        throw error;
+      }
       if (o.out) writeJson(resolve(io.cwd, o.out), input);
       else io.out(`${JSON.stringify(input, null, 2)}\n`);
       return EXIT_OK;

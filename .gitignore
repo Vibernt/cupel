@@ -41,3 +41,6 @@ credentials*.json
 # benchmark artifacts (the placeholder remains tracked)
 bench/results/*
 !bench/results/.gitkeep
+
+# Dart and Flutter package state (fixtures are resolved in temporary copies)
+.dart_tool/

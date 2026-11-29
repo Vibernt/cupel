@@ -1,0 +1,97 @@
+{
+  "spec": "cupel-spec/1",
+  "kind": "input",
+  "runtime": {
+    "name": "dart"
+  },
+  "sources": {
+    "lib/calc.dart": {
+      "coverable": "2,4-12,14-16,18-21,23-29"
+    },
+    "lib/src/config.dart": {
+      "coverable": "4-6"
+    }
+  },
+  "tests": [
+    {
+      "id": "test/calc_test.dart::adds",
+      "file": "test/calc_test.dart",
+      "name": "adds",
+      "unit": "$absent",
+      "tags": [
+        "critical"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "test/calc_test.dart::clamp > keeps -5 in range",
+      "file": "test/calc_test.dart",
+      "name": "clamp > keeps -5 in range",
+      "unit": "test/calc_test.dart::clamp > keeps $x in range",
+      "status": "passed"
+    },
+    {
+      "id": "test/calc_test.dart::clamp > keeps 5 in range",
+      "file": "test/calc_test.dart",
+      "name": "clamp > keeps 5 in range",
+      "unit": "test/calc_test.dart::clamp > keeps $x in range",
+      "status": "passed"
+    },
+    {
+      "id": "test/calc_test.dart::clamp > keeps 50 in range",
+      "file": "test/calc_test.dart",
+      "name": "clamp > keeps 50 in range",
+      "unit": "test/calc_test.dart::clamp > keeps $x in range",
+      "status": "passed"
+    },
+    {
+      "id": "test/calc_test.dart::text > is even (wrong on purpose)",
+      "file": "test/calc_test.dart",
+      "unit": "$absent",
+      "status": "failed",
+      "name": "text > is even (wrong on purpose)"
+    },
+    {
+      "id": "test/calc_test.dart::text > later",
+      "file": "test/calc_test.dart",
+      "unit": "$absent",
+      "status": "skipped",
+      "name": "text > later"
+    },
+    {
+      "id": "test/calc_test.dart::text > shouts",
+      "file": "test/calc_test.dart",
+      "unit": "$absent",
+      "status": "passed",
+      "name": "text > shouts"
+    }
+  ],
+  "coverage": {
+    "granularity": "test",
+    "byTest": {
+      "test/calc_test.dart::adds": {
+        "lib/calc.dart": "2"
+      },
+      "test/calc_test.dart::clamp > keeps -5 in range": {
+        "lib/calc.dart": "4-7,12"
+      },
+      "test/calc_test.dart::clamp > keeps 5 in range": {
+        "lib/calc.dart": "4-5,8,11-12"
+      },
+      "test/calc_test.dart::clamp > keeps 50 in range": {
+        "lib/calc.dart": "4-5,8-10,12"
+      },
+      "test/calc_test.dart::text > shouts": {
+        "lib/calc.dart": "18-21"
+      },
+      "test/calc_test.dart::text > is even (wrong on purpose)": {
+        "lib/calc.dart": "14-16"
+      }
+    },
+    "setup": {
+      "test/calc_test.dart": {
+        "lib/src/config.dart": "4-6"
+      }
+    }
+  }
+}
