@@ -140,7 +140,7 @@ otherwise:
   pull-request guard.
 - **Reuse.** Answers whose code, tests and test inputs are unchanged are copied from the
   last run.
-- **One build for many faults.** Rust and Go compile many faults into one switchable
+- **One build for many faults.** Rust, Go and Dart compile many faults into one switchable
   build; Rust keeps it between runs, so an unchanged project starts in seconds.
 - **Slices for CI.** `mutate --plan` says how many machines each runner needs; Rust can
   prepare its build once and share it with every slice.
@@ -166,7 +166,7 @@ build in a verification run. Method and raw numbers: the
 | Rust (Cargo) | Preview | Yes | Yes | Yes, kept between runs | Yes | Fixtures; two real workspaces |
 | Go | Preview | Yes | Yes | Yes | Yes, guarded | Fixtures (Go 1.27.1) |
 | Ruby (Minitest) | Preview | Yes | Yes | Not needed | Not yet | Fixtures (MRI 4.0.7) |
-| Dart and Flutter (`dart test`, `flutter test`) | Preview | Yes | Yes | Yes | Yes | Fixtures; two real repositories (Dart 3.14.1, Flutter 3.50.1, macOS) |
+| Dart and Flutter (`dart test`, `flutter test`) | Preview | Yes | Yes | Yes | Yes | Fixtures; two real repositories (Dart 3.14.1, Flutter 3.50.1); Linux and macOS, refused on Windows |
 | Worker code in workerd | Preview | Yes | Not verified | Not needed | Not verified | A private Workers codebase |
 
 *Core* runs the full guard with installed acceptance; a *preview* is bounded to the

@@ -37,7 +37,10 @@ function run(exe, args, options = {}) {
 }
 
 /** The toolchain for `root`: executables, exact versions, and the runtime identity inputs record (G1, K15). */
-export function toolchain(root, env = process.env) {
+export function toolchain(root, env = process.env, platform = process.platform) {
+  // POSIX-only in this release: on Windows `flutter` is a .bat that runs only through cmd.exe, whose quoting breaks
+  // the test-name patterns fault runs pass, so faults would read as survived. Refused rather than misreported.
+  if (platform === 'win32') refuse('the Dart and Flutter runner is POSIX-only in this release (Linux and macOS); it refuses on Windows');
   const { name, flutter } = pubspec(root);
   if (flutter) {
     const exe = env.CUPEL_FLUTTER || 'flutter';
