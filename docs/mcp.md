@@ -1,7 +1,7 @@
 # Local MCP server
 
 The [support matrix](support.md) defines **JS/TS/Python core full guard**,
-**bounded Go/Ruby/Rust preview**, and **experimental selective PR**
+**bounded Go/Ruby/Rust/Dart preview**, and **experimental selective PR**
 commands outside the supported first release. Exact runtime limits and pending
 acceptance gates apply equally to source and installed entry points.
 

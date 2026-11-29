@@ -1,7 +1,7 @@
 # CLI reference
 
 The [support matrix](support.md) defines **JS/TS/Python core full guard**,
-**bounded Go/Ruby/Rust preview**, and **experimental selective PR**
+**bounded Go/Ruby/Rust/Dart preview**, and **experimental selective PR**
 commands outside the supported first release. Exact runtime limits and pending
 acceptance gates apply equally to source and installed entry points.
 
@@ -32,6 +32,7 @@ so `--json` prints exactly the engine's report (`spec/schemas/report.schema.json
 | `cupel validate <file>` | Checks an input, report or config against the spec schemas |
 | `cupel conformance --adapter "<command>" [--fixtures <dir>]` | Runs an adapter in each fixture of `spec/conformance/adapters/` and matches its output against `expected.json` |
 | `cupel collect-go --root DIR [--runs N] [--recheck UNIT…] [--out FILE] [-- packages…]` | Collects [Go](go.md) tests into `cupel-spec/1` input; default package pattern `./...` |
+| `cupel collect-dart --root DIR [--runs N] [--tests GLOB] [--recheck UNIT…] [--out FILE]` | Collects [Dart and Flutter](dart.md) tests (`dart test`, or `flutter test` for a Flutter package) into `cupel-spec/1` input by instrumenting a scratch copy; Linux and macOS (refuses on Windows) |
 | `cupel collect-cargo --root DIR [--runs N] [--recheck UNIT…] [--out FILE] [-- cargo test args]` | Collects [Rust](rust.md) tests with isolated LLVM coverage |
 | `cupel collect-node [--root DIR] [--out FILE] [--junit FILE] [--runs N] [--shard I/N \| --tests FILE ...] [-- <node test flags>...]` | Runs node:test as the CI test step and writes complete collection input; default one run |
 | `cupel merge-inputs <shard.json...> --out FILE [--json]` | Validates and merges all disjoint shards of one suite |
