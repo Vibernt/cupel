@@ -35,7 +35,7 @@ inventory and direct forbidden imports/operations. No original test was run.
 | Private project F | No test script | Ineligible. Only video check and render scripts. |
 
 The package script and direct-import evidence is available in the original
-read-only `package.json` and Sweetdoc test files. I did not read credential
+read-only `package.json` and private project A's test files. I did not read credential
 files, clone repositories, install dependencies, or execute original tests.
 
 ## One public follow-up
