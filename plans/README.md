@@ -17,6 +17,7 @@ and [the documentation index](../docs/README.md) for usage.
 | [RELEASE-READINESS.md](RELEASE-READINESS.md) | Acceptance status and remaining limits |
 | [RUNNER-COMPLETION.md](RUNNER-COMPLETION.md) | Runner evidence and selective-execution boundaries |
 | [PERFORMANCE-FLOW.md](PERFORMANCE-FLOW.md) | Reuse, measurement and deferred optimization decisions |
+| [DART.md](DART.md) | Plan for Dart and Flutter support (instrumented coverage, fault testing), from spike S27 |
 | [results/](results/) | Dated acceptance and benchmark audits |
 | [spikes/](spikes/) | Reproducible research methods, raw results and refusals |
 

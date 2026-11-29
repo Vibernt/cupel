@@ -2,6 +2,7 @@ import { pythonPackageSmoke } from './python-package-smoke.mjs';
 import { jestPackageSmoke } from './jest-package-smoke.mjs';
 import { rubyPackageSmoke } from './ruby-package-smoke.mjs';
 import { goPackageSmoke } from './go-package-smoke.mjs';
+import { dartPackageSmoke } from './dart-package-smoke.mjs';
 import { prPackageSmoke } from './pr-package-smoke.mjs';
 import { rustPackageSmoke } from './rust-package-smoke.mjs';
 import { createSmokeWorkspace } from './smoke-workspace.mjs';
@@ -63,13 +64,13 @@ test('npm tarball installs offline and runs CLI, guard, and MCP smoke checks', (
     'package/schemas/pr-result.schema.json', 'package/src/pr/request.mjs',
     'package/LICENSE', 'package/NOTICE',
     'package/ruby/bin/cupel-ruby', 'package/ruby/lib/cupel/runner.rb',
-    'package/src/mutate-go/ast-helper/main.go']) {
+    'package/src/mutate-go/ast-helper/main.go', 'package/dart/cupel_dart_helper.dart']) {
     assert.ok(archive.includes(asset), `tarball is missing ${asset}`);
   }
   const manifest = JSON.parse(readFileSync(join(PACKAGE, 'package.json'), 'utf8'));
   assert.equal(manifest.private, true);
   assert.equal(manifest.license, 'MIT');
-  assert.equal(manifest.version, '0.6.0');
+  assert.equal(manifest.version, '0.7.0');
   for (const legalFile of ['LICENSE', 'NOTICE']) {
     assert.deepEqual(readFileSync(join(PACKAGE, legalFile)), readFileSync(join(ROOT, legalFile)), `${legalFile} copy drifted`);
   }
@@ -137,6 +138,7 @@ test('npm tarball installs offline and runs CLI, guard, and MCP smoke checks', (
     jest: jestPackageSmoke({ root: ROOT, scratch: SCRATCH, bin, checked }),
     ruby: rubyPackageSmoke({ scratch: SCRATCH, bin, checked }),
     go: goPackageSmoke({ root: ROOT, scratch: SCRATCH, bin, checked }),
+    dart: dartPackageSmoke({ root: ROOT, scratch: SCRATCH, bin, checked }),
     rust: rustPackageSmoke({ root: ROOT, scratch: SCRATCH, bin, checked }),
     pr: prPackageSmoke({ scratch: SCRATCH, bin, checked,
       nodePath: process.env.CUPEL_PR_NODE ?? process.execPath }),

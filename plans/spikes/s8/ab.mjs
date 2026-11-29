@@ -9,8 +9,8 @@ import { checked, definitionsFromDiff, lineCount, matchIds, run, shQuote, usageF
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cupelRoot = resolve(here, '../../..');
-const assay = '~/cupel/.scratch/assay-base';
-const experiments = '~/cupel/.scratch/s8';
+const assay = `${process.env.HOME}/cupel/.scratch/assay-base`;
+const experiments = `${process.env.HOME}/cupel/.scratch/s8`;
 const node = '/opt/homebrew/bin/node';
 const cupel = join(cupelRoot, 'packages/cupel/bin/cupel.mjs');
 const tasks = JSON.parse(readFileSync(join(here, 'tasks.json'), 'utf8'));
@@ -42,7 +42,7 @@ function commandFile(dir, arm) {
   const args = ['codex', 'exec', '-C', shQuote(dir)];
   if (arm === 'cupel') {
     args.push('-c', shQuote('mcp_servers.cupel.command="/opt/homebrew/bin/node"'));
-    args.push('-c', shQuote(`mcp_servers.cupel.args=["~/cupel/packages/cupel/bin/cupel.mjs","mcp","--root","${dir}"]`));
+    args.push('-c', shQuote(`mcp_servers.cupel.args=["${process.env.HOME}/cupel/packages/cupel/bin/cupel.mjs","mcp","--root","${dir}"]`));
   }
   args.push('--approve-for-me', '--json', '-');
   const line = args.join(' ');

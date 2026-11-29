@@ -3,9 +3,11 @@
 The documentation is also published at **[vibernt.github.io/cupel](https://vibernt.github.io/cupel/)**.
 Start with the [README](../README.md) for what Cupel does and a first run. The
 [support matrix](support.md) is the contract: core JS/TS/Python ordinary full guard,
-bounded Go, Ruby and Rust previews, the workerd preview, and experimental selection
+bounded Go, Ruby, Rust and [Dart and Flutter](dart.md) previews, the workerd preview, and experimental selection
 outside the supported first release. What each version adds and what was verified is
-in the release records, newest first: [0.5.0](../plans/results/2026-11-25-0.5.0-release.md),
+in the release records, newest first: [0.7.0](../plans/results/2026-11-29-0.7.0-release.md),
+[0.6.0](../plans/results/2026-11-27-0.6.0-release.md), [0.5.1](../plans/results/2026-11-26-0.5.1-release.md),
+[0.5.0](../plans/results/2026-11-25-0.5.0-release.md),
 [0.4.0](../plans/results/2026-11-23-0.4.0-release.md), [0.3.0](../plans/results/2026-11-23-0.3.0-release.md),
 [0.2.0](../plans/results/2026-11-23-0.2.0-candidate.md).
 
@@ -27,7 +29,7 @@ in the release records, newest first: [0.5.0](../plans/results/2026-11-25-0.5.0-
 ## Runners
 
 - Core: [Jest](jest.md), [Vitest](vitest.md), [Python/pytest](python.md); `node:test` uses the [CLI](cli.md) and [config](extending/config.md); [loaders and JSX](node.md).
-- Bounded previews: [Go](go.md), [Ruby/Minitest](ruby.md), [Rust/Cargo](rust.md). Each page retains its exact restrictions.
+- Bounded previews: [Go](go.md), [Ruby/Minitest](ruby.md), [Rust/Cargo](rust.md), [Dart and Flutter](dart.md). Each page retains its exact restrictions.
 - Preview: [Worker code in workerd](workerd.md), per-test coverage of Worker code that node:test tests run in workerd.
 
 ## Extensions

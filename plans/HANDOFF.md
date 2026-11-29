@@ -6,7 +6,7 @@ Updated 2026-11-24. Read this first when picking the work up again; then
 
 ## Current state
 
-- **Version:** npm package `@vibernt/cupel` **0.6.0**, Python collector `vibernt-cupel` **0.4.1**.
+- **Version:** npm package `@vibernt/cupel` **0.7.0**, Python collector `vibernt-cupel` **0.4.1**.
 - **`main`:** merge of Vibernt/cupel#4 (the README and diagrams). Tags `v0.1.0`–`v0.4.0`. GitHub releases with the npm tarball for
   `v0.3.0` and `v0.4.0`; the asset's SHA-256 is in each release note and record.
 - **Not published to npm or PyPI.** npm keeps `"private": true` and Python `Private :: Do Not Upload`; any registry
@@ -24,6 +24,7 @@ Updated 2026-11-24. Read this first when picking the work up again; then
 | 0.5.0 | Rust build sessions in the per-user cache with reuse of unmutated passes (D24); opt-in whole-function variants and verify mode (D25); `mutate --prepare` CI slices, `sessionEnvIgnore` (D26); likely catchers first in every runner (D27); Go covering-only selection, stop after two and a switched build; Ruby stop after two (D28); Python collector 0.4.0 | [0.5.0](results/2026-11-25-0.5.0-release.md) |
 | 0.5.1 | Runners sharing a source combine their mutant rows (issue 7, K14); hosted CI setup fixes | [0.5.1](results/2026-11-26-0.5.1-release.md) |
 | 0.6.0 | node:test measures JSX and TypeScript a project loader runs (source maps) and tests their faults through the loader with a run proof; `.ts` faults under a loader no longer falsely caught; sources a runner cannot measure listed apart and counted in reports; `.d.ts` files are not sources (issue 9, K1, K2, K6, K14, R3); hosted CI green on Linux, macOS and Windows; Python collector 0.4.1 | [0.6.0](results/2026-11-27-0.6.0-release.md) |
+| 0.7.0 | Dart and Flutter runner, bounded preview (D29): coverage by instrumenting a scratch copy, per test in one process; fault testing in one switched build checked by resolved analysis, covering tests only, parallel workers; detected from `pubspec.yaml`; `cupel collect-dart` | [0.7.0](results/2026-11-29-0.7.0-release.md) |
 | README | Rewritten for 0.4.0; diagrams are code (Fire components) rendered by `scripts/render-readme-art.mjs` | [docs/assets/README.md](../docs/assets/README.md) |
 
 ## Decisions to know (details in DECISIONS.md)
@@ -37,6 +38,8 @@ Updated 2026-11-24. Read this first when picking the work up again; then
   fits 10 minutes, else ⌈time ÷ (target − startup)⌉ slices per runner, at most 20.
 - **D24–D28** (0.5.0) Rust sessions in the user cache, reuse only when nothing changed; variants opt-in with
   verify mode; prepared CI slices; likely catchers first from inputs only; Go switched build and Go/Ruby stop rules.
+- **D29** (0.7.0) Dart and Flutter: one `dart` runner, instrumented coverage, analyzer 14.x helper, one switched
+  build; POSIX-only; Dart counts as compiled for reuse.
 - **D23** Guard's head stops at the first catch; such input (`mutation.catches: "first"`) is refused everywhere
   except as guard's head (I6).
 - Throughout: Cupel never changes or deletes the assessed project's tests or code and never advises deleting a test.
@@ -51,6 +54,7 @@ Updated 2026-11-24. Read this first when picking the work up again; then
 | Python | `packages/cupel-py/src/vibernt_cupel/mutation_run.py`, `mutant.py` (early stop, plan, `only`, `durationMs`) |
 | CLI | `packages/cupel/src/cli/`: `collect.mjs` (mutate/confirm wrappers, reuse, runner parts), `main.mjs`, `collection-commands.mjs` (`mutate`, `merge-mutations`), `shard.mjs` (rule, assignment, merge) |
 | workerd | `packages/cupel/src/collect/node/workerd.mjs`, `workerd-ranges.mjs` |
+| Dart and Flutter | `packages/cupel/dart/cupel_dart_helper.dart` (analyzer helper: probes, fault sites, checks), `src/collect/dart/` (toolchain, instrument, run, scratch copy), `src/mutate-dart/` (render, switched build, fault runs) |
 
 ## How to test
 
@@ -65,6 +69,11 @@ Updated 2026-11-24. Read this first when picking the work up again; then
 - Go 1.27.1 (go.dev archive, checked against its published SHA-256) and Ruby 4.0.7 (built from the ruby-lang.org
   tarball, which bundles Minitest 6.0.0) can live under `.scratch/tools/` (ignored by git); put their `bin` first on
   `PATH` with `CUPEL_REQUIRE_NATIVE_MUTATION=1` to run the live Go and Ruby tests instead of skipping them.
+
+- Dart 3.14.1 and Flutter 3.50.1 (dart.dev and flutter.dev archives, checked against their published SHA-256) can
+  live under `.scratch/tools/`; set `CUPEL_DART` and `CUPEL_FLUTTER` to them and `CUPEL_REQUIRE_DART=1` to run the
+  Dart tests instead of skipping. Their fixtures resolve with `pub get --offline`, so fetch each fixture's locked
+  packages once (`dart pub get` in a copy of `spec/conformance/adapters/dart`, `flutter pub get` for `flutter`).
 
 ## How to release (owner approval each time)
 
@@ -84,7 +93,8 @@ Keep private projects' names, paths and findings out of this public repository; 
 ## Open items
 
 - Go fault testing, the restricted Rust backend and the experimental Node PR profile on Windows (POSIX-only; they
-  refuse there). Everything else runs in the hosted CI on Linux, macOS and Windows from 0.6.0.
+  refuse there), and the Dart and Flutter runner (it refuses there). Everything else runs in the hosted CI on Linux,
+  macOS and Windows from 0.6.0.
 - A timed cargo-mutants run on the same input as the 0.4.0 Rust measurements (the 3-hour figure is an estimate).
 - Slices on a real CI system; sharing one switched Rust build between slices (each slice builds its own today).
 - Worker code bundled or compiled from TypeScript: map through source maps (now reported as not measured);
@@ -93,4 +103,6 @@ Keep private projects' names, paths and findings out of this public repository; 
 - In the switched Rust build, a faster switch check (time-budget tests currently fall back to per-fault builds) and
   regrouping operator faults rendered exactly (they get their own build today).
 - Real-repository acceptance as a recorded gate for Rust and workerd.
+- Dart and Flutter: several faults per test process (plan phase 8; Flutter costs about 10 s per process), pub
+  workspaces, `integration_test` and web tests, analyzer majors other than 14 (`plans/DART.md`).
 - npm and PyPI publication: not approved.

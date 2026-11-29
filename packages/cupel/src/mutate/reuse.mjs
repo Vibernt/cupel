@@ -26,10 +26,12 @@ const SKIP_DIRS = new Set(['.git', '.hg', '.svn', 'node_modules', 'target', '.cu
 const OWN_DIRS = new Set(['.cupel', '.scratch']);
 const ENV_KEYS = ['NODE_OPTIONS', 'NODE_ENV', 'NODE_PATH', 'PYTHONPATH', 'PYTHONHASHSEED', 'PYTHONOPTIMIZE',
   'PYTHONWARNINGS', 'PYTEST_ADDOPTS', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTDOCFLAGS', 'CARGO_BUILD_RUSTFLAGS',
-  'GOFLAGS', 'GOOS', 'GOARCH', 'CGO_ENABLED', 'RUBYOPT', 'CI', 'TZ', 'LANG', 'LC_ALL'];
+  'GOFLAGS', 'GOOS', 'GOARCH', 'CGO_ENABLED', 'RUBYOPT', 'DART_VM_OPTIONS', 'FLUTTER_ROOT', 'PUB_CACHE', 'CI', 'TZ',
+  'LANG', 'LC_ALL'];
 // Languages whose compiler copies code across files (constants, macros, generics, inlining):
-// coverage cannot say which sources a test depends on, so every source is part of the basis.
-const COMPILED = /\.(rs|go|c|cc|cpp|h|hpp)$/;
+// coverage cannot say which sources a test depends on, so every source is part of the basis. Dart's constants
+// (const values, enums) run no probe and are folded into the code that uses them.
+const COMPILED = /\.(rs|go|dart|c|cc|cpp|h|hpp)$/;
 // What the installed dependencies are, read from the package managers' own records.
 const DEPENDENCY_RECORDS = ['node_modules/.package-lock.json', 'node_modules/.modules.yaml', 'node_modules/.yarn-state.yml',
   'node_modules/.yarn-integrity'];

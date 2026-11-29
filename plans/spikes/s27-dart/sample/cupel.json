@@ -1,0 +1,6 @@
+{
+  "spec": "cupel-spec/1",
+  "scope": { "include": ["lib/**"] },
+  "tiers": { "critical": ["lib/calc.dart"] },
+  "runners": { "dart": { "collector": "node ../collector.mjs" } }
+}

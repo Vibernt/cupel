@@ -1,0 +1,7 @@
+name: sample
+publish_to: none
+environment:
+  sdk: ^3.5.0
+dev_dependencies:
+  test: ^1.25.8
+  coverage: ^1.14.1

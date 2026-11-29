@@ -31,6 +31,7 @@ jobs:
       CUPEL_REQUIRE_PACKAGE_SMOKE: '1'
       CUPEL_REQUIRE_RUBY_SMOKE: '1'
       CUPEL_REQUIRE_GO_SMOKE: '1'
+      CUPEL_REQUIRE_DART: '1'
     defaults:
       run:
         shell: bash
@@ -69,6 +70,33 @@ jobs:
           ruby-version: '4.0.7'
       - name: Verify Minitest 6.0.0
         run: ruby -e 'require "minitest"; abort Minitest::VERSION unless Minitest::VERSION == "6.0.0"; puts Minitest::VERSION'
+
+      # Flutter first: its bin also holds a dart, and setup-dart's 3.14.1 goes ahead of it on PATH. The Dart runner is
+      # POSIX-only (it refuses on Windows), so Windows installs neither.
+      - name: Prepare Flutter 3.50.1
+        if: runner.os != 'Windows'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Prepare Dart 3.14.1
+        if: runner.os != 'Windows'
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.14.1'
+      - name: Warm the pub cache for the Dart and Flutter fixtures
+        if: runner.os != 'Windows'
+        # Cupel never runs pub get; its tests resolve the fixtures with `pub get --offline` from this cache. Each fixture's
+        # pubspec.lock pins what is fetched (package:test 1.33.0, analyzer 14.7.0).
+        run: |
+          dart --disable-analytics
+          flutter --suppress-analytics --no-version-check config --no-analytics
+          for fixture in dart flutter; do
+            cp -R "spec/conformance/adapters/$fixture" "$RUNNER_TEMP/warm-$fixture"
+          done
+          (cd "$RUNNER_TEMP/warm-dart" && dart --suppress-analytics pub get)
+          (cd "$RUNNER_TEMP/warm-flutter" && flutter --suppress-analytics --no-version-check pub get)
 
       - name: Prepare Python 3.14
         uses: actions/setup-python@v6
@@ -141,6 +169,10 @@ jobs:
             rustc --version
             cargo --version
             "$CUPEL_CARGO_MUTANTS" mutants --version
+            if [ "$RUNNER_OS" != Windows ]; then
+              dart --suppress-analytics --version
+              flutter --suppress-analytics --no-version-check --version
+            fi
           } 2>&1 | tee .scratch/ci-output/toolchains.log
 
       - name: Check repository rules

@@ -40,6 +40,7 @@
 | D26 | **Prepared CI slices.** `mutate --prepare` sets up the whole plan once; a slice of a session prepared for the same project content and whole plan sets up as the preparation did, so its builds are no-ops and its passes are reused; a moved session is refused. Fault numbers cover the whole scope so every slice renders the same sources | 2026-11-25 |
 | D27 | **Likely catchers first, from inputs only.** In every runner a fault tries the tests that caught it in the previous input, then tests of its own source file, then the input order. Measured times of the run never decide order. Order changes credits before the stop rule and can turn a timed-out fault into a caught one (both detected), never a detected fault into an unnoticed one (on the private workspace: fault tests -54%, identical statuses) | 2026-11-25 |
 | D28 | **Go joins the runners' rules and gets a switched build.** Covering packages and tests only, stop after two catching packages, reuse only when the basis holds every test file Go compiles; whole-function variants through `-overlay` with a switches-off check per package and individual builds as fallback. Ruby stops after two catches; its reuse stays off until the basis identifies installed gems and Bundler settings | 2026-11-25 (owner) |
+| D29 | **Dart and Flutter: one `dart` runner on instrumented coverage and the analyzer.** The VM's coverage misses statement lines (S27), so a scratch copy is instrumented with probes from a helper on `package:analyzer` 14.x resolved from the project or the Flutter SDK, never downloaded; a package depending on the Flutter SDK runs `flutter test`. Faults live in one switched build checked by resolved analysis, with individual builds per source as fallback; faults on type-narrowing code, logging calls and identity arithmetic are not made. Dart counts as compiled for reuse (constants fold across files, so every Dart source is in the basis). POSIX-only: on Windows it refuses, since `flutter.bat` needs cmd.exe, whose quoting breaks fault runs' test-name patterns. Pinned to the latest stable at the time (Dart 3.14.1, Flutter 3.50.1); bounded preview (`plans/DART.md`) | 2026-11-29 (owner: "implement anyway", "Update to latest"; parser and one runner as recommended) |
 | D8 | **Jest is required before release**, alongside node:test, Vitest and pytest. A working collector, real-runtime tests, mutation/guard integration and the PR safety cases must be verified before claiming Jest support. Other languages retain their separate real-repository acceptance gates | 2026-10-25 (owner) |
 
 ## Historical implementation progression (through 2026-10-25)
@@ -232,3 +233,16 @@ Asked why the hosted CI had never passed, the owner said to create the tool lock
 lockfiles and the Linux, macOS and Windows fixes in this release, and the Python collector **0.4.1** they required
 (other-drive files, safe opens and timeouts on Windows). The owner also asked for the parallel session's pirates
 require-hook test to be included ("Yes, include it").
+
+## Owner v0.7.0 release candidate request (2026-11-29)
+
+The owner asked to update the Dart and Flutter toolchains to the latest stable releases, to implement Dart and
+Flutter support "anyway" (ahead of the plan's open decisions) and to try it on public repositories, a regular Dart
+code base and a Flutter mobile app; then to commit it and open a pull request (Vibernt/cupel#12, pushed with
+`--no-verify` on the owner's yes). Asked whether that makes a release, the owner chose to "prepare a 0.7.0 release
+candidate". That covers bumping the npm package to **0.7.0** (the Python collector stays 0.4.1), the release record,
+Dart and Flutter in the hosted CI, and the installed-package Dart smoke. Then, asked about the earlier text still in git history, the owner approved (2026-11-30) rewriting the whole
+history to remove the maintainer's home-folder paths, private project names, a private product name and the author
+email (replaced by the GitHub no-reply address), force-pushing `main` and every tag and deleting the old branches;
+and approved merging this release, tagging **v0.7.0** and a GitHub release with the reproducible tarball. npm and
+PyPI publishing remain unapproved.

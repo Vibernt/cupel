@@ -1,0 +1,40 @@
+{
+  "spec": "cupel-spec/1",
+  "kind": "input",
+  "runtime": {
+    "name": "dart"
+  },
+  "sources": {
+    "lib/flutter_sample.dart": {
+      "coverable": "3,8,13-17,20-25"
+    }
+  },
+  "tests": [
+    {
+      "id": "test/flutter_sample_test.dart::doubles",
+      "file": "test/flutter_sample_test.dart",
+      "name": "doubles",
+      "unit": "$absent",
+      "status": "passed"
+    },
+    {
+      "id": "test/flutter_sample_test.dart::tapping counts",
+      "file": "test/flutter_sample_test.dart",
+      "name": "tapping counts",
+      "unit": "$absent",
+      "status": "passed"
+    }
+  ],
+  "coverage": {
+    "granularity": "test",
+    "byTest": {
+      "test/flutter_sample_test.dart::doubles": {
+        "lib/flutter_sample.dart": "3"
+      },
+      "test/flutter_sample_test.dart::tapping counts": {
+        "lib/flutter_sample.dart": "3,8,13-17,20-25"
+      }
+    },
+    "setup": {}
+  }
+}
