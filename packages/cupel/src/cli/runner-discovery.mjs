@@ -37,6 +37,10 @@ function hasPytestTests(root) {
   return visit(root);
 }
 
+function hasDartTests(dir) {
+  return existsSync(dir) && hasFiles(dir, (name) => name.endsWith('_test.dart'));
+}
+
 function hasRubyTests(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith('.')) continue;
@@ -80,6 +84,7 @@ export function detectRunners(root, cfg) {
   if (javascript.some(({ text }) => /\bnode:test\b/.test(text) || (!vitest && !jest && !/\b(?:vitest|@playwright\/test|@jest\/globals|mocha)\b/.test(text)))) names.push('node');
   if (hasPytestTests(root)) names.push('pytest');
   if (existsSync(join(root, 'go.mod')) && hasGoTests(root)) names.push('go');
+  if (existsSync(join(root, 'pubspec.yaml')) && hasDartTests(join(root, 'test'))) names.push('dart');
   if (existsSync(join(root, 'Gemfile')) && existsSync(join(root, 'test')) && hasRubyTests(join(root, 'test'))) names.push('minitest');
   if (existsSync(join(root, 'Cargo.toml')) || existsSync(join(root, 'src-tauri', 'Cargo.toml'))) {
     if (hasRustTests(root)) names.push('cargo');

@@ -13,7 +13,7 @@ test('CLI help distinguishes first-release core, native previews and private sel
   assert.match(output, /Selective PR commands are private experiments outside the supported first release/);
   for (const command of ['pr-producer', 'pr-prepare', 'pr'])
     assert.match(output, new RegExp(`\\n  ${command}\\s+experimental:`));
-  for (const command of ['collect-go', 'collect-cargo'])
+  for (const command of ['collect-go', 'collect-cargo', 'collect-dart'])
     assert.match(output, new RegExp(`\\n  ${command}\\s+preview:`));
 });
 

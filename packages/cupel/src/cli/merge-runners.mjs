@@ -32,7 +32,7 @@ export function splitRunnerInput(input) {
       ...Object.values(byFile).flatMap(Object.keys),
       ...Object.values(setup).flatMap(Object.keys),
     ]);
-    const sourceExt = runtime.name === 'node' ? /\.[cm]?[jt]sx?$/ : runtime.name === 'python' ? /\.py$/ : runtime.name === 'go' ? /\.go$/ : runtime.name === 'rust' ? /\.rs$/ : /\.rb$/;
+    const sourceExt = runtime.name === 'node' ? /\.[cm]?[jt]sx?$/ : runtime.name === 'python' ? /\.py$/ : runtime.name === 'go' ? /\.go$/ : runtime.name === 'rust' ? /\.rs$/ : runtime.name === 'dart' ? /\.dart$/ : /\.rb$/;
     for (const path of Object.keys(input.sources)) if (sourceExt.test(path)) sourcePaths.add(path);
     const mutants = (input.mutation?.mutants ?? []).filter((m) => sourcePaths.has(m.source));
     const part = {

@@ -32,6 +32,7 @@ const REAL = {
   goMutator: { url: new URL('../mutate-go/index.mjs', import.meta.url), env: 'CUPEL_TEST_GO_MUTATOR', exports: ['mutateGo', 'confirmGo'] },
   rustMutator: { url: new URL('../mutate-rust/index.mjs', import.meta.url), env: 'CUPEL_TEST_RUST_MUTATOR', exports: ['mutateRust', 'confirmRust'] },
   cargoMutants: { url: new URL('../mutate-cargo/run.mjs', import.meta.url), env: 'CUPEL_TEST_CARGO_MUTANTS_MUTATOR', exports: ['mutateCargo', 'confirmCargo'] },
+  dartMutator: { url: new URL('../mutate-dart/index.mjs', import.meta.url), env: 'CUPEL_TEST_DART_MUTATOR', exports: ['mutateDart', 'confirmDart'] },
 };
 
 
@@ -44,7 +45,7 @@ function externalRunner(root, cfg) {
   const named = Object.entries(cfg.runners ?? {});
   if (!named.length) {
     const selected = detectRunners(root, cfg);
-    if (selected.length === 1 && ['pytest', 'go', 'minitest', 'cargo'].includes(selected[0]))
+    if (selected.length === 1 && ['pytest', 'go', 'minitest', 'cargo', 'dart'].includes(selected[0]))
       return externalRunner(root, { ...cfg, runners: { [selected[0]]: detectedConfig(root, selected[0]) } });
   }
   if (named.length) {
@@ -52,6 +53,7 @@ function externalRunner(root, cfg) {
     if (runner.collector) return { name, ...runner };
     if (name === 'go') return { name, ...runner, collector: `${quote(process.execPath)} ${quote(CUPEL_BIN)} collect-go` };
     if (name === 'cargo') return { name, ...runner, collector: `${quote(process.execPath)} ${quote(CUPEL_BIN)} collect-cargo` };
+    if (name === 'dart') return { name, ...runner, collector: `${quote(process.execPath)} ${quote(CUPEL_BIN)} collect-dart` };
     if (name === 'minitest') return { name, ...runner, collector: `ruby ${quote(RUBY_BIN)} collect` };
     if (name === 'pytest') return { name, ...runner, collector: 'python3 -m vibernt_cupel collect' };
     if (name === 'node' || name === 'vitest' || name === 'jest') return null;
@@ -80,7 +82,7 @@ function collectExternal(runner, { root, runs, recheck = [], log = () => {} }) {
     }
     const subroot = runner.name === 'cargo' && typeof runner.project === 'string' ? join(root, runner.project) : root;
     const prefix = subroot === root ? '' : `${runner.project.replace(/\\/g, '/').replace(/\/$/, '')}/`;
-    const tests = runner.tests && ['go', 'minitest', 'cargo'].includes(runner.name) ? ` --tests ${quote(prefix && runner.name === 'cargo' && runner.tests.startsWith(prefix) ? runner.tests.slice(prefix.length) : runner.tests)}` : '';
+    const tests = runner.tests && ['go', 'minitest', 'cargo', 'dart'].includes(runner.name) ? ` --tests ${quote(prefix && runner.name === 'cargo' && runner.tests.startsWith(prefix) ? runner.tests.slice(prefix.length) : runner.tests)}` : '';
     const command = `${runner.collector} --root ${quote(subroot)} --runs ${runs} ${recheck.map((u) => `--recheck ${quote(prefix && u.startsWith(prefix) ? u.slice(prefix.length) : u)}`).join(' ')} --out ${quote(output)}${tests}`;
     log(`external collector: ${runner.name}`);
     const child = spawnSync(command, { cwd: root, env, shell: true, encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -90,7 +92,7 @@ function collectExternal(runner, { root, runs, recheck = [], log = () => {} }) {
       const cause = (child.stderr || child.stdout || child.error?.message || '').trim().split('\n')[0];
       throw environment(collectorError(`external collector failed (${child.error?.message ?? `exit ${child.status}`}): ${cause}`, detail, dir));
     }
-    if (runner.name === 'go' && child.stderr.trim()) log(child.stderr.trim());
+    if ((runner.name === 'go' || runner.name === 'dart') && child.stderr.trim()) log(child.stderr.trim());
     if (!existsSync(output)) {
       preserveDir = true;
       throw environment(collectorError('external collector did not write --out file', `stderr:\n${child.stderr ?? ''}\nstdout:\n${child.stdout ?? ''}`, dir));
@@ -368,7 +370,7 @@ async function mutateRuns(mutator, { root, cfg, input, scope, log, collectorKind
         if (Object.keys(others).length) selected.changed = addChanged(selected.changed ?? undefined, others);
         if (mutationRequested(selected)) {
           assertLiveMutationRunner(part, cfg, undefined, name);
-          if (selected.functions && ['go', 'cargo', 'minitest'].includes(name))
+          if (selected.functions && ['go', 'cargo', 'minitest', 'dart'].includes(name))
             throw environment(`runner ${name}: function-scope mutation is not implemented`);
         }
         return { name, part, selected };
@@ -421,6 +423,11 @@ async function mutateRuns(mutator, { root, cfg, input, scope, log, collectorKind
       return await go.mutateGo({ root, config: cfg, input, scope, log });
     }
     if (input.runtime.name === 'rust') return await rustMutation('mutate', { root, cfg, input, scope, log, environment: runEnvironment });
+    if (input.runtime.name === 'dart') {
+      const dart = await loadModule('dartMutator');
+      if (!dart) throw environment('Dart mutation module is not available');
+      return await dart.mutateDart({ root, config: cfg, input, scope, log });
+    }
     if (input.runtime.name === 'ruby') {
       // Ruby consumes catchers and firstCatch, but K15 reuse is withheld until the basis includes
       // installed gems and Bundler/Gem path selectors; project lockfiles alone cannot prove parity.
@@ -448,12 +455,12 @@ function runnerNameOf(input, cfg, collectorKind) {
   const configured = Object.keys(cfg.runners ?? {});
   if (configured.length === 1) return configured[0];
   return input.tests?.find((t) => t.runner)?.runner ?? collectorKind
-    ?? ({ python: 'pytest', node: 'node', go: 'go', rust: 'cargo', ruby: 'minitest' }[input.runtime?.name] ?? input.runtime?.name);
+    ?? ({ python: 'pytest', node: 'node', go: 'go', rust: 'cargo', ruby: 'minitest', dart: 'dart' }[input.runtime?.name] ?? input.runtime?.name);
 }
 
 /** Runners whose mutators can plan and run slices: node, Vitest, Jest, pytest, and Rust through cargo-mutants or Cupel. */
 function sliceable(input, cfg) {
-  if (['go', 'ruby'].includes(input.runtime?.name)) return false;
+  if (['go', 'ruby', 'dart'].includes(input.runtime?.name)) return false;
   return !(input.runtime?.name === 'rust' && cfg.runners?.cargo?.mutants?.backend === 'cupel-rust');
 }
 
@@ -547,6 +554,11 @@ async function confirmRuns(mutator, { root, cfg, input, mutation, ids, log, coll
       return await go.confirmGo({ root, config: cfg, input, mutation, ids, log });
     }
     if (input.runtime.name === 'rust') return await rustMutation('confirm', { root, cfg, input, mutation, ids, log });
+    if (input.runtime.name === 'dart') {
+      const dart = await loadModule('dartMutator');
+      if (!dart) throw environment('Dart mutation module is not available');
+      return await dart.confirmDart({ root, config: cfg, input, mutation, ids, log });
+    }
     if (input.runtime.name === 'ruby') return mutateRuby({ runner: externalRunner(root, cfg), root, cfg, input, mutation, ids });
     if (typeof mutator.confirmSurvivors !== 'function') throw environment('mutation confirmation is not available');
     const out = await mutator.confirmSurvivors({ root, config: cfg, input, mutation, ids, collectorKind });

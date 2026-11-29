@@ -25,6 +25,7 @@
         { "source": "rust.md", "title": "Rust" },
         { "source": "go.md", "title": "Go" },
         { "source": "ruby.md", "title": "Ruby and Minitest" },
+        { "source": "dart.md", "title": "Dart and Flutter" },
         { "source": "workerd.md", "title": "Worker code in workerd" }
       ]
     },
