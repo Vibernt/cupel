@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  MIT · version <code>0.6.0</code> · zero dependencies · JavaScript & TypeScript · Python · Rust · Go · Ruby · Cloudflare Workers
+  MIT · version <code>0.7.0</code> · zero dependencies · JavaScript & TypeScript · Python · Rust · Go · Ruby · Dart & Flutter · Cloudflare Workers
 </p>
 
 <p align="center">
@@ -73,11 +73,11 @@ guard failed                                              # exit code 1
 
 You need Node **22+** and Git, with the project's own dependencies installed (pytest
 projects also need Python **3.12+** and the Python collector). Download
-`vibernt-cupel-0.6.0.tgz` from the [v0.6.0 release](https://github.com/Vibernt/cupel/releases/tag/v0.6.0)
+`vibernt-cupel-0.7.0.tgz` from the [v0.7.0 release](https://github.com/Vibernt/cupel/releases/tag/v0.7.0)
 and install it offline:
 
 ```sh
-npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.6.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.7.0.tgz
 alias cupel=~/.cupel/node_modules/.bin/cupel
 ```
 
@@ -107,8 +107,8 @@ problem. Running from a clone, pytest's collector, Rust's tools and the other op
 - **Built for agents.** A local MCP server gives coding agents the same evidence before
   and after they edit tests; Cupel never creates the human approvals a critical test's
   removal needs. [MCP setup](docs/mcp.md)
-- **Many languages, one report.** JavaScript and TypeScript, Python, Rust, Go, Ruby and
-  Worker code in workerd; one `cupel.json` merges them. [Support matrix](docs/support.md)
+- **Many languages, one report.** JavaScript and TypeScript, Python, Rust, Go, Ruby, Dart
+  and Flutter, and Worker code in workerd; one `cupel.json` merges them. [Support matrix](docs/support.md)
 - **Fast enough for pull requests**, without guessing (below). [Faster fault testing](docs/speed.md)
 - **Deterministic and offline.** The same input gives the same result; nothing leaves
   your machine.
@@ -166,6 +166,7 @@ build in a verification run. Method and raw numbers: the
 | Rust (Cargo) | Preview | Yes | Yes | Yes, kept between runs | Yes | Fixtures; two real workspaces |
 | Go | Preview | Yes | Yes | Yes | Yes, guarded | Fixtures (Go 1.27.1) |
 | Ruby (Minitest) | Preview | Yes | Yes | Not needed | Not yet | Fixtures (MRI 4.0.7) |
+| Dart and Flutter (`dart test`, `flutter test`) | Preview | Yes | Yes | Yes | Yes | Fixtures; two real repositories (Dart 3.14.1, Flutter 3.50.1, macOS) |
 | Worker code in workerd | Preview | Yes | Not verified | Not needed | Not verified | A private Workers codebase |
 
 *Core* runs the full guard with installed acceptance; a *preview* is bounded to the
@@ -173,7 +174,8 @@ documented profile. The [selective PR commands](docs/selective-pr.md) are experi
 a Node 26.7.0 profile outside the supported first release, on Linux and macOS (it refuses on Windows). The
 [support matrix](docs/support.md) is the authoritative contract, and each runner has its
 own page: [Vitest](docs/vitest.md), [Jest](docs/jest.md), [Python](docs/python.md),
-[Rust](docs/rust.md), [Go](docs/go.md), [Ruby](docs/ruby.md), [workerd](docs/workerd.md).
+[Rust](docs/rust.md), [Go](docs/go.md), [Ruby](docs/ruby.md), [Dart and Flutter](docs/dart.md),
+[workerd](docs/workerd.md).
 
 ## With coding agents
 
@@ -202,7 +204,7 @@ Point Claude Code, Cursor or Codex at that command. Agents read `cupel_review` a
 The full documentation is at **[vibernt.github.io/cupel](https://vibernt.github.io/cupel/)**
 and in [`docs/`](docs/README.md): installation, guides, CI recipes, every runner, the CLI
 and config reference, and the extension contracts. What each version adds and what was
-verified is in the [release records](plans/results/2026-11-27-0.6.0-release.md); design
+verified is in the [release records](plans/results/2026-11-29-0.7.0-release.md); design
 decisions are in [`plans/DECISIONS.md`](plans/DECISIONS.md).
 
 ## Contributing
