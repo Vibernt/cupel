@@ -23,7 +23,7 @@ export const TOOLS = [
   },
   {
     name: 'cupel_report',
-    description: 'Get the whole-suite picture: coverage, mutation, tiers and advice. First-release core is JS/TS/Python; bounded Go/Ruby/Rust are previews. Set retain:true to save a historical report for page replay with snapshotId; ordinary calls remain fresh. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
+    description: 'Get the whole-suite picture: coverage, mutation, tiers and advice. First-release core is JS/TS/Python; bounded Go/Ruby/Rust/Dart (with Flutter) are previews. Set retain:true to save a historical report for page replay with snapshotId; ordinary calls remain fresh. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
     inputSchema: schema({ input: string, config: string, ...pages, retain: { type: 'boolean' }, snapshotId: string }),
   },
   {
@@ -38,7 +38,7 @@ export const TOOLS = [
   },
   {
     name: 'cupel_guard',
-    description: 'Before removing or rewriting tests, compare the base with the working tree or saved inputs. First-release core is JS/TS/Python full guard; bounded Go/Ruby/Rust are previews. With no base, compare HEAD. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
+    description: 'Before removing or rewriting tests, compare the base with the working tree or saved inputs. First-release core is JS/TS/Python full guard; bounded Go/Ruby/Rust/Dart (with Flutter) are previews. With no base, compare HEAD. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
     inputSchema: schema({ ...paths, base: string, allowRuntimeChange: { type: 'boolean' }, approvals: { anyOf: [string, { type: 'array', items: { type: 'object', properties: { action: { enum: ['remove', 'downgrade'] }, id: string, by: string }, required: ['action', 'id', 'by'], additionalProperties: false } }] } }),
   },
   {

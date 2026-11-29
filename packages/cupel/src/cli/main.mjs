@@ -187,7 +187,7 @@ Common options:
   --version        show the version
 
 Exit codes: 0 ok, 1 a guardrail or check failed, 2 usage or invalid input, 3 environment.
-First-release scope: JS/TS/Python ordinary full guard; bounded Go/Ruby/Rust previews.
+First-release scope: JS/TS/Python ordinary full guard; bounded Go/Ruby/Rust/Dart previews (Dart and Flutter on Linux and macOS).
 Selective PR commands are private experiments outside the supported first release.
 See docs/cli.md.
 `;

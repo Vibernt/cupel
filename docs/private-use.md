@@ -5,7 +5,7 @@ npm and PyPI remain unpublished; use the local source or artifact workflow below
 The historical filename of this page preserves existing links.
 
 The [support matrix](support.md) defines JS/TS/Python core ordinary full guard
-and bounded Go/Ruby/Rust preview. Experimental selective PR commands
+and bounded Go/Ruby/Rust/Dart preview. Experimental selective PR commands
 remain outside the supported first release; their scoped results always have
 `wholeGuardPass: false`, and Node 22 selective execution refuses. Full `guard`
 is the whole-suite protection path. No generic CI speedup is claimed.
