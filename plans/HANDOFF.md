@@ -1,18 +1,22 @@
 # Handoff: where Cupel stands and how to resume
 
-Updated 2026-11-24. Read this first when picking the work up again; then
+Updated 2026-11-30. Read this first when picking the work up again; then
 `AGENTS.md` (rules), `plans/DECISIONS.md` (why) and the release records in
 `plans/results/` (evidence).
 
 ## Current state
 
 - **Version:** npm package `@vibernt/cupel` **0.7.0**, Python collector `vibernt-cupel` **0.4.1**.
-- **`main`:** merge of Vibernt/cupel#4 (the README and diagrams). Tags `v0.1.0`–`v0.4.0`. GitHub releases with the npm tarball for
-  `v0.3.0` and `v0.4.0`; the asset's SHA-256 is in each release note and record.
+- **`main`:** merge of Vibernt/cupel#13 (0.7.0, Dart and Flutter). Tags `v0.1.0`–`v0.7.0`. GitHub releases with the npm
+  tarball for `v0.3.0` to `v0.7.0`; the asset's SHA-256 is in each release note and record.
+- **History rewritten (2026-11-30, owner's approval):** home-folder paths, private project names and the author
+  email were removed from every commit, so commit IDs before that date differ from those quoted in old notes, PR
+  pages and issues. Release tarballs are unchanged (v0.6.0 repacks to its published bytes).
 - **Not published to npm or PyPI.** npm keeps `"private": true` and Python `Private :: Do Not Upload`; any registry
   upload needs the owner's explicit approval in chat (L6).
-- **Spec:** `cupel-spec/1`, 114 conformance cases (`node spec/conformance/build.mjs` regenerates them).
-- **Verified on macOS only.** Linux and Windows are untested for the 0.2–0.4 features.
+- **Spec:** `cupel-spec/1`, 116 conformance cases (`node spec/conformance/build.mjs` regenerates them).
+- **Hosted CI** passes on Linux, macOS and Windows with Node 22.23.3 and 26.7.0 (from 0.6.0); Dart and Flutter run on
+  Linux and macOS (from 0.7.0) and refuse on Windows.
 
 ## What each version added
 

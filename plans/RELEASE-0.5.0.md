@@ -1,6 +1,6 @@
 # Release plan: 0.5.0 (2026-11-25)
 
-Branch `lang-speed` (36 commits over `main` 86056e2: the Rust build reuse in `plans/RUST-BUILD-REUSE.md` and the
+Branch `lang-speed` (36 commits over `main` e7dabc7: the Rust build reuse in `plans/RUST-BUILD-REUSE.md` and the
 language work in `plans/LANG-SPEED.md`). npm `@vibernt/cupel` 0.4.0 → **0.5.0**; Python `vibernt-cupel`
 0.3.0 → **0.4.0** (pytest order changed). No registry upload (L6).
 

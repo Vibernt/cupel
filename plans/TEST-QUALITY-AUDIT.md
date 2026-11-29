@@ -16,7 +16,7 @@ Python checks where needed, build a workerd collector, and give one report acros
 the owner's six questions. It is a signal for people and coding agents to improve
 their test suites. Cupel never deletes or changes tests or code.
 
-Evidence behind this plan: a trial of Cupel 0.1.2 (`5bfdd23`) on a private Rust and
+Evidence behind this plan: a trial of Cupel 0.1.2 (`58b9027`) on a private Rust and
 workerd project found 10 Cupel defects (listed below), and a cargo-mutants trial on
 the same project exposed planted false tests. That project's code and findings stay
 outside this public repository; only the defect classes are recorded here.
