@@ -23,6 +23,7 @@ const flutter = process.env.CUPEL_FLUTTER || 'flutter';
 const hasDart = spawnSync(dart, ['--version'], { encoding: 'utf8' }).status === 0;
 const hasFlutter = spawnSync(flutter, ['--suppress-analytics', '--no-version-check', '--version'], { encoding: 'utf8' }).status === 0;
 const need = (has, what) => {
+  if (process.platform === 'win32') return 'the Dart runner is POSIX-only (it refuses on Windows)';
   if (has) return false;
   if (process.env.CUPEL_REQUIRE_DART === '1') assert.fail(`${what} unavailable`);
   return `${what} unavailable`;
@@ -41,6 +42,10 @@ function fixture(name, { tool = dart, extra = [] } = {}) {
   catch (e) { if (process.env.CUPEL_REQUIRE_DART === '1') throw e; return { root, resolved: false, why: e.message }; }
   return { root, resolved: true };
 }
+
+test('the Dart runner refuses on Windows instead of misreading fault runs', () => {
+  assert.throws(() => toolchain('/nowhere', {}, 'win32'), (e) => e instanceof DartError && /POSIX-only/.test(e.message));
+});
 
 test('instrumentation edits stay on their lines and nest: openings outer first, closings inner first', () => {
   const text = 'void f() {\n  if (a) return b;\n}\nint g() => 1;\n';
@@ -180,6 +185,13 @@ test('Dart fixture: fault testing in one switched build, with the answers the te
     assert.deepEqual(killed.killedBy, ['test/calc_test.dart::adds']);
     assert.deepEqual(killed.killKinds, { 'test/calc_test.dart::adds': 'assertion' });
     assert.deepEqual(validate(schemas.input, { ...input, mutation }), []);
+    // K15: a rerun given every reusable row answers from them and runs nothing for those faults.
+    const reusable = mutation.mutants.filter((m) => ['killed', 'survived', 'no-coverage'].includes(m.status));
+    const again = [];
+    const second = await mutateDart({ root, input, config: { tiers: { critical: ['lib/calc.dart'] } },
+      scope: { critical: true, reuse: Object.fromEntries(reusable.map((m) => [m.id, m])) }, log: (m) => again.push(m) });
+    assert.ok(again.some((l) => l.includes(`, ${reusable.length} reused`)), again.join('\n'));
+    assert.deepEqual(second.mutants.map((m) => [m.id, m.status]), mutation.mutants.map((m) => [m.id, m.status]));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

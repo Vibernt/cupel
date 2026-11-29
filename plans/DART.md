@@ -32,8 +32,12 @@ while building it:
   baselining every covering file first used the whole budget).
 - **Not made:** faults on logging calls, swaps with an identity operand (`x * 1`), `negate-cond` where `cmp-flip`
   or `remove-not` already covers the condition, and faults on a local `bool` that may carry a narrowing.
-- **Not done:** pub workspaces, hosted CI and the package smoke, Linux and Windows, brittleness and shapes, golden
-  tests marked apart, phase 8 (batched faults in one process).
+- **Phase 6 (0.7.0 candidate):** hosted CI installs Dart and Flutter on Linux and macOS, with fixture lockfiles
+  pinning package:test 1.33.0 and analyzer 14.7.0; the installed-package smoke runs the Dart fixture. **Windows
+  refuses:** `flutter.bat` needs cmd.exe, whose quoting breaks fault runs' test-name patterns. **Reuse:** Dart counts
+  as compiled (constants fold across files), so every Dart source is in the basis.
+- **Not done:** pub workspaces, Windows, brittleness and shapes, golden tests marked apart, phase 8 (batched faults
+  in one process).
 
 Results: [plans/results/2026-11-29-dart-real-repos.md](results/2026-11-29-dart-real-repos.md). Docs: [docs/dart.md](../docs/dart.md).
 

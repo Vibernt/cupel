@@ -1,7 +1,7 @@
 # Dart and Flutter
 
 **Bounded preview**, within the [support matrix](support.md): Dart **3.14.1** (`dart test`, package:test
-**1.33.0**) and Flutter **3.50.1** with its Dart 3.14.0 (`flutter test`), on macOS. One runner, `dart`, covers both:
+**1.33.0**) and Flutter **3.50.1** with its Dart 3.14.0 (`flutter test`), on macOS and Linux (it refuses on Windows). One runner, `dart`, covers both:
 a package whose `pubspec.yaml` depends on `flutter: sdk: flutter` runs `flutter test`, any other runs `dart test`.
 The design and its reasons are in [plans/DART.md](../plans/DART.md).
 
@@ -83,7 +83,9 @@ run like other tests: their pixel comparisons are platform-dependent pins, not m
   wger app, so a Flutter app fits far fewer faults in the default 300 s: raise `mutation.maxSeconds`, narrow the
   critical paths, or use `--changed`. Running several faults in one process is not built yet.
 - Reuse (K15) works as for other runners: `pubspec.lock` and `.dart_tool/package_config.json` are project files in
-  the basis.
+  the basis. Dart counts as compiled, as Go and Rust do: constant code runs no probe and is folded into the code that
+  uses it, so every Dart source is in the basis and any `.dart` edit answers its faults afresh. `DART_VM_OPTIONS`,
+  `FLUTTER_ROOT` and `PUB_CACHE` are part of the environment basis.
 
 ## Not supported in this release
 
@@ -95,7 +97,9 @@ run like other tests: their pixel comparisons are platform-dependent pins, not m
 - Config `scope` narrows the faults, not the coverage figure: the collector runs as a command and lists every source
   under `lib/` and `bin/` (wger's generated `lib/l10n/generated` counts in its coverage).
 - A test title that itself holds ` > `: a fault run selects tests by full name, which joins titles with spaces.
-- Windows and Linux are unverified; the hosted CI does not install Dart or Flutter yet.
+- Windows: the runner refuses. On Windows `flutter` is a `.bat` that runs only through cmd.exe, whose quoting breaks
+  the test-name patterns fault runs pass, so faults would read as survived. The hosted CI runs the Dart and Flutter
+  tests and the installed-package smoke on Linux and macOS.
 - Analyzer majors other than 14.
 
 ## Evidence

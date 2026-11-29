@@ -38,6 +38,8 @@ Updated 2026-11-24. Read this first when picking the work up again; then
   fits 10 minutes, else ⌈time ÷ (target − startup)⌉ slices per runner, at most 20.
 - **D24–D28** (0.5.0) Rust sessions in the user cache, reuse only when nothing changed; variants opt-in with
   verify mode; prepared CI slices; likely catchers first from inputs only; Go switched build and Go/Ruby stop rules.
+- **D29** (0.7.0) Dart and Flutter: one `dart` runner, instrumented coverage, analyzer 14.x helper, one switched
+  build; POSIX-only; Dart counts as compiled for reuse.
 - **D23** Guard's head stops at the first catch; such input (`mutation.catches: "first"`) is refused everywhere
   except as guard's head (I6).
 - Throughout: Cupel never changes or deletes the assessed project's tests or code and never advises deleting a test.
@@ -68,6 +70,11 @@ Updated 2026-11-24. Read this first when picking the work up again; then
   tarball, which bundles Minitest 6.0.0) can live under `.scratch/tools/` (ignored by git); put their `bin` first on
   `PATH` with `CUPEL_REQUIRE_NATIVE_MUTATION=1` to run the live Go and Ruby tests instead of skipping them.
 
+- Dart 3.14.1 and Flutter 3.50.1 (dart.dev and flutter.dev archives, checked against their published SHA-256) can
+  live under `.scratch/tools/`; set `CUPEL_DART` and `CUPEL_FLUTTER` to them and `CUPEL_REQUIRE_DART=1` to run the
+  Dart tests instead of skipping. Their fixtures resolve with `pub get --offline`, so fetch each fixture's locked
+  packages once (`dart pub get` in a copy of `spec/conformance/adapters/dart`, `flutter pub get` for `flutter`).
+
 ## How to release (owner approval each time)
 
 1. Bump `packages/cupel/package.json` and, if Python changed, `packages/cupel-py/pyproject.toml`; update the version in
@@ -86,7 +93,8 @@ Keep private projects' names, paths and findings out of this public repository; 
 ## Open items
 
 - Go fault testing, the restricted Rust backend and the experimental Node PR profile on Windows (POSIX-only; they
-  refuse there). Everything else runs in the hosted CI on Linux, macOS and Windows from 0.6.0.
+  refuse there), and the Dart and Flutter runner (it refuses there). Everything else runs in the hosted CI on Linux,
+  macOS and Windows from 0.6.0.
 - A timed cargo-mutants run on the same input as the 0.4.0 Rust measurements (the 3-hour figure is an estimate).
 - Slices on a real CI system; sharing one switched Rust build between slices (each slice builds its own today).
 - Worker code bundled or compiled from TypeScript: map through source maps (now reported as not measured);
