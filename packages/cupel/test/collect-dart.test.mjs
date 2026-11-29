@@ -90,7 +90,7 @@ test('test selection is an anchored, escaped alternation of exact names', () => 
   assert.ok(flutterArgs.includes('--no-version-check') && flutterArgs.includes('--no-pub') && !flutterArgs.includes('--platform'));
 });
 
-test('a test declared through a helper is filed under the suite that runs it, its definition kept apart', () => {
+test('a test declared through a helper is filed under the suite that runs it, its definition kept apart', { skip: process.platform === 'win32' && 'POSIX file URLs; the Dart runner refuses on Windows' }, () => {
   const cwd = '/p';
   const events = [
     { type: 'suite', suite: { id: 0, path: 'test/outer_test.dart' } },
