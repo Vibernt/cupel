@@ -9,7 +9,7 @@ import { definitionsFromDiff, parseTitle } from './lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cupelRoot = resolve(here, '../../..');
-const assay = '~/cupel/.scratch/assay-base';
+const assay = `${process.env.HOME}/cupel/.scratch/assay-base`;
 const output = join(here, 'retrospective.json');
 const node = '/opt/homebrew/bin/node';
 const cupel = join(cupelRoot, 'packages/cupel/bin/cupel.mjs');

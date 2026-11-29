@@ -10,7 +10,7 @@ import { linkVitestModules } from '../../../../packages/cupel/test/vitest-module
 const repo = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const scratch = join(repo, '.scratch/s12b');
 const modules = {
-  vitest: '~/codecrystal/hub-ts/node_modules',
+  vitest: `${process.env.HOME}/codecrystal/hub-ts/node_modules`,
   jest: join(repo, '.scratch/jest-runtime/node_modules'),
 };
 const versions = { node:process.versions.node, vitest:'4.1.11', jest:'30.2.0' };

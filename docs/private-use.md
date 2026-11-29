@@ -17,7 +17,7 @@ guide](install.md). Its examples set an absolute `CUPEL` executable in
 `.scratch/local-install`. To use the maintainer's retained accepted installation:
 
 ```sh
-CUPEL=~/cupel/.scratch/cupel-install/node_modules/.bin/cupel
+CUPEL="$CUPEL_REPO/.scratch/cupel-install/node_modules/.bin/cupel"
 "$CUPEL" --version
 ```
 

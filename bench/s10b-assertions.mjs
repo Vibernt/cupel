@@ -21,7 +21,7 @@ for (const framework of ['node', 'vitest']) {
   const root = join(work, framework);
   mkdirSync(join(root, 'tests'), { recursive: true });
   writeFileSync(join(root, 'package.json'), '{"private":true,"type":"module"}');
-  if (framework === 'vitest') symlinkSync('~/codecrystal/hub-ts/node_modules', join(root, 'node_modules'));
+  if (framework === 'vitest') symlinkSync(join(process.env.HOME, 'codecrystal/hub-ts/node_modules'), join(root, 'node_modules'));
   let source = framework === 'node' ? "import { test } from 'node:test'; import assert from 'node:assert/strict';\n" : "import { test, expect } from 'vitest';\n";
   source += 'const double = (value) => value * 2;\n';
   for (let i = 0; i < 200; i++) {

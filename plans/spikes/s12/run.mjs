@@ -12,7 +12,7 @@ import { makeEvidence, select } from './selection.mjs';
 
 const repo = resolve(import.meta.dirname, '../../..');
 const scratch = join(repo, '.scratch/s12');
-const vitestModules = '~/codecrystal/hub-ts/node_modules';
+const vitestModules = `${process.env.HOME}/codecrystal/hub-ts/node_modules`;
 const jestModules = join(repo, '.scratch/jest-runtime/node_modules');
 const python = join(repo, '.scratch/package-tools/runtime/bin/python');
 const pySrc = join(repo, 'packages/cupel-py/src');
