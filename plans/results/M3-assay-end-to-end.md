@@ -8,7 +8,7 @@ This is the first full run of `cupel report` on a real suite: collection, mutati
 |---|---|
 | Suite | Vibernt Assay `origin/main` 5a5a1313, a fresh copy of the snapshot (read-only, and `git status` clean afterwards) |
 | Tests | `tests/*.test.mjs` (Assay's own glob): 421 files |
-| Cupel | `main` at a87ebb1 (engine, node:test collector, mutation, CLI) |
+| Cupel | `main` at 0775b66 (engine, node:test collector, mutation, CLI) |
 | Config | `runners.node.tests: "tests/*.test.mjs"`, `mutation.maxMutants: 1500`, `mutation.maxSeconds: 2400`; everything else at defaults (D4 critical words, D5 retire rule) |
 | Machine | Apple M2 Max, 12 cores, Node 26.7.0. The load was moderate; other sessions were running |
 
