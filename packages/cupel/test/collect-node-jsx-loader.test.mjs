@@ -445,7 +445,7 @@ test('shards that load different JSX merge: measured beats not loaded; an unusab
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-// Review findings on fd3b446. Every killed or survived fault is checked against a full run of the mutated file.
+// Review findings on ddaf6ec. Every killed or survived fault is checked against a full run of the mutated file.
 
 /** The project's tests on a copy whose `source` holds `text`: 'killed' when they fail, else 'survived'. */
 function fullRunOf(root, source, text, args, env) {
@@ -625,7 +625,7 @@ test('finding 6: plain files --experimental-loader hooks pass through unchanged 
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-// Re-review of 4f08414.
+// Re-review of 073d0a2.
 
 for (const kind of ['register', 'registerHooks']) {
   test(`re-review 1: a loader a --require preload sets up with ${kind} sits below Cupel's hook: faults it changes are refused, never bypassed`, { skip: noTypeScript }, async () => {
@@ -816,7 +816,7 @@ test('same offsets: the file itself, or types blanked with lines kept and a sour
   assert.equal(sameOffsets(`${file}//# sourceMappingURL=data:application/json;base64,e30=`, file), false, 'a map means a loader made it');
 });
 
-// Review 3 (of 014e8e4).
+// Review 3 (of 5cbc974).
 
 const PLAIN = "export function label(n) {\n  if (n > 1) return 'many';\n  return 'one';\n}\n";
 const LABEL_TESTS = (from) => `import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { label } from '${from}';\ntest('many', () => { assert.equal(label(5), 'many'); });\ntest('one', () => { assert.equal(label(0), 'one'); });\n`;
