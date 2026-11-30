@@ -2,7 +2,7 @@
 
 Owner request: review a proposal for "compile once, run many faults" (function-body
 variants, persistent build sessions, direct binary execution, CI bundles, ideas from
-Blaze) against the code at `86056e2` and the 0.4.0 measurements, then plan and build it
+Blaze) against the code at `e7dabc7` and the 0.4.0 measurements, then plan and build it
 with parallel agents. Owner decisions (2026-11-25): success is judged on **all three**
 workload types (the private Rust workspace measured for 0.4.0, a build-heavy Rust
 workspace, and general Rust users); persistent sessions capped at **10 GB** with
