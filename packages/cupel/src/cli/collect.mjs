@@ -6,9 +6,9 @@
 // that replace the real modules. A path that does not exist means "not available". Outside
 // NODE_ENV=test both variables are ignored.
 
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { quote } from './shell-quote.mjs';
 import { environment, usage } from './errors.mjs';
@@ -22,7 +22,7 @@ import { detectRunners, detectedConfig, detectedNodeFiles, isVitestProject, isJe
 import { assertLiveMutationRunner, mutationRequested } from './runner-capabilities.mjs';
 import { mutateRuby } from './native-mutation.mjs';
 import { stampCollection } from './collection.mjs';
-import { ReuseBasis, reusableRows, reuseEnabled, stampBasis } from '../mutate/reuse.mjs';
+import { ReuseBasis, recordBasisFiles, reusableRows, reuseChanges, reuseEnabled, stampBasis } from '../mutate/reuse.mjs';
 
 const REAL = {
   collector: { url: new URL('../collect/node/index.mjs', import.meta.url), env: 'CUPEL_TEST_COLLECTOR', exports: ['collectNode'] },
@@ -62,6 +62,15 @@ function externalRunner(root, cfg) {
   return null;
 }
 
+/** The test files a pytest `tests` glob names, relative to the root, in a stable order. */
+function pytestTestFiles(root, pattern) {
+  const files = [...globSync(pattern, { cwd: root })].map((f) => f.split(sep).join('/'))
+    .filter((f) => /\.py$/.test(f) && !f.split('/').some((part) => part === '.venv' || part === 'venv' || part === 'node_modules' || part.startsWith('.')))
+    .sort(cmp);
+  if (!files.length) throw usage(`runners.pytest.tests matches no Python test file: ${pattern}`);
+  return files;
+}
+
 function collectExternal(runner, { root, runs, recheck = [], log = () => {} }) {
   const scratch = join(root, '.scratch');
   mkdirSync(scratch, { recursive: true });
@@ -83,7 +92,9 @@ function collectExternal(runner, { root, runs, recheck = [], log = () => {} }) {
     const subroot = runner.name === 'cargo' && typeof runner.project === 'string' ? join(root, runner.project) : root;
     const prefix = subroot === root ? '' : `${runner.project.replace(/\\/g, '/').replace(/\/$/, '')}/`;
     const tests = runner.tests && ['go', 'minitest', 'cargo', 'dart'].includes(runner.name) ? ` --tests ${quote(prefix && runner.name === 'cargo' && runner.tests.startsWith(prefix) ? runner.tests.slice(prefix.length) : runner.tests)}` : '';
-    const command = `${runner.collector} --root ${quote(subroot)} --runs ${runs} ${recheck.map((u) => `--recheck ${quote(prefix && u.startsWith(prefix) ? u.slice(prefix.length) : u)}`).join(' ')} --out ${quote(output)}${tests}`;
+    // pytest: `tests` (a glob, as for the JavaScript runners) becomes the test files pytest runs (issue 21).
+    const pytestFiles = runner.name === 'pytest' && runner.tests ? pytestTestFiles(root, runner.tests) : [];
+    const command = `${runner.collector} --root ${quote(subroot)} --runs ${runs} ${recheck.map((u) => `--recheck ${quote(prefix && u.startsWith(prefix) ? u.slice(prefix.length) : u)}`).join(' ')} --out ${quote(output)}${tests}${pytestFiles.length ? ` -- ${pytestFiles.map((f) => quote(f)).join(' ')}` : ''}`;
     log(`external collector: ${runner.name}`);
     const child = spawnSync(command, { cwd: root, env, shell: true, encoding: 'utf8', maxBuffer: 1 << 28 });
     if (child.error || child.status !== 0) {
@@ -344,10 +355,14 @@ export async function mutate(mutator, options) {
   // Rows from a first-catch run have partial catching-test lists: only another first-catch run may reuse them.
   const usable = previous && (previous.mutation?.catches !== 'first' || scope.firstCatch) ? previous : null;
   const reuse = usable ? reusableRows({ previous: usable, basis }) : {};
-  if (previous) log(`reuse: ${Object.keys(reuse).length} of ${previous.mutation.mutants.length} earlier fault results still hold`);
+  if (previous) {
+    log(`reuse: ${Object.keys(reuse).length} of ${previous.mutation.mutants.length} earlier fault results still hold`);
+    if (Object.keys(reuse).length < previous.mutation.mutants.length) { const why = reuseChanges(root, previous, basis); if (why) log(why); }
+  }
   const result = await mutateRuns(mutator, { ...options, scope: Object.keys(reuse).length ? { ...scope, reuse } : scope });
   if (!result || scope.plan) return result;
   const stamped = stampBasis(scope.firstCatch ? { ...result, catches: 'first' } : result, basis, new Set(Object.keys(reuse)));
+  if (!scope.only) recordBasisFiles(root, stamped, basis);
   if (mutationOwners.has(result)) mutationOwners.set(stamped, mutationOwners.get(result));
   return stamped;
 }

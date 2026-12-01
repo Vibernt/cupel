@@ -81,3 +81,24 @@ test('inequality', () => { assert.notEqual(add(1, 2), add(2, 2)); });
     'via imported helper': [], 'via required helper': [], subtests: [], throws: [], plan: [], rejects: [], inequality: [],
   });
 });
+
+test('JavaScript: assertions one helper call away are found in one-line arrows and same-file object methods (issue 22)', () => {
+  const src = `
+import { it, expect } from 'vitest';
+const cases = [1, 2];
+const run = (n) => cases.forEach((c) => expect(c + n).toBeGreaterThan(c));
+const h = { ok(svg) { expect(svg).toBeTruthy(); }, valid: (svg) => expect(svg.length).toBeGreaterThan(0), noop() { return 1; } };
+const built = makeRunner(expect);
+it('one-line arrow helper', () => run(1));
+it('object method helper', () => { h.ok('a'); });
+it('object arrow helper', () => h.valid('a'));
+it('helper Cupel cannot read', () => { built(1); });
+it('a helper that checks nothing', () => { h.noop(); });
+it('nothing at all', () => { const x = 1 + 1; });
+`;
+  const got = Object.fromEntries(analyseTestFile(src).map((d) => [d.title, d.flags.map((f) => f.kind)]));
+  assert.deepEqual(got, {
+    'one-line arrow helper': [], 'object method helper': [], 'object arrow helper': [], 'helper Cupel cannot read': [],
+    'a helper that checks nothing': ['no-assertion'], 'nothing at all': ['no-assertion'],
+  });
+});

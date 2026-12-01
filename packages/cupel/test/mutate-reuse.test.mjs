@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ReuseBasis, reusableRows, stampBasis } from '../src/mutate/reuse.mjs';
 import * as mutator from '../src/mutate/index.mjs';
@@ -166,6 +166,12 @@ test('report reuses its own earlier .cupel/input.json in a git project; Cupel fi
   assert.match(second.stderr, new RegExp(`reuse: ${settled} of ${saved.length} earlier fault results still hold`));
   const again = JSON.parse(readFileSync(join(p.root, '.cupel/input.json'), 'utf8')).mutation.mutants;
   assert.equal(again.filter((m) => m.reused).length, settled);
+  // A file outside the measured code changes: reuse names it and the setting that can leave such folders out (issue 20).
+  mkdirSync(join(p.root, 'docs'));
+  writeFileSync(join(p.root, 'docs/notes.md'), 'notes\n');
+  const third = report();
+  assert.equal(third.status, 0, third.stderr);
+  assert.match(third.stderr, /reuse: 1 file\(s\) changed since the earlier run: docs\/notes\.md\. Of these, 1 are not measured code or tests \(docs\/notes\.md\).*mutation\.reuse\.ignore/);
 });
 
 test('compiled languages and tests that start programs make every source part of the basis', (t) => {
