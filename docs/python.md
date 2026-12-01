@@ -27,6 +27,18 @@ Cupel CLI detects `test_*.py` and `*_test.py` files and can collect Python along
 
 The JS CLI runs external collectors at the repository root with `--root`, `--runs`, `--out`, and any re-check ids. `cupel report`, `guard`, and `check` also run Python mutation when enabled in `cupel.json`; `report --evidence` uses the mutation result's `targeted` units. It uses the same interpreter and environment as the pytest collector. The resulting input can be validated with `cupel validate cupel-input.json`.
 
+**Temporary and cache folders.** Collection and fault runs start pytest with `TMPDIR` and `XDG_CACHE_HOME` set to a
+temporary folder of Cupel's own, so runs cannot see or leave each other's files. A test that expects its own temporary
+or cache location (a fixed path under the user's cache, say) can fail there although it passes alone; when an
+unmutated run fails, the error gives pytest's exit code, its last output lines and this note. A test that needs its
+own location can read it from a variable of its own, set in the runner's `env` in `cupel.json` (`runners.pytest.env`);
+`TMPDIR` and `XDG_CACHE_HOME` themselves are always Cupel's. Tests that use pytest's `tmp_path` are unaffected.
+
+**Collection time.** Collection records every line each test runs through `sys.monitoring`, which costs far more than
+a plain run: on one reported 580-test suite about 15 minutes against about 60 seconds for plain pytest. Collect once
+and reuse the input (`mutate --input`, `guard --base-input`), or narrow the suite with the collector's pytest arguments
+after `--`.
+
 Run mutation directly with the collected input and a scope file. The scope has `critical` (boolean), `changed` (source path to line set), and `targeted` (unit ids). The command writes the input with `mutation: { mutants, targeted, seed, sampled }` added:
 
 ```sh

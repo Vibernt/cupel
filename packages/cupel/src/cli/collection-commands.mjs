@@ -7,7 +7,7 @@ import { validate as schemaValidate } from '../engine/schema.mjs';
 import { cmp } from '../engine/order.mjs';
 import { usage, environment, EXIT_OK, EXIT_FAILED } from './errors.mjs';
 import { changedLines } from './git.mjs';
-import { mutate, confirm, lostSurvivors } from './collect.mjs';
+import { mutate, confirm, lostSurvivors, requireCollector } from './collect.mjs';
 import { stampCollection } from './collection.mjs';
 import { mergeInputs } from './merge-inputs.mjs';
 import { writeAtomicJson } from '../collect/atomic-json.mjs';
@@ -155,7 +155,14 @@ export const collectionCommands = {
     // --first-catch: only whether each fault was caught, for guard --head-input (mutation.catches 'first').
     const scope = { critical: cfg.mutation.critical, changed, ...(ctx.o.runner ? { runner: ctx.o.runner } : {}), ...(ctx.o['first-catch'] ? { firstCatch: true } : {}), ...(ctx.o.prepare ? { prepare: true } : {}) };
     const runEnvironment = ctx.o['cache-dir'] === undefined ? ctx.env : { ...ctx.env, CUPEL_CACHE_DIR: ctx.o['cache-dir'] };
-    const common = { previous: ctx.previous(), ownFiles: ctx.ownFiles(), root: ctx.root, cfg, input, log: ctx.log, environment: runEnvironment };
+    // The runner that collected a JavaScript input, chosen as `report` chooses it (config, else detection): a Vitest or
+    // Jest collection is mutated through Vitest or Jest, never plain node (issue 17).
+    let collectorKind;
+    if (input.runtime?.name === 'node') {
+      const kind = (await requireCollector(ctx.env, ctx.root, cfg).catch(() => null))?.kind;
+      if (kind === 'vitest' || kind === 'jest') collectorKind = kind;
+    }
+    const common = { previous: ctx.previous(), ownFiles: ctx.ownFiles(), root: ctx.root, cfg, input, log: ctx.log, environment: runEnvironment, collectorKind };
     const number = (name, fallback, min = 1, integer = false) => {
       if (ctx.o[name] === undefined) return fallback;
       const n = Number(ctx.o[name]);

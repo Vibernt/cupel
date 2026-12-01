@@ -56,6 +56,12 @@ function stderrSummary(stderr) {
   return [...(first && !tail.includes(first) ? [first.trim(), '…'] : []), ...tail].join(' | ');
 }
 
+/** Why a run failed when it wrote nothing to stderr (node:test reports a file that failed to load as a failing test). */
+function failureSummary(results) {
+  const failed = results.filter((x) => x.s === 'fail').slice(0, 2);
+  return failed.map((x) => `${x.t} failed${x.code ? ` (${x.code})` : ''}${x.m ? `: ${x.m}` : ''}`).join(' | ');
+}
+
 const LOADER_KINDS = ['register', 'registerHooks', 'loader-flag', 'extensions', 'preload'];
 // Half the cores: each mutant runs a whole test file, and real suites have test processes that peak at several GB.
 const defaultJobs = () => Math.max(1, Math.floor((typeof availableParallelism === 'function' ? availableParallelism() : cpus().length) / 2));
@@ -292,7 +298,7 @@ class Session {
         const codes = new Set([...r.results.map((x) => x.code), ...(r.stderr.match(/ERR_[A-Z_]+/g) ?? [])]);
         const bug = this.hookBug(codes);
         if (bug) throw this.loaderRefusal(bug, file);
-        throw new EnvironmentError(`the unmutated run of ${file} did not complete (exit ${r.code}${r.signal ? `, ${r.signal}` : ''}${r.timedOut ? ', timed out' : ''}, ${r.results.length} tests reported): ${stderrSummary(r.stderr)}`);
+        throw new EnvironmentError(`the unmutated run of ${file} did not complete (exit ${r.code}${r.signal ? `, ${r.signal}` : ''}${r.timedOut ? ', timed out' : ''}, ${r.results.length} tests reported): ${stderrSummary(r.stderr) || failureSummary(r.results) || 'the test run printed no error'}`);
       }
       for (const x of r.results) if (x.s === 'fail' && x.code) baselineCodes.add(x.code);
       const failing = new Set(r.results.filter((x) => x.s === 'fail').map((x) => (x.suite ? `suite:${x.t}` : x.t)));

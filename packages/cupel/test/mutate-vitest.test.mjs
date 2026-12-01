@@ -159,6 +159,21 @@ test('Vitest CLI report and --evidence run mutation', { skip: !existsSync(join(V
   t.diagnostic(err.trim());
 });
 
+test('mutate --input on a Vitest collection runs the faults through Vitest, not node (issue 17)', { skip: !existsSync(join(VITEST4_MODULES, 'vitest/package.json')), timeout: 60000 }, async (t) => {
+  const p = project(VITEST4_MODULES);
+  t.after(p.cleanup);
+  assert.equal(spawnSync('git', ['init', '-q', p.root]).status, 0);
+  writeFileSync(join(p.root, 'cupel.json'), JSON.stringify({ tiers: { critical: ['src/math.ts'] }, mutation: { maxMutants: 3, maxSeconds: 30, seed: 17 } }));
+  const io = { cwd: p.root, env: process.env, colour: false, out: () => {}, err: () => {} };
+  let err = '';
+  assert.equal(await main(['report', '--runs', '1', '--no-mutation', '--out', '.scratch/collected.json'], { ...io, err: (s) => { err += s; } }), 0, err);
+  err = '';
+  const exit = await main(['mutate', '--input', '.scratch/collected.json', '--out', '.scratch/mutated.json', '--no-reuse'], { ...io, err: (s) => { err += s; } });
+  assert.equal(exit, 0, err);
+  const mutants = JSON.parse(readFileSync(join(p.root, '.scratch/mutated.json'), 'utf8')).mutation.mutants;
+  assert.ok(mutants.some((m) => m.status === 'killed'), JSON.stringify(mutants));
+});
+
 for (const [version, modules] of versions) {
   const available = existsSync(join(modules, 'vitest/package.json')) && existsSync(join(modules, 'typescript/package.json'));
   for (const form of ['inline', 'files']) {
