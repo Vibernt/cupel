@@ -14,7 +14,8 @@ const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTE
 const git = (cwd, ...args) => assert.equal(spawnSync('git', args, { cwd, env }).status, 0, args.join(' '));
 
 function monorepo() {
-  const top = realpathSync(mkdtempSync(join(tmpdir(), 'cupel-mono-')));
+  // The native real path: on Windows the temp folder's short name (RUNNER~1) becomes the long one, as Cupel spells it.
+  const top = realpathSync.native(mkdtempSync(join(tmpdir(), 'cupel-mono-')));
   const files = {
     'README.md': 'monorepo\n',
     'packages/web/index.mjs': 'export const web = 1;\n',
@@ -65,7 +66,8 @@ test('changed lines and the guard base are read from the enclosing repository, r
   const base = extractRef(m.api, 'HEAD');
   try {
     assert.ok(base.dir.endsWith(join('tree', 'packages', 'api')));
-    assert.equal(readFileSync(join(base.dir, 'src/add.mjs'), 'utf8'), 'export function add(a, b) {\n  return a + b;\n}\n');
+    // git may check the base out with CRLF line endings (Windows).
+    assert.equal(readFileSync(join(base.dir, 'src/add.mjs'), 'utf8').replace(/\r\n/g, '\n'), 'export function add(a, b) {\n  return a + b;\n}\n');
     // The rest of the repository is there too, for paths that reach outside the package.
     assert.ok(existsSync(join(base.dir, '../web/index.mjs')));
   } finally { base.cleanup(); }
