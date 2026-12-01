@@ -42,6 +42,20 @@ earlier results whose inputs have not changed (`false` turns it off, `ignore`
 names files no test reads). [Faster fault testing](../speed.md) explains each, with
 recipes for pull requests, nightly runs and CI.
 
+## Code tests run through eval or vm
+
+Some tests load plain scripts by reading the file and running it themselves, with `eval` or `vm.runInContext`.
+Under node:test, code run through `vm` with a `filename` naming the file is measured as that file:
+`vm.runInContext(text, context, { filename: 'public/game.js' })` (an absolute path also works). Code run without a
+filename cannot be tied to its file. List such files in `scope.unmeasured`, and Cupel reports a listed file that no
+test covers as not measured, with the reason, instead of as uncovered code:
+
+```json
+{ "scope": { "unmeasured": ["public/**/*.js"] } }
+```
+
+A listed file that a test does measure keeps its coverage.
+
 ## Code that another language's tests run
 
 When one language's code is built into an artifact that another language's
