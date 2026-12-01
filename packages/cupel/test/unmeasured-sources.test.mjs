@@ -207,8 +207,8 @@ test('code a test runs through vm with a relative filename is measured; scope.un
   const root = mkdtempSync(join(repo, '.scratch/cupel-vm-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const script = 'function score(x) {\n  if (x > 1) {\n    return 2;\n  }\n  return 1;\n}\nglobalThis.result = score(5);\n';
-  const runner = (options) => "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { readFileSync } from 'node:fs';\nimport vm from 'node:vm';\n" +
-    `const file = new URL('../public/${options ? 'named' : 'plain'}.js', import.meta.url).pathname;\n` +
+  const runner = (options) => "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { readFileSync } from 'node:fs';\nimport { fileURLToPath } from 'node:url';\nimport vm from 'node:vm';\n" +
+    `const file = fileURLToPath(new URL('../public/${options ? 'named' : 'plain'}.js', import.meta.url));\n` +
     `test('${options ? 'named' : 'plain'}', () => { const ctx = vm.createContext({ globalThis: {} }); vm.runInContext(readFileSync(file, 'utf8'), ctx${options}); assert.equal(ctx.globalThis.result, 2); });\n`;
   for (const [name, text] of Object.entries({
     'package.json': '{"type":"module","private":true}\n', 'public/named.js': script, 'public/plain.js': script,
