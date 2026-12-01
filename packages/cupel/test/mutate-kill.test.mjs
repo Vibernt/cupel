@@ -76,3 +76,18 @@ test('a test file that does not run cleanly unmutated is an environment error', 
       /ERR_MODULE_NOT_FOUND|missing\.mjs/.test(error.message),
   );
 });
+
+test('faults that no test ever loads, across files, stop the run as a setup error (issue 18)', async (t) => {
+  // The input says these tests run src/calc.mjs and src/guard.mjs, but the files no longer import them: every fault's
+  // served source goes unused, which is a broken setup, not hundreds of per-fault errors.
+  const p = makeProject({
+    'tests/calc.test.mjs': "import { test } from 'node:test';\ntest('adds', () => {});\ntest('small', () => {});\n",
+    'tests/guard.test.mjs': "import { test } from 'node:test';\ntest('guard', () => {});\n",
+  });
+  t.after(p.cleanup);
+  await assert.rejects(
+    mutateNode({ root: p.root, input: p.input, config: { mutation: { maxMutants: 20 } }, jobs: 1, scope: { changed: { 'src/calc.mjs': '1-20', 'src/guard.mjs': '1-20' } } }),
+    (error) => error instanceof EnvironmentError && /none of the first \d+ faults \(in 2 files\) was loaded/.test(error.message),
+  );
+});
+

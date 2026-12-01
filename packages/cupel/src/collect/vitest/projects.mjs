@@ -64,7 +64,7 @@ function injectProject(project, setupFile, plugin, root, packageDir) {
   return { ...project,
     server: allowCupel(project.server, root, packageDir),
     ...(plugin ? { plugins: [...(project.plugins ?? []), plugin] } : {}),
-    test: { ...test, pool: 'forks', includeTaskLocation: true,
+    test: { ...test, pool: 'forks', includeTaskLocation: true, fsModuleCache: false,
       setupFiles: [...(Array.isArray(setup) ? setup : setup ? [setup] : []), setupFile],
       coverage: { ...(test.coverage ?? {}), enabled: false } },
   };
@@ -98,7 +98,9 @@ export async function injectVitestProjects(base, { root, work, setupFile, plugin
     ...(plugin && !projects ? { plugins: [...(base.plugins ?? []), plugin] } : {}),
     test: { ...test, ...(projects ? { [test.projects === undefined ? 'workspace' : 'projects']: projects } : {}),
       ...(include && !projects ? { include } : {}),
-      pool: 'forks', includeTaskLocation: true,
+      // Vitest 5 keeps transformed modules on disk by default (fsModuleCache): a fault run would then be served the
+      // cached original and never reach the mutant plugin's load hook (issue 18). Each project is set too.
+      pool: 'forks', includeTaskLocation: true, fsModuleCache: false,
       ...(!projects ? { setupFiles: [...(Array.isArray(setup) ? setup : setup ? [setup] : []), setupFile] } : {}),
       coverage: { ...(test.coverage ?? {}), enabled: false } },
   };
