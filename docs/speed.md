@@ -377,6 +377,10 @@ refuses the moved bundle because compiled tests can embed paths such as
 `CARGO_MANIFEST_DIR`. The timing line/JSON says `prepared true` and reports the
 baseline and switches-off reuse counts when a slice reused the prepared verdicts.
 
+**Python collection** records every line each test runs (`sys.monitoring`), so it can take many times a plain pytest
+run (one reported 580-test suite: about 15 minutes against about 60 seconds). Collect once and reuse the input; see
+[Python](python.md).
+
 ## What is not done, and why
 
 - **Stopping at the very first catch.** It would save a little more, but Cupel

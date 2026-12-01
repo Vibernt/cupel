@@ -41,21 +41,22 @@ def _run(root, nodeids, env, tmp, timeout, deadline, spec=None):
     command = [sys.executable, '-m', 'pytest', '-p', 'vibernt_cupel.mutant', '-p', 'no:cacheprovider', '-q', *nodeids]
     # Its own process group, so a timeout stops the tests' children too (Windows: a new group, stopped with taskkill).
     group = {'creationflags': subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
-    proc = subprocess.Popen(command, cwd=root, env=child_env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **group)
+    proc = subprocess.Popen(command, cwd=root, env=child_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **group)
     timed_out = cut = False
     try:
-        _, stderr = proc.communicate(timeout=max(.001, min(timeout, budget)))
+        stdout, stderr = proc.communicate(timeout=max(.001, min(timeout, budget)))
     except subprocess.TimeoutExpired:
         cut = budget <= timeout
         timed_out = not cut
         _kill_tree(proc)
-        _, stderr = proc.communicate()
+        stdout, stderr = proc.communicate()
     elapsed = (time.monotonic() - start) * 1000
     try:
         reports = [json.loads(s) for s in report.read_text(encoding='utf-8').splitlines()] if report.exists() else []
     finally:
         report.unlink(missing_ok=True)
-    return {'cut': cut, 'timeout': timed_out, 'code': proc.returncode, 'wall': elapsed, 'reports': reports, 'stderr': stderr.decode(errors='replace')[-1000:]}
+    return {'cut': cut, 'timeout': timed_out, 'code': proc.returncode, 'wall': elapsed, 'reports': reports,
+            'stderr': stderr.decode(errors='replace')[-1000:], 'stdout': stdout.decode(errors='replace')[-2000:]}
 
 
 def _kill_tree(proc):
@@ -149,7 +150,13 @@ class Session:
             ended = {r['nodeid'] for r in run['reports'] if r.get('when') == 'teardown'}
             if set(ids) <= ended and run['code'] in (0, 1) and not run['timeout']:
                 return run
-        raise EnvironmentError(f'unmutated pytest selection did not complete: {ids}: {run["stderr"]}')
+        # pytest prints failures to stdout; its last lines usually say why (issue 21).
+        missing = [i for i in ids if i not in ended]
+        output = ' | '.join(line for line in (run.get('stdout', '') + '\n' + run['stderr']).strip().splitlines()[-12:] if line.strip())
+        raise EnvironmentError(
+            f'unmutated pytest selection did not complete (exit {run["code"]}{", timed out" if run["timeout"] else ""}): '
+            f'{missing or ids}. Cupel runs these tests with TMPDIR and XDG_CACHE_HOME set to its own temporary folder. '
+            f'pytest said: {output or "nothing"}')
 
     def once(self, site, selected):
         baseline = self.baseline(selected)

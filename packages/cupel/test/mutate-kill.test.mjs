@@ -71,6 +71,8 @@ test('a test file that does not run cleanly unmutated is an environment error', 
   t.after(p.cleanup);
   await assert.rejects(
     mutateNode({ root: p.root, input: p.input, scope: { changed: { 'src/calc.mjs': '2' } } }),
-    (error) => error instanceof EnvironmentError && error.exit === 3 && /tests\/calc\.test\.mjs/.test(error.message),
+    // The reason names the cause, which node:test reports as a failing test rather than on stderr (issue 17).
+    (error) => error instanceof EnvironmentError && error.exit === 3 && /tests\/calc\.test\.mjs/.test(error.message) &&
+      /ERR_MODULE_NOT_FOUND|missing\.mjs/.test(error.message),
   );
 });
