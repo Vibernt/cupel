@@ -14,6 +14,7 @@ import { cmp } from '../engine/order.mjs';
 import { match } from '../conformance/match.mjs';
 import { CliError, EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_ENV, usage, environment } from './errors.mjs';
 import { loadSchemas, readJson, writeJson, projectRoot, loadConfig } from './context.mjs';
+import { excludeOwnFolders, removeStale } from './own-folders.mjs';
 import { checkRef, changedLines, realPath } from './git.mjs';
 import { loadModule, requireCollector, collectTree, collectRef, mutate, confirm, lostSurvivors, mergeMutation } from './collect.mjs';
 import { formatReport } from './human.mjs';
@@ -769,6 +770,18 @@ function validateDocument(ctx, text) {
  */
 export async function main(argv, io) {
   const roots = scratchRoots(argv, io);
+  // Commands that may run tests or write inputs: tidy what an unfinished run left, and keep git from listing
+  // Cupel's folders (issue 20).
+  if (WORKING.has(argv[0]) && !argv.includes('--help') && !argv.includes('-h')) {
+    const quiet = argv.includes('--quiet') || argv.includes('-q');
+    for (const root of roots) {
+      const stale = removeStale(root);
+      if (stale.length && !quiet) io.err(`cupel: removed ${stale.length} temporary folder(s) an earlier run left in ${join(root, '.scratch')}\n`);
+    }
+    const top = projectRoot(io.cwd ?? process.cwd());
+    const added = excludeOwnFolders(top);
+    if (added.length && !quiet) io.err(`cupel: added ${added.join(' and ')} to this clone's .git/info/exclude, so git does not list Cupel's working folders (never committed)\n`);
+  }
   const existed = new Set(roots.filter((root) => existsSync(join(root, '.scratch'))));
   try {
     return await runCommand(argv, io);
@@ -777,8 +790,14 @@ export async function main(argv, io) {
   }
 }
 
+// Commands that collect, mutate or write Cupel's own files; read-only ones (validate, import, conformance) never tidy.
+const WORKING = new Set(['report', 'guard', 'check', 'mutate', 'plan', 'audit', 'review', 'label', 'pseudo', 'assertions', 'mcp',
+  'collect-node', 'collect-go', 'collect-cargo', 'collect-dart', 'merge-inputs', 'merge-mutations', 'pr', 'pr-prepare', 'pr-producer']);
+
 function scratchRoots(argv, io) {
-  const roots = new Set([resolve(io.cwd ?? process.cwd())]);
+  const cwd = resolve(io.cwd ?? process.cwd());
+  // Collection works at the project root (the git root unless --root), which may sit above the working directory.
+  const roots = new Set([cwd, projectRoot(cwd)]);
   const at = argv.indexOf('--root');
   if (at >= 0 && argv[at + 1]) roots.add(resolve(io.cwd ?? process.cwd(), argv[at + 1]));
   for (const arg of argv) if (arg.startsWith('--root=')) roots.add(resolve(io.cwd ?? process.cwd(), arg.slice('--root='.length)));

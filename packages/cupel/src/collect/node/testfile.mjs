@@ -24,7 +24,7 @@
 // source-text and doc-wording need an assertion with a literal, css strings count only inside assertions.
 
 import { tokenize, matchBrackets } from '../../lang/js/lexer.mjs';
-import { helperImports, localFunctions, weakFindings } from './weak.mjs';
+import { helperImports, localFunctions, localNames, weakFindings } from './weak.mjs';
 
 const KIND_OF_PATH = (text) => {
   if (/\.json\b/.test(text)) return null;
@@ -278,7 +278,7 @@ export function analyseTestFile(src, scannedTokens = null) {
   const lit = (q) => toks[q] && (toks[q].type === 'string' || toks[q].type === 'regex' || (toks[q].type === 'template' && v(q).startsWith('`') && v(q).endsWith('`') && v(q).length > 1));
   const okEqKind = (kd) => kd === 'source-text' || kd === 'doc-wording' || kd === 'css-class' || kd === 'golden';
   const out = [];
-  const weakContext = { helpers: helperImports(toks), bodies: localFunctions(toks, pairs) };
+  const weakContext = { helpers: helperImports(toks), bodies: localFunctions(toks, pairs), names: localNames(toks) };
   for (const d of defs) {
     const flags = [];
     const has = (kind) => flags.some((f) => f.kind === kind);

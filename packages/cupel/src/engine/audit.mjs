@@ -131,7 +131,10 @@ function coverage(model) {
     const covered = intersect(model.covered.get(source) ?? [], s.coverable);
     files.push({ source, critical: s.critical === true, ...coverageRatio(size(covered), size(s.coverable)), uncovered: format(diff(s.coverable, covered)) });
   }
-  return { files, unmeasured };
+  // Tests that start another interpreter (a Python subprocess, say): what that process runs is not measured, so it
+  // can look uncovered (issue 21).
+  const startsInterpreter = (model.input.tests ?? []).filter((t) => t.spawnsInterpreter === true && t.status !== 'skipped').length;
+  return { files, unmeasured, ...(startsInterpreter ? { startsInterpreter } : {}) };
 }
 
 /** U7: where test time goes. */

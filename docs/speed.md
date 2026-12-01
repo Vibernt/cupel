@@ -148,6 +148,11 @@ cannot tell which files a test reads at run time. If no test reads your docs, ad
 them to `ignore` so a README edit does not re-run everything. Never ignore
 fixtures, snapshots or data files that tests open.
 
+When earlier results no longer hold, the log says which files changed since the earlier run and which of them are
+not measured code or tests (the candidates for `ignore`). Cupel keeps the list of files behind each run in
+`.cupel/reuse-files.json` when it keeps its input in `.cupel/`; for an input passed with `--reuse` from elsewhere it can
+only give the hint.
+
 ## Recipes
 
 ### Local, while editing

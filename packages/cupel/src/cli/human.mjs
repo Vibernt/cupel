@@ -32,6 +32,8 @@ export function summaryLine(s) {
 
 function report(r, c) {
   const out = [summaryLine(r.suite)];
+  const spawning = r.units.filter((u) => u.hints?.includes('spawns-interpreter')).length;
+  if (spawning) out.push(`${spawning} ${spawning === 1 ? 'unit starts' : 'units start'} another interpreter: code run only in that process is not measured, so it can look uncovered.`);
   for (const advice of ADVICE_ORDER) {
     const units = r.units.filter((u) => u.advice === advice);
     if (!units.length) continue;
@@ -173,6 +175,7 @@ function audit(r) {
     out.push('| File | Covered | Uncovered lines |', '| --- | --- | --- |');
     for (const x of gaps) out.push(`| \`${x.source}\`${x.critical ? ' (critical)' : ''} | ${x.covered}/${x.coverable} | ${x.uncovered} |`);
   }
+  if (a.coverage.startsInterpreter) out.push('', `${a.coverage.startsInterpreter} ${a.coverage.startsInterpreter === 1 ? 'test starts' : 'tests start'} another interpreter (a subprocess). Code that runs only in that process is not measured, so it can show as uncovered here and its faults as having no coverage.`);
   if (a.coverage.unmeasured.length) {
     out.push('', 'Not measured (never counted as uncovered):');
     for (const u of a.coverage.unmeasured) out.push(`- \`${u.source}\`: ${u.reason}`);

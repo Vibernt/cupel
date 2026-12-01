@@ -184,3 +184,20 @@ test('the experimental Node PR profile names JSX as the reason it refuses a .tsx
     assert.deepEqual([...profileSources(root, rest, new Set(['tests/price.test.mjs'])).keys()], ['src/price.mjs', 'src/typed.tsx']);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('tests that start another interpreter are counted in the audit and named in the report text (issue 21)', () => {
+  const base = JSON.parse(readFileSync(join(repo, 'spec/conformance/cases/001-report-minimal/input.json'), 'utf8'));
+  const plain = { colour: false };
+  const none = run('audit', { input: base }, {}, {}, schemas);
+  assert.equal(Object.hasOwn(none.report.audit.coverage, 'startsInterpreter'), false);
+  const input = structuredClone(base);
+  const first = input.tests.find((t) => t.status !== 'skipped');
+  first.spawnsInterpreter = true;
+  const audit = run('audit', { input }, {}, {}, schemas);
+  assert.equal(audit.exit, 0);
+  assert.equal(audit.report.audit.coverage.startsInterpreter, 1);
+  assert.deepEqual(validate(schemas.report, audit.report), []);
+  assert.match(formatReport('audit', audit.report, plain), /1 test starts another interpreter \(a subprocess\)\. Code that runs only in that process is not measured/);
+  const report = run('report', { input }, {}, {}, schemas);
+  assert.match(formatReport('report', report.report, plain), /1 unit starts another interpreter: code run only in that process is not measured/);
+});

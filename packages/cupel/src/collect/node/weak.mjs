@@ -42,29 +42,76 @@ export function helperImports(toks) {
   return names;
 }
 
-/** Function bodies by name: `function name(...) {}` and `const name = (...) => {}` / `= function`. */
+/** The end (exclusive) of an expression starting at `from`: the first `;` `,` or unmatched closer at its depth. */
+function expressionEnd(toks, pairs, from) {
+  let q = from;
+  while (q < toks.length) {
+    const t = toks[q];
+    if (pairs.has(q) && pairs.get(q) > q) { q = pairs.get(q) + 1; continue; }
+    if (t.type === 'punct' && (t.value === ';' || t.value === ',' || t.value === ')' || t.value === ']' || t.value === '}')) break;
+    if (t.type === 'name' && ['const', 'let', 'var', 'function', 'class'].includes(t.value) && q > from) break;
+    q++;
+  }
+  return q;
+}
+
+/**
+ * Function bodies by name, as [open, close) token ranges whose inside is the body: `function name(...) {}`,
+ * `const name = (...) => {}` / `= function`, a one-line arrow `const name = (...) => expr` (issue 22), and the methods
+ * of a same-file object literal, under `object.method`: `const h = { ok(x) {}, check: (x) => expr }`.
+ */
 export function localFunctions(toks, pairs) {
   const bodies = new Map();
   const v = (k) => toks[k]?.value;
-  const add = (name, open) => {
-    if (!pairs.has(open)) return;
+  const addRange = (name, open, close) => {
     if (!bodies.has(name)) bodies.set(name, []);
-    bodies.get(name).push([open, pairs.get(open)]);
+    bodies.get(name).push([open, close]);
+  };
+  const add = (name, open) => { if (pairs.has(open)) addRange(name, open, pairs.get(open)); };
+  // After `=` or `:`: a function value's body, braced or a single expression.
+  const valueBody = (name, q) => {
+    if (v(q) === 'async') q++;
+    if (v(q) === 'function') { q++; if (toks[q]?.type === 'name') q++; }
+    if (v(q) === '(' && pairs.has(q)) q = pairs.get(q) + 1;
+    else if (toks[q]?.type === 'name' && v(q + 1) === '=>') q++;
+    else if (v(q - 1) !== 'function') return false;
+    if (v(q) === '=>') {
+      q++;
+      if (v(q) === '{') add(name, q);
+      // The arrow token stands as the range's opener: the body is the expression after it.
+      else addRange(name, q - 1, expressionEnd(toks, pairs, q));
+      return true;
+    }
+    if (v(q) === '{') { add(name, q); return true; }
+    return false;
   };
   for (let k = 0; k < toks.length; k++) {
     if (v(k) === 'function' && toks[k + 1]?.type === 'name' && v(k + 2) === '(' && pairs.has(k + 2) && v(pairs.get(k + 2) + 1) === '{') {
       add(v(k + 1), pairs.get(k + 2) + 1);
     } else if (['const', 'let', 'var'].includes(v(k)) && toks[k + 1]?.type === 'name' && v(k + 2) === '=') {
-      let q = k + 3;
-      if (v(q) === 'async') q++;
-      if (v(q) === 'function') { q++; if (toks[q]?.type === 'name') q++; }
-      if (v(q) === '(' && pairs.has(q)) q = pairs.get(q) + 1;
-      else if (toks[q]?.type === 'name' && v(q + 1) === '=>') q++;
-      if (v(q) === '=>') q++;
-      if (v(q) === '{') add(v(k + 1), q);
+      const name = v(k + 1);
+      if (v(k + 3) === '{' && pairs.has(k + 3)) {
+        // An object literal: each `method(...) {}` or `key: function value`.
+        const close = pairs.get(k + 3);
+        for (let q = k + 4; q < close; q++) {
+          if (toks[q].type !== 'name' || ![',', '{'].includes(v(q - 1)) && q !== k + 4) { if (pairs.has(q) && pairs.get(q) > q) q = pairs.get(q); continue; }
+          if (v(q) === 'async' && toks[q + 1]?.type === 'name') q++;
+          if (v(q + 1) === '(' && pairs.has(q + 1) && v(pairs.get(q + 1) + 1) === '{') add(`${name}.${v(q)}`, pairs.get(q + 1) + 1);
+          else if (v(q + 1) === ':') valueBody(`${name}.${v(q)}`, q + 2);
+        }
+      } else valueBody(name, k + 3);
     }
   }
   return bodies;
+}
+
+/** Names this file declares with const, let, var, function or class: calls to them are the file's own code. */
+export function localNames(toks) {
+  const names = new Set();
+  for (let k = 0; k + 1 < toks.length; k++) {
+    if (['const', 'let', 'var', 'function', 'class'].includes(toks[k].value) && toks[k].type === 'name' && toks[k + 1].type === 'name') names.add(toks[k + 1].value);
+  }
+  return names;
 }
 
 const textOf = (src, toks, a, b) => (a < b ? src.slice(toks[a].start, toks[b - 1].end).replace(/\s+/g, ' ').trim() : '');
@@ -121,14 +168,20 @@ export function checksJs(toks, pairs, from, to, ctx, seen = new Set(), depth = 0
     if (t.value === 'throw' || t.value === 'assert' || t.value === 'expect' || t.value === 'should') return true;
     if (t.value === 'plan' && v(k - 1) === '.') return true;
     if (v(k + 1) !== '(') continue;
-    if (v(k - 1) === '.') { if (/^(?:rejects|throws|doesNotThrow|doesNotReject)$/.test(t.value)) return true; if (NESTED.has(t.value)) unknown = true; continue; }
+    // `object.method(...)`: a same-file object's method is followed like a function (issue 22).
+    const owner = v(k - 1) === '.' && toks[k - 2]?.type === 'name' && v(k - 3) !== '.' ? v(k - 2) : null;
+    const key = owner && ctx.bodies.has(`${owner}.${t.value}`) ? `${owner}.${t.value}` : null;
+    if (v(k - 1) === '.' && !key) { if (/^(?:rejects|throws|doesNotThrow|doesNotReject)$/.test(t.value)) return true; if (NESTED.has(t.value)) unknown = true; continue; }
     if (NESTED.has(t.value)) { unknown = true; continue; }
     if (CHECK_CALL.test(t.value)) return true;
     if (ctx.helpers.has(t.value)) { unknown = true; continue; }
-    const helper = ctx.bodies.get(t.value);
-    if (!helper || seen.has(t.value)) continue;
+    const name = key ?? t.value;
+    const helper = ctx.bodies.get(name);
+    // A call to this file's own code that Cupel cannot read (`const run = makeRunner()`) may check: not sure.
+    if (!helper && ctx.names?.has(t.value) && v(k - 1) !== '.') { unknown = true; continue; }
+    if (!helper || seen.has(name)) continue;
     if (depth >= 4) { unknown = true; continue; }
-    seen.add(t.value);
+    seen.add(name);
     for (const [open, close] of helper) {
       const inner = checksJs(toks, pairs, open + 1, close, ctx, seen, depth + 1);
       if (inner === true) return true;
