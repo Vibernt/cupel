@@ -470,6 +470,8 @@ const commands = {
   },
   assertions: assertionsCommand,
   async report(ctx) {
+    // --evidence re-runs tests in the working tree; a saved --input has nothing to re-run against (issue 20).
+    if (ctx.o.input !== undefined && ctx.o.evidence) throw usage('--evidence re-runs tests in the working tree and cannot be used with --input; run report without --input to collect and check evidence');
     const pre = ctx.o.input === undefined && ctx.preflight('report');
     if (pre) return ctx.emit(pre);
     const got = await singleInput(ctx, { mutation: true });

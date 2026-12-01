@@ -64,7 +64,7 @@ Per command:
 | `--no-mutation` | report, review, check, guard | Skip mutation and the optional evidence pass |
 | `--units <id-or-file>`, `--limit N` | review | Select candidates and cap the pack after sorting; default cap 50 |
 | `--assertions <file>` | review | Read an S10b sidecar. With `--input`, Cupel also reads `<input>.assertions.json` when present. A supplied or present sidecar with a mismatched identity is an error |
-| `--evidence` | report | Re-check units with `no-unique-coverage-unverified` and run targeted mutation; needs collection and mutation |
+| `--evidence` | report | Re-check units with `no-unique-coverage-unverified` and run targeted mutation; needs collection and mutation, so it is refused with `--input` |
 | `--base <ref>` | check, guard | Collect the base from a git ref |
 | `--base-input <file>`, `--head-input <file>` | check, guard | Saved inputs for either side (`check` also takes the head as `--input`) |
 | `--approvals <file>` | guard | A JSON list of `{ "action": "remove" \| "downgrade", "id", "by" }`, or an object with that list as `approvals` |

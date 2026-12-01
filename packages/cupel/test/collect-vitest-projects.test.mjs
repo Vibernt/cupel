@@ -56,6 +56,23 @@ test('legacy workspace file definitions receive a wrapper for each project', asy
   assert.deepEqual(project.test.setupFiles, ['/cupel/setup.mjs']);
 });
 
+test('Vitest 5\'s on-disk module cache is off in the root config and every project (issue 18)', async (t) => {
+  // With it on, a fault run is served the cached original module and never reaches the mutant plugin.
+  mkdirSync(join(repo, '.scratch'), { recursive: true });
+  const root = mkdtempSync(join(repo, '.scratch/vitest-cache-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, 'package.json'), '{"private":true,"type":"module"}');
+  writeFileSync(join(root, 'vitest.unit.config.mjs'), "export default { test: { name: 'unit', fsModuleCache: true } };\n");
+  const plain = await injectVitestProjects({ test: { fsModuleCache: true } }, { root, work: root, setupFile: '/cupel/setup.mjs', packageDir: '/cupel' });
+  assert.equal(plain.test.fsModuleCache, false);
+  const inline = await injectVitestProjects({ test: { projects: [{ test: { name: 'a', fsModuleCache: true } }] } },
+    { root, work: root, setupFile: '/cupel/setup.mjs', packageDir: '/cupel' });
+  assert.equal(inline.test.projects[0].test.fsModuleCache, false);
+  const files = await injectVitestProjects({ test: { projects: ['./vitest.unit.config.mjs'] } }, { root, work: root, setupFile: '/cupel/setup.mjs', packageDir: '/cupel' });
+  const wrapped = await (await import(pathToFileURL(files.test.projects[0]).href)).default({ command: 'serve', mode: 'test' });
+  assert.equal(wrapped.test.fsModuleCache, false);
+});
+
 for (const [version, modules] of versions) {
   for (const form of ['inline', 'files', 'glob']) {
     test(`Vitest ${version}: ${form} projects collect coverage and select by name`,

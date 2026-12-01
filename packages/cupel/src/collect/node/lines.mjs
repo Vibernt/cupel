@@ -101,7 +101,10 @@ export function fallbackMask(src) {
       depth--;
       if (templateDepths.length && templateDepths[templateDepths.length - 1] === depth) { templateDepths.pop(); i++; scanTemplate(); continue; }
     }
-    prev = String.fromCharCode(c);
+    // A TypeScript non-null assertion (`x!`, `f()!`, `a[i]!`) ends an expression like `]` does: `x! / y` divides.
+    const ended = prev === 'num' || prev === 'str' || prev === ')' || prev === ']' ||
+      (prev.startsWith('word:') && !KEYWORDS_BEFORE_REGEX.has(prev.slice(5)));
+    prev = c === 33 && src.charCodeAt(i + 1) !== 61 && ended ? ']' : String.fromCharCode(c);
     i++;
   }
   return mask;

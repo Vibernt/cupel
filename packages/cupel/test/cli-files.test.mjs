@@ -168,6 +168,7 @@ test('usage errors exit 2', () => {
     ['report', '--bogus'],
     ['report', '--runs', '0', '--input', `${CASES}001-report-minimal/input.json`],
     ['report', 'extra-positional'],
+    ['report', '--input', `${CASES}001-report-minimal/input.json`, '--evidence'],
     ['guard', '--head-input', `${CASES}040-guard-pass/head.json`],
     ['guard', '--base', '--upload-pack=x', '--head-input', `${CASES}040-guard-pass/head.json`],
     ['guard', '--base', 'main', '--base-input', `${CASES}040-guard-pass/base.json`],

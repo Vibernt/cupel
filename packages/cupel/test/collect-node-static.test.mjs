@@ -36,6 +36,13 @@ test('K1: sources the lexer rejects fall back to the S2 scanner', () => {
   assert.equal(fallbackMask('// c\n').some((b) => b), false);
 });
 
+test('the fallback scanner reads x! / y as division, not a regex (issue 16)', () => {
+  // Read as a regex, `/ b /` would end early and leave the block comment to be counted as code on line 2.
+  const src = 'const r = a! / b /* note\nstill a comment */\nconst z = 1;\n';
+  const lineOf = (mask) => { const lines = new Set(); let line = 1; for (let k = 0; k < src.length; k++) { if (src[k] === '\n') line++; else if (mask[k]) lines.add(line); } return [...lines]; };
+  assert.deepEqual(lineOf(fallbackMask(src)), [1, 3]);
+});
+
 test('line sets use the canonical form', () => {
   assert.equal(formatLines([1, 2, 3, 5, 7, 8]), '1-3,5,7-8');
   assert.equal(formatLines([]), '');

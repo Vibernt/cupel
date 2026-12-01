@@ -12,7 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from vibernt_cupel.match import tokens, word_matches, glob_matches, critical_source
 from vibernt_cupel.mutation_sites import apply, generate
-from vibernt_cupel.mutation_run import mutate, confirm, whole_units, source_path, EnvironmentError
+from vibernt_cupel.mutation_run import mutate, confirm, whole_units, source_path, EnvironmentError, Session
 from vibernt_cupel.mutation_source import SourceChangedError, SourceFacts, SourceFactsLimitError
 from vibernt_cupel.__main__ import collect
 
@@ -84,6 +84,21 @@ class SitesTest(unittest.TestCase):
                      'vendor/file.py', 'a//b.py', 'a/./b.py', 'a\\b.py'):
             with self.assertRaises(EnvironmentError):
                 source_path(ROOT, path)
+
+
+class BaselineErrorTest(unittest.TestCase):
+    def test_a_failed_baseline_says_what_pytest_printed(self):
+        # pytest prints failures to stdout; the error carries its last lines and the temp-folder override (issue 21).
+        session = Session.__new__(Session)
+        failed = {'cut': False, 'timeout': False, 'code': 1, 'reports': [], 'stderr': '',
+                  'stdout': 'E   PermissionError: cache dir not writable\nFAILED tests/test_x.py::test_case\n1 failed in 0.1s'}
+        session.run = lambda ids, timeout, spec=None: failed
+        with self.assertRaises(EnvironmentError) as caught:
+            session._baseline_run([{'id': 'tests/test_x.py::test_case'}])
+        message = str(caught.exception)
+        self.assertIn('exit 1', message)
+        self.assertIn('PermissionError: cache dir not writable', message)
+        self.assertIn('TMPDIR and XDG_CACHE_HOME', message)
 
 
 @unittest.skipUnless(PYTEST.exists(), 'Python interpreter unavailable')

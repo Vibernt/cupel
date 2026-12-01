@@ -49,6 +49,9 @@ export function regexAllowed(prev) {
         return !prev.value.endsWith('`') ? true : false;
     if (prev.type === 'name')
         return REGEX_AFTER_KEYWORD.has(prev.value);
+    // A TypeScript non-null assertion (`x!`) ends an expression: `x! / y` divides (issue 16).
+    if (prev.value === '!' && prev.postfix)
+        return false;
     // `)` of `if (...)`, `while (...)`, `for (...)`, `with (...)` ends a header, so a statement (maybe a regex) follows.
     if (prev.value === ')')
         return prev.controlClose === true;
@@ -242,9 +245,14 @@ export function tokenize(src, opts = {}) {
             braces.pop();
         else if (matched === '(')
             parens.push(prev?.type === 'name' && ['if', 'while', 'for', 'with'].includes(prev.value));
+        // A `!` where a `/` would divide follows a finished expression, so it is TypeScript's postfix non-null
+        // assertion, not logical not (JavaScript has no `!` there).
+        const postfix = matched === '!' && prev !== null && !regexAllowed(prev);
         const tok = push('punct', start, i);
         if (matched === ')' && parens.pop())
             tok.controlClose = true;
+        if (postfix)
+            tok.postfix = true;
     }
     return tokens;
 }

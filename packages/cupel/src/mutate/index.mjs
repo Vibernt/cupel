@@ -56,6 +56,12 @@ function stderrSummary(stderr) {
   return [...(first && !tail.includes(first) ? [first.trim(), '…'] : []), ...tail].join(' | ');
 }
 
+/** Why a run failed when it wrote nothing to stderr (node:test reports a file that failed to load as a failing test). */
+function failureSummary(results) {
+  const failed = results.filter((x) => x.s === 'fail').slice(0, 2);
+  return failed.map((x) => `${x.t} failed${x.code ? ` (${x.code})` : ''}${x.m ? `: ${x.m}` : ''}`).join(' | ');
+}
+
 const LOADER_KINDS = ['register', 'registerHooks', 'loader-flag', 'extensions', 'preload'];
 // Half the cores: each mutant runs a whole test file, and real suites have test processes that peak at several GB.
 const defaultJobs = () => Math.max(1, Math.floor((typeof availableParallelism === 'function' ? availableParallelism() : cpus().length) / 2));
@@ -292,7 +298,7 @@ class Session {
         const codes = new Set([...r.results.map((x) => x.code), ...(r.stderr.match(/ERR_[A-Z_]+/g) ?? [])]);
         const bug = this.hookBug(codes);
         if (bug) throw this.loaderRefusal(bug, file);
-        throw new EnvironmentError(`the unmutated run of ${file} did not complete (exit ${r.code}${r.signal ? `, ${r.signal}` : ''}${r.timedOut ? ', timed out' : ''}, ${r.results.length} tests reported): ${stderrSummary(r.stderr)}`);
+        throw new EnvironmentError(`the unmutated run of ${file} did not complete (exit ${r.code}${r.signal ? `, ${r.signal}` : ''}${r.timedOut ? ', timed out' : ''}, ${r.results.length} tests reported): ${stderrSummary(r.stderr) || failureSummary(r.results) || 'the test run printed no error'}`);
       }
       for (const x of r.results) if (x.s === 'fail' && x.code) baselineCodes.add(x.code);
       const failing = new Set(r.results.filter((x) => x.s === 'fail').map((x) => (x.suite ? `suite:${x.t}` : x.t)));
@@ -512,6 +518,16 @@ class Session {
       }
       const status = !loaded ? 'error' : kinds.has('killed') ? 'killed' : kinds.has('timeout') ? 'timeout' : kinds.has('error') ? 'error' : 'survived';
       if (!loaded) this.log(`mutate: ${m.id} was never loaded by its tests; reported as error`);
+      // Coverage showed these tests run each fault's file, so a fault never loaded is a setup failure, not a result.
+      // When it keeps happening across files and no fault has loaded at all, stop with that (issue 18).
+      if (outcomes.length) {
+        if (loaded) this.loadedFaults = (this.loadedFaults ?? 0) + 1;
+        else (this.unloadedSources ??= new Map()).set(m.source, (this.unloadedSources.get(m.source) ?? 0) + 1);
+        const unloaded = [...(this.unloadedSources?.values() ?? [])].reduce((a, b) => a + b, 0);
+        if (!this.loadedFaults && unloaded >= 5 && this.unloadedSources.size >= 2) {
+          throw new EnvironmentError(`none of the first ${unloaded} faults (in ${this.unloadedSources.size} files) was loaded by the tests that run its file: the test runner did not take Cupel's served sources (a module cache or a custom loader in the project's configuration may serve the original instead)`);
+        }
+      }
       const killedBy = status === 'error' ? [] : sortedUnique(outcomes.filter((o) => o.kind === 'killed' || o.kind === 'timeout').flatMap((o) => [...o.killers]));
       return { status, killedBy };
     } finally {
