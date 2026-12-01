@@ -31,6 +31,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { scriptRel } from './script-path.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { globMatches } from '../../engine/match.mjs';
 import { isDeclarationFile } from '../../lang/js/declaration.mjs';
@@ -312,7 +313,8 @@ export async function collectNode({ root, config = {}, files, runs = 2, recheck 
     let rel = relOfUrl.get(url);
     if (rel === undefined) {
       rel = null;
-      try { const r = posix(relative(root, fileURLToPath(url.replace(/[?#].*$/, '')))); if (sources.has(r)) rel = r; } catch { /* not a file */ }
+      const r = scriptRel(url, root);
+      if (r !== null && sources.has(r)) rel = r;
       relOfUrl.set(url, rel);
     }
     return rel;

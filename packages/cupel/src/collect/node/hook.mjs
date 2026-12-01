@@ -40,6 +40,7 @@ import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } f
 import { writeAtomicJson } from '../atomic-json.mjs';
 import Module, { createRequire, syncBuiltinESMExports } from 'node:module';
 import { basename, delimiter, join, relative, resolve, sep } from 'node:path';
+import { scriptRel } from './script-path.mjs';
 import { fileURLToPath } from 'node:url';
 import { bucket, recorder } from '../assertions/recorder.mjs';
 import { installNodeAssertions } from '../assertions/node.mjs';
@@ -75,12 +76,9 @@ async function install(cfg, mainFile) {
     let rel = relOf.get(url);
     if (rel !== undefined) return rel;
     rel = null;
-    if (url.startsWith('file:')) {
-      try {
-        const r = relative(root, fileURLToPath(url.replace(/[?#].*$/, ''))).split(sep).join('/');
-        if (sources.has(r) || jsx.has(r)) rel = r;
-      } catch { /* not a file path */ }
-    }
+    // A module's file: URL, or the filename a test gave code it runs through vm (issue 19).
+    const r = scriptRel(url, root);
+    if (r !== null && (sources.has(r) || jsx.has(r))) rel = r;
     relOf.set(url, rel);
     return rel;
   };

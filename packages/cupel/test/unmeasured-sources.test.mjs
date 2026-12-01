@@ -201,3 +201,30 @@ test('tests that start another interpreter are counted in the audit and named in
   const report = run('report', { input }, {}, {}, schemas);
   assert.match(formatReport('report', report.report, plain), /1 unit starts another interpreter: code run only in that process is not measured/);
 });
+
+test('code a test runs through vm with a relative filename is measured; scope.unmeasured lists code no runner can see (issue 19)', async (t) => {
+  mkdirSync(join(repo, '.scratch'), { recursive: true });
+  const root = mkdtempSync(join(repo, '.scratch/cupel-vm-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const script = 'function score(x) {\n  if (x > 1) {\n    return 2;\n  }\n  return 1;\n}\nglobalThis.result = score(5);\n';
+  const runner = (options) => "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { readFileSync } from 'node:fs';\nimport vm from 'node:vm';\n" +
+    `const file = new URL('../public/${options ? 'named' : 'plain'}.js', import.meta.url).pathname;\n` +
+    `test('${options ? 'named' : 'plain'}', () => { const ctx = vm.createContext({ globalThis: {} }); vm.runInContext(readFileSync(file, 'utf8'), ctx${options}); assert.equal(ctx.globalThis.result, 2); });\n`;
+  for (const [name, text] of Object.entries({
+    'package.json': '{"type":"module","private":true}\n', 'public/named.js': script, 'public/plain.js': script,
+    'tests/named.test.mjs': runner(", { filename: 'public/named.js' }"), 'tests/plain.test.mjs': runner(''),
+  })) { mkdirSync(join(root, name, '..'), { recursive: true }); writeFileSync(join(root, name), text); }
+  const input = await collectNode({ root, runs: 1 });
+  const lines = (source) => Object.values(input.coverage.byTest).map((c) => c[source]).filter(Boolean);
+  assert.deepEqual(lines('public/named.js'), ['1-4,6-7']);
+  assert.deepEqual(lines('public/plain.js'), []);
+  const { applyScopeUnmeasured } = await import('../src/cli/built-into.mjs');
+  const listed = applyScopeUnmeasured(input, { scope: { unmeasured: ['public/**'] } });
+  // Listed and covered: kept. Listed and never covered: not measured, with the reason.
+  assert.equal(listed.sources['public/named.js'].coverable, '1-7');
+  assert.equal(listed.sources['public/plain.js'].coverable, '');
+  assert.match(listed.sources['public/plain.js'].unmeasured, /^listed in scope\.unmeasured/);
+  assert.deepEqual(validate(schemas.input, listed), []);
+  const report = run('report', { input: listed }, {}, {}, schemas).report;
+  assert.equal(report.suite.unmeasured, 1);
+});
