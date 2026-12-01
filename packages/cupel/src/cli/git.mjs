@@ -44,11 +44,14 @@ function resolveCommit(root, ref) {
 }
 
 /**
- * Unpacks the tree of `ref` into a new directory under the repository's .scratch/.
- * Returns { dir, cleanup }. The caller must call cleanup().
+ * Unpacks the tree of `ref` into a new directory under the project's .scratch/. The whole repository is unpacked, so
+ * a project in a folder of it (issue 15) keeps its siblings; `dir` is that folder in the unpacked tree.
+ * Returns { dir, commit, cleanup }. The caller must call cleanup().
  */
 export function extractRef(root, ref) {
-  if (!root) throw new CliError(EXIT_ENV, 'git: not inside a git repository');
+  const top = root ? gitRoot(root) : null;
+  if (!top) throw new CliError(EXIT_ENV, 'git: not inside a git repository');
+  const inner = relative(top, realPath(root));
   const commit = resolveCommit(root, ref);
   // The real path, so coverage URLs the runtime reports (symlinks resolved) match the root.
   const scratch = join(root, '.scratch');
@@ -59,13 +62,15 @@ export function extractRef(root, ref) {
     const tar = join(parent, 'base.tar');
     const dir = join(parent, 'tree');
     mkdirSync(dir);
-    const a = git(['archive', '--format=tar', `--output=${tar}`, commit], root);
+    const a = git(['archive', '--format=tar', `--output=${tar}`, commit], top);
     if (a.status !== 0) throw new CliError(EXIT_ENV, `git archive failed: ${a.stderr.trim().split('\n')[0]}`);
     // Relative names: GNU tar (first on PATH in Git for Windows' bash) reads `D:\\...` as a remote host.
     const x = spawnSync('tar', ['-x', '-f', 'base.tar', '-C', 'tree'], { cwd: parent, encoding: 'utf8' });
     if (x.error || x.status !== 0) throw new CliError(EXIT_ENV, `tar failed: ${(x.error?.message ?? x.stderr).trim().split('\n')[0]}`);
     rmSync(tar, { force: true });
-    return { dir, commit, cleanup };
+    const project = inner ? join(dir, inner) : dir;
+    mkdirSync(project, { recursive: true });
+    return { dir: project, commit, cleanup };
   } catch (e) {
     cleanup();
     throw e;
@@ -162,10 +167,12 @@ export function parseUnifiedDiff(text) {
  * Untracked files that git does not ignore count as new, changed in full.
  */
 export function changedLines(root, ref) {
-  if (!root || gitRoot(root) !== realPath(root)) throw new CliError(EXIT_ENV, 'git: not inside a git repository');
+  if (!root || !gitRoot(root)) throw new CliError(EXIT_ENV, 'git: not inside a git repository');
   const commit = resolveCommit(root, ref);
+  // A project in a folder of a larger repository (issue 15): --relative keeps paths relative to it and leaves out
+  // changes elsewhere; untracked files are listed relative to it already.
   const d = git(['-c', 'core.quotePath=false', 'diff', '--unified=0', '--no-color', '--no-ext-diff', '--no-renames',
-    '--src-prefix=a/', '--dst-prefix=b/', commit, '--'], root);
+    '--relative', '--src-prefix=a/', '--dst-prefix=b/', commit, '--'], root);
   if (d.status !== 0) throw new CliError(EXIT_ENV, `git diff failed: ${d.stderr.trim().split('\n')[0]}`);
   const changed = parseUnifiedDiff(d.stdout);
   const u = git(['-c', 'core.quotePath=false', 'ls-files', '--others', '--exclude-standard', '-z'], root);
