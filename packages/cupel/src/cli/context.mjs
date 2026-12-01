@@ -2,10 +2,10 @@
 // spec/schemas/ by test/schemas-sync.test.mjs), JSON documents and cupel.json.
 
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { usage } from './errors.mjs';
-import { gitRoot } from './git.mjs';
+import { gitRoot, realPath } from './git.mjs';
 
 export const SCHEMA_DIR = fileURLToPath(new URL('../../schemas/', import.meta.url));
 
@@ -40,8 +40,18 @@ export function writeJson(path, value) {
 }
 
 /** The project root: the git root containing cwd, else cwd itself. */
+/**
+ * The project: the nearest folder from `cwd` up to the git root that holds a cupel.json (a package of a monorepo,
+ * issue 15), else the git root, else `cwd`. `--root` overrides it.
+ */
 export function projectRoot(cwd) {
-  return gitRoot(cwd) ?? resolve(cwd);
+  const top = gitRoot(cwd);
+  if (!top) return resolve(cwd);
+  for (let dir = realPath(cwd); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, 'cupel.json'))) return dir;
+    if (dir === top || dirname(dir) === dir || relative(top, dir).startsWith('..')) break;
+  }
+  return top;
 }
 
 /**

@@ -49,7 +49,8 @@ Common to every command:
 
 | Option | Meaning |
 |---|---|
-| `--config <file>` | The config. Default: `cupel.json` at the git root, or none (the defaults) when it is absent |
+| `--root <dir>` | The project to assess (`report`, `review`, `audit`, `check`, `guard`, `plan`, `label`, `mutate`). Default: the nearest folder from the working directory up to the git root that holds a `cupel.json`, else the git root. A package of a monorepo is assessed in place this way: its runner, `node_modules` and TypeScript come from it, while changed lines and `guard --base` are read from the enclosing repository |
+| `--config <file>` | The config. Default: `cupel.json` at the project root, or none (the defaults) when it is absent |
 | `--json` | Print the engine report unchanged, as JSON |
 | `--quiet`, `-q` | No progress messages on standard error |
 | `--help`, `-h` | Help for the command |
