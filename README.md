@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  MIT · version <code>0.7.0</code> · zero dependencies · JavaScript & TypeScript · Python · Rust · Go · Ruby · Dart & Flutter · Cloudflare Workers
+  MIT · version <code>0.8.0</code> · zero dependencies · JavaScript & TypeScript · Python · Rust · Go · Ruby · Dart & Flutter · Cloudflare Workers
 </p>
 
 <p align="center">
@@ -73,11 +73,11 @@ guard failed                                              # exit code 1
 
 You need Node **22+** and Git, with the project's own dependencies installed (pytest
 projects also need Python **3.12+** and the Python collector). Download
-`vibernt-cupel-0.7.0.tgz` from the [v0.7.0 release](https://github.com/Vibernt/cupel/releases/tag/v0.7.0)
+`vibernt-cupel-0.8.0.tgz` from the [v0.8.0 release](https://github.com/Vibernt/cupel/releases/tag/v0.8.0)
 and install it offline:
 
 ```sh
-npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.7.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.8.0.tgz
 alias cupel=~/.cupel/node_modules/.bin/cupel
 ```
 
@@ -204,7 +204,7 @@ Point Claude Code, Cursor or Codex at that command. Agents read `cupel_review` a
 The full documentation is at **[vibernt.github.io/cupel](https://vibernt.github.io/cupel/)**
 and in [`docs/`](docs/README.md): installation, guides, CI recipes, every runner, the CLI
 and config reference, and the extension contracts. What each version adds and what was
-verified is in the [release records](plans/results/2026-11-29-0.7.0-release.md); design
+verified is in the [release records](plans/results/2026-12-01-0.8.0-release.md); design
 decisions are in [`plans/DECISIONS.md`](plans/DECISIONS.md).
 
 ## Contributing
