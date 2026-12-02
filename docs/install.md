@@ -61,7 +61,16 @@ bundled Ruby paths/bytes against their canonical repository copies.
 
 ## Offline Python wheel
 
-Use an existing project environment with Python 3.12+, pytest, pip and the pinned
+From 0.8.0 each GitHub release carries the Python collector's wheel beside the npm archive, with both sha256 values
+in the release notes, which also name the collector version that goes with that CLI version (0.8.0: collector
+**0.4.2**). Check the digest, then install it offline, with no build tools:
+
+```sh
+echo "<sha256 from the release notes>  vibernt_cupel-0.4.2-py3-none-any.whl" | shasum -a 256 -c
+python3 -m pip --isolated --disable-pip-version-check install --no-index --no-deps vibernt_cupel-0.4.2-py3-none-any.whl
+```
+
+To build the same wheel from source instead, use an existing project environment with Python 3.12+, pytest, pip and the pinned
 build backend **setuptools 80.9.0** already prepared. Check the backend first;
 if it is absent or differs, stop and prepare the required tools explicitly.
 Cupel does not download or substitute build tools.
