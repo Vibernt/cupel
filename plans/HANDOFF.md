@@ -88,10 +88,12 @@ Updated 2026-11-30. Read this first when picking the work up again; then
    `scripts/package-metadata.test.mjs`.
 2. Write `plans/results/<date>-<version>-release.md` (what is new, evidence, not verified) and add the owner's
    approval paragraph to `plans/DECISIONS.md`.
-3. Merge to `main`, tag `vX.Y.Z` on the merge commit, then build the tarball twice from `git archive vX.Y.Z` with
-   `npm pack --offline --ignore-scripts ./packages/cupel` and check both hashes match; install it offline and run
-   `--version`.
-4. `gh release create vX.Y.Z <tarball> --verify-tag` with notes stating the SHA-256 and what is verified.
+3. Merge to `main`, tag `vX.Y.Z` on the merge commit, then run
+   `node scripts/release-assets.mjs vX.Y.Z --python <python with setuptools 80.9.0>`: it builds the npm tarball and
+   the Python collector's wheel twice from `git archive vX.Y.Z`, refuses if the bytes differ, and prints both sha256.
+   Install each offline (`npm install --offline`, `pip install --no-index`) and run `--version` / `--help`.
+4. `gh release create vX.Y.Z <tarball> <wheel> --verify-tag` with notes stating both SHA-256 values, which collector
+   version goes with this CLI version, and what is verified (issue 25: CI images pin release files by digest).
 
 Keep private projects' names, paths and findings out of this public repository; describe them generically.
 
