@@ -246,3 +246,18 @@ history to remove the maintainer's home-folder paths, private project names, a p
 email (replaced by the GitHub no-reply address), force-pushing `main` and every tag and deleting the old branches;
 and approved merging this release, tagging **v0.7.0** and a GitHub release with the reproducible tarball. npm and
 PyPI publishing remain unapproved.
+
+## Owner v0.8.0 release approval (2026-12-01)
+
+Eight issues (15 to 22) were filed from the owner's account by a session auditing a private project with Cupel 0.7.0.
+The owner asked which were quick fixes and chose those (issues 16, 17, the first point of 20, and points 1 and 3 of
+21), then pointed to the filing session for issue 18 (Vitest 5's on-disk module cache hid every fault), which was fixed
+too. Asked, with options, how to handle the rest, the owner chose for each the recommended one: `--root` plus the
+nearest `cupel.json` for a monorepo package (15); measuring code run through `vm` with a filename plus a
+`scope.unmeasured` setting (19); naming the files that broke reuse (20, point 2); hiding `.scratch/` and `.cupel/`
+from git through the clone's local exclude and removing stale working folders (20, point 3); honouring
+`runners.pytest.tests` (21, point 2); saying in reports which tests start another interpreter (21, point 4); following
+one-line arrow helpers and object methods for "checks nothing" (22). The owner approved pushing with `--no-verify`
+until green, then "Merge, release 0.8.0": merging PRs 23 and 24, bumping the npm package to **0.8.0** and the Python
+collector to **0.4.2** (its pytest error now says what pytest printed), tagging **v0.8.0** and a GitHub release with
+the reproducible tarball. npm and PyPI publishing remain unapproved.

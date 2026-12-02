@@ -373,7 +373,8 @@
                 "additionalProperties": false,
                 "properties": {"source": {"type": "string"}, "reason": {"type": "string"}}
               }
-            }
+            },
+            "startsInterpreter": {"type": "integer", "minimum": 1, "description": "Tests that start another interpreter process (spawnsInterpreter); code run there is not measured. Absent when there are none."}
           }
         },
         "speed": {

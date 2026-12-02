@@ -14,7 +14,7 @@
 
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { anyGlobMatches } from '../engine/match.mjs';
 import { lines as parseLines } from '../engine/lines.mjs';
@@ -328,3 +328,43 @@ export function stampBasis(mutation, basis, reusedIds = new Set()) {
     return out;
   }) };
 }
+
+// Why reuse dropped earlier results (issue 20). An input keeps one digest per fault, not the files behind it, so the
+// file hashes go beside it in Cupel's own folder, linked to that input's rows by a digest of their bases.
+const FILES_RECORD = 'reuse-files.json';
+const basisKey = (mutation) => sha((mutation?.mutants ?? []).map((row) => `${row.id}\0${row.basis ?? ''}`).sort(cmp).join('\n'));
+
+/**
+ * Records the files and context behind a freshly stamped mutation, for the next run's explanation, in the project's
+ * `.cupel/` when Cupel already keeps one there (it never creates the folder for this). Never fails a run.
+ */
+export function recordBasisFiles(root, mutation, basis) {
+  try {
+    if (!statSync(join(root, '.cupel')).isDirectory()) return;
+    writeFileSync(join(root, '.cupel', FILES_RECORD), `${JSON.stringify({ format: 'cupel-reuse-files/1', key: basisKey(mutation),
+      context: basis.context, files: Object.fromEntries([...basis.hashes].sort(([a], [b]) => cmp(a, b))) })}\n`);
+  } catch { /* an explanation aid only */ }
+}
+
+/**
+ * One log line naming what changed since the earlier input, when its file record is at hand; else a hint. Files that
+ * are not measured sources or tests are listed apart: a test may read them, and `mutation.reuse.ignore` can leave out
+ * folders no test reads.
+ */
+export function reuseChanges(root, previous, basis, limit = 8) {
+  const hint = 'files that are not measured code still count, since a test may read them; list folders no test reads in mutation.reuse.ignore';
+  let saved = null;
+  try { saved = JSON.parse(readFileSync(join(root, '.cupel', FILES_RECORD), 'utf8')); } catch { /* none */ }
+  if (!saved || saved.key !== basisKey(previous?.mutation)) return `reuse: which files changed is not known for this earlier input; ${hint}`;
+  if (saved.context !== basis.context) return 'reuse: Cupel\'s version, the runtime, the runners, the platform or the environment variables that count changed since the earlier run';
+  const before = new Map(Object.entries(saved.files ?? {}));
+  const changed = [...new Set([...before.keys(), ...basis.hashes.keys()])].sort(cmp)
+    .filter((path) => before.get(path) !== basis.hashes.get(path) && !(basis.ignore.length && anyGlobMatches(basis.ignore, path)));
+  if (!changed.length) return null;
+  const sources = basis.input.sources ?? {};
+  const other = changed.filter((path) => !Object.hasOwn(sources, path) && !basis.testFiles.has(path));
+  const list = (paths) => `${paths.slice(0, limit).join(', ')}${paths.length > limit ? ` and ${paths.length - limit} more` : ''}`;
+  return `reuse: ${changed.length} file(s) changed since the earlier run: ${list(changed)}` +
+    (other.length ? `. Of these, ${other.length} are not measured code or tests (${list(other)}): ${hint}` : '');
+}
+

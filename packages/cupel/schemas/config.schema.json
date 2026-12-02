@@ -17,7 +17,8 @@
       "additionalProperties": false,
       "properties": {
         "include": { "type": "array", "items": { "type": "string" }, "default": ["**"] },
-        "exclude": { "type": "array", "items": { "type": "string" }, "default": [] }
+        "exclude": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "unmeasured": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Source globs the tests run in a way no runner can measure (scripts run through eval, or vm without a filename): a matching source no test covers is reported as not measured, never as uncovered." }
       }
     },
     "runners": {

@@ -26,6 +26,31 @@ test('configured external collector runs at root and supplies its --out input', 
   }
 });
 
+test('runners.pytest.tests narrows the test files the pytest collector runs (issue 21)', () => {
+  const root = tempRoot('cupel-pytest-tests-');
+  try {
+    for (const f of ['tests/unit/test_a.py', 'tests/unit/deep/test_b.py', 'tests/slow/test_c.py', 'src/app.py']) {
+      mkdirSync(join(root, f, '..'), { recursive: true });
+      writeFileSync(join(root, f), '\n');
+    }
+    // A stand-in collector: records the arguments it was given and writes a valid input.
+    const stub = join(root, 'collector.mjs');
+    writeFileSync(stub, `import { copyFileSync, writeFileSync } from 'node:fs';\nimport { argv } from 'node:process';\nwriteFileSync('args.json', JSON.stringify(argv.slice(2)));\ncopyFileSync(${JSON.stringify(sample)}, argv[argv.indexOf('--out') + 1]);\n`);
+    const config = (tests) => writeFileSync(join(root, 'cupel.json'), JSON.stringify({ runners: { pytest: { collector: `"${process.execPath}" "${stub}" collect`, tests } } }));
+    config('tests/unit/**/*.py');
+    const run = spawnSync(process.execPath, [bin, 'report', '--no-mutation', '--out', join(root, 'collected.json')], { cwd: root, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    const args = JSON.parse(readFileSync(join(root, 'args.json'), 'utf8'));
+    assert.deepEqual(args.slice(args.indexOf('--') + 1), ['tests/unit/deep/test_b.py', 'tests/unit/test_a.py']);
+    config('tests/missing/**/*.py');
+    const unmatched = spawnSync(process.execPath, [bin, 'report', '--no-mutation'], { cwd: root, encoding: 'utf8' });
+    assert.equal(unmatched.status, 3, unmatched.stderr);
+    assert.match(unmatched.stderr, /runners\.pytest\.tests matches no Python test file/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('Python project without node tests selects the bundled pytest collector', (t) => {
   const python = TEST_PYTHON;
   const available = spawnSync(python, ['-c', 'import pytest'], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });

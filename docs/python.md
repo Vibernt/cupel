@@ -25,6 +25,10 @@ Cupel CLI detects `test_*.py` and `*_test.py` files and can collect Python along
 { "runners": { "pytest": { "collector": "/path/to/python -m vibernt_cupel collect" } } }
 ```
 
+`runners.pytest.tests` narrows the suite as it does for the JavaScript runners: a glob such as `"tests/unit/**/*.py"`,
+expanded at the project root to the matching `.py` files, which Cupel passes to pytest. A glob that matches nothing
+stops collection with that message.
+
 The JS CLI runs external collectors at the repository root with `--root`, `--runs`, `--out`, and any re-check ids. `cupel report`, `guard`, and `check` also run Python mutation when enabled in `cupel.json`; `report --evidence` uses the mutation result's `targeted` units. It uses the same interpreter and environment as the pytest collector. The resulting input can be validated with `cupel validate cupel-input.json`.
 
 **Temporary and cache folders.** Collection and fault runs start pytest with `TMPDIR` and `XDG_CACHE_HOME` set to a

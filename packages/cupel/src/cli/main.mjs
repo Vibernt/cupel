@@ -14,6 +14,7 @@ import { cmp } from '../engine/order.mjs';
 import { match } from '../conformance/match.mjs';
 import { CliError, EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_ENV, usage, environment } from './errors.mjs';
 import { loadSchemas, readJson, writeJson, projectRoot, loadConfig } from './context.mjs';
+import { excludeOwnFolders, removeStale } from './own-folders.mjs';
 import { checkRef, changedLines, realPath } from './git.mjs';
 import { loadModule, requireCollector, collectTree, collectRef, mutate, confirm, lostSurvivors, mergeMutation } from './collect.mjs';
 import { formatReport } from './human.mjs';
@@ -66,40 +67,40 @@ const COMMANDS = {
     options: { input: S, out: S },
   },
   report: {
-    usage: 'cupel report [--input <file>] [--evidence] [--no-mutation] [--reuse <file> | --no-reuse] [--runs N] [--out <file>] [--generated-at <text>]',
+    usage: 'cupel report [--root <dir>] [--input <file>] [--evidence] [--no-mutation] [--reuse <file> | --no-reuse] [--runs N] [--out <file>] [--generated-at <text>]',
     about: 'score every test and give advice',
-    options: { input: S, out: S, evidence: B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B },
+    options: { input: S, out: S, evidence: B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, root: S },
   },
   review: {
-    usage: 'cupel review [--input FILE] [--config FILE] [--units ID_OR_FILE ...] [--limit N] [--assertions FILE] [--json]',
+    usage: 'cupel review [--root <dir>] [--input FILE] [--config FILE] [--units ID_OR_FILE ...] [--limit N] [--assertions FILE] [--json]',
     about: 'pack test evidence for an agent to review before changing tests',
-    options: { input: S, units: { type: 'string', multiple: true }, limit: S, assertions: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B },
+    options: { input: S, units: { type: 'string', multiple: true }, limit: S, assertions: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B, root: S },
   },
   audit: {
-    usage: 'cupel audit [--input FILE] [--config FILE] [--limit N] [--no-mutation] [--runs N] [--out FILE] [--json]',
+    usage: 'cupel audit [--root <dir>] [--input FILE] [--config FILE] [--limit N] [--no-mutation] [--runs N] [--out FILE] [--json]',
     about: 'answer six questions about the suite: wrong tests, tests that catch nothing, overlap, combining, coverage, speed (read-only)',
-    options: { input: S, limit: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B },
+    options: { input: S, limit: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B, root: S },
   },
   check: {
-    usage: 'cupel check <test ids or files...> [--base <ref> | --base-input <file>] [--input <file>] [--no-mutation] [--reuse <file> | --no-reuse] [--runs N]',
+    usage: 'cupel check [--root <dir>] <test ids or files...> [--base <ref> | --base-input <file>] [--input <file>] [--no-mutation] [--reuse <file> | --no-reuse] [--runs N]',
     about: 'does a new or changed test add anything?',
-    options: { input: S, 'head-input': S, 'base-input': S, base: S, out: S, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B },
+    options: { input: S, 'head-input': S, 'base-input': S, base: S, out: S, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, root: S },
     positionals: true,
   },
   guard: {
-    usage: 'cupel guard (--base <ref> | --base-input <file>) [--head-input <file>] [--approvals <file>] [--allow-runtime-change] [--no-mutation] [--changed <ref>] [--reuse <file> | --no-reuse] [--out <file>] [--runs N]',
+    usage: 'cupel guard [--root <dir>] (--base <ref> | --base-input <file>) [--head-input <file>] [--approvals <file>] [--allow-runtime-change] [--no-mutation] [--changed <ref>] [--reuse <file> | --no-reuse] [--out <file>] [--runs N]',
     about: 'fail if coverage or critical mutation score falls',
-    options: { base: S, 'base-input': S, 'head-input': S, approvals: S, 'allow-runtime-change': B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, out: S, changed: S },
+    options: { base: S, 'base-input': S, 'head-input': S, approvals: S, 'allow-runtime-change': B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, out: S, changed: S, root: S },
   },
   plan: {
-    usage: 'cupel plan [--changed <ref> | --changed-lines <file>] [--input <file>] [--runs N]',
+    usage: 'cupel plan [--root <dir>] [--changed <ref> | --changed-lines <file>] [--input <file>] [--runs N]',
     about: 'priority order for a run',
-    options: { input: S, changed: S, 'changed-lines': S, out: S, runs: S, 'generated-at': S },
+    options: { input: S, changed: S, 'changed-lines': S, out: S, runs: S, 'generated-at': S, root: S },
   },
   label: {
-    usage: 'cupel label [--input <file>] [--runs N]',
+    usage: 'cupel label [--root <dir>] [--input <file>] [--runs N]',
     about: 'show and check tiers',
-    options: { input: S, out: S, runs: S, 'generated-at': S },
+    options: { input: S, out: S, runs: S, 'generated-at': S, root: S },
   },
   import: {
     usage: 'cupel import <file...> [--format cupel|junit|cargo-mutants] [--out <file>] [--runtime-name <n>] [--runtime-version <v>]\n       cupel import <mutants.out> --format cargo-mutants --input <rust input> [--root DIR] [--listing <cargo mutants --list --json output>] [--out <file>]',
@@ -769,6 +770,18 @@ function validateDocument(ctx, text) {
  */
 export async function main(argv, io) {
   const roots = scratchRoots(argv, io);
+  // Commands that may run tests or write inputs: tidy what an unfinished run left, and keep git from listing
+  // Cupel's folders (issue 20).
+  if (WORKING.has(argv[0]) && !argv.includes('--help') && !argv.includes('-h')) {
+    const quiet = argv.includes('--quiet') || argv.includes('-q');
+    for (const root of roots) {
+      const stale = removeStale(root);
+      if (stale.length && !quiet) io.err(`cupel: removed ${stale.length} temporary folder(s) an earlier run left in ${join(root, '.scratch')}\n`);
+    }
+    const top = projectRoot(io.cwd ?? process.cwd());
+    const added = excludeOwnFolders(top);
+    if (added.length && !quiet) io.err(`cupel: added ${added.join(' and ')} to this clone's .git/info/exclude, so git does not list Cupel's working folders (never committed)\n`);
+  }
   const existed = new Set(roots.filter((root) => existsSync(join(root, '.scratch'))));
   try {
     return await runCommand(argv, io);
@@ -777,8 +790,14 @@ export async function main(argv, io) {
   }
 }
 
+// Commands that collect, mutate or write Cupel's own files; read-only ones (validate, import, conformance) never tidy.
+const WORKING = new Set(['report', 'guard', 'check', 'mutate', 'plan', 'audit', 'review', 'label', 'pseudo', 'assertions', 'mcp',
+  'collect-node', 'collect-go', 'collect-cargo', 'collect-dart', 'merge-inputs', 'merge-mutations', 'pr', 'pr-prepare', 'pr-producer']);
+
 function scratchRoots(argv, io) {
-  const roots = new Set([resolve(io.cwd ?? process.cwd())]);
+  const cwd = resolve(io.cwd ?? process.cwd());
+  // Collection works at the project root (the git root unless --root), which may sit above the working directory.
+  const roots = new Set([cwd, projectRoot(cwd)]);
   const at = argv.indexOf('--root');
   if (at >= 0 && argv[at + 1]) roots.add(resolve(io.cwd ?? process.cwd(), argv[at + 1]));
   for (const arg of argv) if (arg.startsWith('--root=')) roots.add(resolve(io.cwd ?? process.cwd(), arg.slice('--root='.length)));
