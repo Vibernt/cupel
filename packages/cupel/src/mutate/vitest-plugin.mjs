@@ -24,6 +24,7 @@ export function createMutantPlugin() {
       cachedPath = path;
     }
     let target = id.split('?')[0].split('#')[0];
+    if (target.startsWith('/@fs/')) target = target.slice(5);
     if (target.startsWith('file:')) target = fileURLToPath(target);
     if (realOf(target) !== cachedSpec.realPath) return null;
     appendFileSync(cachedSpec.seen, 'loaded\n');

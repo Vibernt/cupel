@@ -52,6 +52,7 @@ export class WarmWorkerPool {
     this.idleMs = idleMs;
     this.prepareWorker = prepareWorker;
     this.idle = [];
+    this.workers = new Set();
     this.nextWorkerId = 0;
     this.nextReqId = 0;
     this.disabled = false;
@@ -59,12 +60,15 @@ export class WarmWorkerPool {
   }
 
   _discard(worker) {
-    if (worker.dead) return;
     worker.dead = true;
     clearTimeout(worker.idleTimer);
     worker.idleTimer = null;
+    clearTimeout(worker.retireKillTimer);
+    worker.retireKillTimer = null;
     const idx = this.idle.indexOf(worker);
     if (idx >= 0) this.idle.splice(idx, 1);
+    this.workers.delete(worker);
+    try { worker.child.disconnect?.(); } catch { /* ignore */ }
     killTree(worker.child);
     killLeftovers(worker.child);
   }
@@ -80,11 +84,12 @@ export class WarmWorkerPool {
       if (worker.child.connected) worker.child.send({ type: 'shutdown' });
     } catch { /* ignore */ }
     try { worker.child.disconnect?.(); } catch { /* ignore */ }
-    const killTimer = setTimeout(() => {
+    worker.retireKillTimer = setTimeout(() => {
+      this.workers.delete(worker);
       killTree(worker.child);
       killLeftovers(worker.child);
     }, 500);
-    killTimer.unref();
+    worker.retireKillTimer.unref();
   }
 
   _release(worker) {
@@ -120,7 +125,9 @@ export class WarmWorkerPool {
       dead: false,
       stderr: '',
       idleTimer: null,
+      retireKillTimer: null,
     };
+    this.workers.add(worker);
     child.stderr.setEncoding('utf8').on('data', (chunk) => {
       worker.stderr = (worker.stderr + chunk).slice(-4000);
     });
@@ -128,6 +135,9 @@ export class WarmWorkerPool {
       worker.dead = true;
       clearTimeout(worker.idleTimer);
       worker.idleTimer = null;
+      clearTimeout(worker.retireKillTimer);
+      worker.retireKillTimer = null;
+      this.workers.delete(worker);
       const idx = this.idle.indexOf(worker);
       if (idx >= 0) this.idle.splice(idx, 1);
     };
@@ -346,7 +356,8 @@ export class WarmWorkerPool {
   }
 
   close() {
-    for (const worker of [...this.idle]) this._discard(worker);
+    for (const worker of [...this.workers, ...this.idle]) this._discard(worker);
+    this.workers.clear();
     this.idle.length = 0;
   }
 }

@@ -236,7 +236,8 @@ class Session {
   }
 
   close() {
-    rmSync(this.tmp, { recursive: true, force: true });
+    this.runner?.close?.();
+    rmSync(this.tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 
   async run(options) {

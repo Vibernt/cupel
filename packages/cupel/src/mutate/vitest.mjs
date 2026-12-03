@@ -168,6 +168,33 @@ export class VitestMutantRunner {
   }
 }
 
+function invalidateTarget(vitest, targetPath) {
+  if (!targetPath) return;
+  const posix = targetPath.replaceAll('\\', '/');
+  vitest.invalidateFile(posix);
+  if (posix !== targetPath) vitest.invalidateFile(targetPath);
+  // Windows can differ on slash direction or drive-letter casing between realpathSync and Vite's moduleGraph.
+  const lower = process.platform === 'win32' ? posix.toLowerCase() : null;
+  for (const project of vitest.projects ?? []) {
+    const envs = project?.vite?.environments ? Object.values(project.vite.environments) : [];
+    for (const environment of envs) {
+      const graph = environment?.moduleGraph;
+      const byFile = graph?.fileToModulesMap;
+      if (!byFile) continue;
+      for (const [fileKey, mods] of byFile.entries()) {
+        if (!mods) continue;
+        const normKey = fileKey.replaceAll('\\', '/');
+        if (normKey === posix || (lower && normKey.toLowerCase() === lower)) {
+          for (const mod of mods) {
+            graph.invalidateModule(mod);
+            vitest._fsCache?.invalidateCachePath?.(environment, mod.id);
+          }
+        }
+      }
+    }
+  }
+}
+
 async function startVitestWorker(configFile) {
   const cfg = JSON.parse(readFileSync(configFile, 'utf8'));
   const marksPath = process.env.CUPEL_VITEST_MUTATION_MARKS;
@@ -201,12 +228,12 @@ async function startVitestWorker(configFile) {
     async run(state, { file, report, mutantSpec, realPath }) {
       if (state.marksPath) writeFileSync(state.marksPath, '');
       process.env.CUPEL_VITEST_MUTATION_REPORT = report;
-      if (state.lastMutatedRealPath) state.vitest.invalidateFile(state.lastMutatedRealPath);
+      if (state.lastMutatedRealPath) invalidateTarget(state.vitest, state.lastMutatedRealPath);
       let targetReal = null;
       if (mutantSpec) {
         targetReal = realPath ?? JSON.parse(readFileSync(mutantSpec, 'utf8')).realPath;
         process.env.CUPEL_MUTANT = mutantSpec;
-        if (targetReal) state.vitest.invalidateFile(targetReal);
+        if (targetReal) invalidateTarget(state.vitest, targetReal);
       } else {
         delete process.env.CUPEL_MUTANT;
       }

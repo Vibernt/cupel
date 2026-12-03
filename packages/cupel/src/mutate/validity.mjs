@@ -4,6 +4,7 @@
 
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -83,6 +84,7 @@ export class ValiditySession {
   _start() {
     if (this.child || this.broken || this.closed) return;
     const child = spawn(process.execPath, ['--experimental-vm-modules', '--no-warnings', WORKER, '--stream'], {
+      cwd: tmpdir(),
       stdio: ['pipe', 'pipe', 'ignore'],
     });
     this.child = child;
