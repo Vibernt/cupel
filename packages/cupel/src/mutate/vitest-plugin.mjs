@@ -14,7 +14,11 @@ export function createMutantPlugin() {
   };
   return { name: 'cupel-mutant', enforce: 'pre', load(id) {
     const path = process.env.CUPEL_MUTANT;
-    if (!path) return null;
+    if (!path) {
+      cachedPath = null;
+      cachedSpec = null;
+      return null;
+    }
     if (path !== cachedPath) {
       cachedSpec = JSON.parse(readFileSync(path, 'utf8'));
       cachedPath = path;
