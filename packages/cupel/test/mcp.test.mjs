@@ -106,7 +106,7 @@ test('without --root, mcp selects the enclosing git root', () => {
 
 test('tools/list describes all tools with object input schemas', async () => {
   const { tools } = (await send('tools/list')).result;
-  assert.deepEqual(tools.map((tool) => tool.name), ['cupel_check', 'cupel_report', 'cupel_review', 'cupel_audit', 'cupel_guard', 'cupel_plan', 'cupel_label', 'cupel_pr_producer', 'cupel_pr_prepare', 'cupel_pr']);
+  assert.deepEqual(tools.map((tool) => tool.name), ['cupel_check', 'cupel_report', 'cupel_review', 'cupel_audit', 'cupel_guard', 'cupel_plan', 'cupel_label', 'cupel_diff', 'cupel_doctor', 'cupel_pr_producer', 'cupel_pr_prepare', 'cupel_pr']);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object');
     assert.equal(tool.inputSchema.additionalProperties, false);
@@ -124,6 +124,18 @@ test('tools/list describes all tools with object input schemas', async () => {
     }
     assert.ok(tool.inputSchema.properties);
   }
+});
+
+test('doctor returns read-only preflight checks and diff rejects conflicting base + files', async () => {
+  const doc = await call('cupel_doctor', {});
+  assert.equal(doc.result.isError, false);
+  assert.equal(typeof doc.json.ok, 'boolean');
+  assert.ok(Array.isArray(doc.json.checks));
+  assert.match(doc.result.content[0].text, /^doctor: /);
+
+  const badDiff = await send('tools/call', { name: 'cupel_diff', arguments: { base: 'HEAD', files: ['a.js'] } });
+  assert.equal(badDiff.error?.code, -32602);
+  assert.match(badDiff.error?.message ?? '', /either base or files/);
 });
 
 test('review returns the full filtered pack and assertion observations', async () => {

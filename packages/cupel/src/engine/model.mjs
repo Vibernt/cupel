@@ -2,7 +2,7 @@
 
 import { cmp, sortedUnique } from './order.mjs';
 import {
-  lines, size, intersect, mapFrom, mapUnion, mapUnionAll, mapDiff, mapIntersect, mapSize, mapIsEmpty, mapFilter,
+  lines, size, intersect, mapFrom, mapUnion, mapUnionAll, mapDiff, mapIntersectSize, mapSize, mapIsEmpty, mapFilter,
   exclusiveLines,
 } from './lines.mjs';
 import { anyGlobMatches, anyWordMatches } from './match.mjs';
@@ -23,16 +23,17 @@ export function median(values) {
 export function jaccard(a, b) {
   const A = a instanceof Set ? a : new Set(a);
   const B = b instanceof Set ? b : new Set(b);
+  const [small, large] = A.size <= B.size ? [A, B] : [B, A];
   let both = 0;
-  for (const x of A) if (B.has(x)) both++;
+  for (const x of small) if (large.has(x)) both++;
   const either = A.size + B.size - both;
   return either === 0 ? { num: 0, den: 0 } : { num: both, den: either };
 }
 
 /** Jaccard over line maps, as an exact fraction { num, den }. den 0 means both are empty. */
-export function lineJaccard(a, b) {
-  const both = mapSize(mapIntersect(a, b));
-  return { num: both, den: mapSize(a) + mapSize(b) - both };
+export function lineJaccard(a, b, sizeA = mapSize(a), sizeB = mapSize(b)) {
+  const both = mapIntersectSize(a, b);
+  return { num: both, den: sizeA + sizeB - both };
 }
 
 export function isCriticalSource(path, cfg) {

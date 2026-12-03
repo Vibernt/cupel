@@ -24,6 +24,7 @@ import { cmp, sortedUnique } from '../engine/order.mjs';
 import { unitOf } from '../engine/integrity.mjs';
 import { generateMutants, applyMutant, sample, prng } from './operators.mjs';
 import { candidateValidity, enumerateSites, sourceMutants } from './sites.mjs';
+import { ValiditySession } from './validity.mjs';
 import { mutationModel } from './model.mjs';
 import { EnvironmentError, testEnv, pool, runTestFile, isFileFailure, hookBugs } from './runner.mjs';
 import { VitestMutantRunner } from './vitest.mjs';
@@ -193,14 +194,50 @@ class Session {
       this.passedByFile.get(t.file).push(t);
     }
     this.baselines = new Map();
+    this.baselinePromises = new Map();
     this.baselineElapsedMs = 0;
     this.deadline = Infinity; // performance.now() time when the budget (maxSeconds) ends
     this.urls = new Map();
     this.specs = 0;
+    // Pre-index coverage by source once per session so select() is O(covering tests) instead of scanning all tests.
+    this.passedBySource = new Map();
+    const parsedCov = new Map();
+    const getIntervals = (value) => {
+      let iv = parsedCov.get(value);
+      if (!iv) { iv = parseLines(value); parsedCov.set(value, iv); }
+      return iv;
+    };
+    for (const t of input.tests) {
+      if (t.status !== 'passed') continue;
+      const testCov = model.byTest[t.id];
+      if (!testCov) continue;
+      for (const [source, value] of Object.entries(testCov)) {
+        const iv = getIntervals(value);
+        if (!iv.length) continue;
+        let list = this.passedBySource.get(source);
+        if (!list) { list = []; this.passedBySource.set(source, list); }
+        list.push({ t, iv });
+      }
+    }
+    this.fileCovBySource = new Map();
+    for (const index of [model.setup, model.byFile]) {
+      for (const [file, cov] of index) {
+        if (!this.passedByFile.has(file)) continue;
+        for (const [source, value] of Object.entries(cov)) {
+          const iv = getIntervals(value);
+          if (!iv.length) continue;
+          let list = this.fileCovBySource.get(source);
+          if (!list) { list = []; this.fileCovBySource.set(source, list); }
+          list.push({ file, iv });
+        }
+      }
+    }
+    this.selectCache = new Map();
   }
 
   close() {
-    rmSync(this.tmp, { recursive: true, force: true });
+    this.runner?.close?.();
+    rmSync(this.tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 
   async run(options) {
@@ -215,22 +252,24 @@ class Session {
 
   /** The covering passed tests of a mutant's line, and the test files to run (coverage selection). */
   select(m) {
+    const key = `${m.source}\0${m.line}`;
+    const cached = this.selectCache.get(key);
+    if (cached) return cached;
     const tests = [];
-    for (const t of this.input.tests) {
-      if (t.status !== 'passed') continue;
-      const cov = this.model.byTest[t.id]?.[m.source];
-      if (cov && hasLine(parseLines(cov), m.line)) tests.push(t);
-    }
     const counts = new Map();
-    for (const t of tests) counts.set(t.file, (counts.get(t.file) ?? 0) + 1);
-    for (const index of [this.model.setup, this.model.byFile]) {
-      for (const [file, cov] of index) {
-        const covered = cov[m.source];
-        if (covered && hasLine(parseLines(covered), m.line) && !counts.has(file) && this.passedByFile.has(file)) counts.set(file, 0);
+    for (const entry of this.passedBySource.get(m.source) ?? []) {
+      if (hasLine(entry.iv, m.line)) {
+        tests.push(entry.t);
+        counts.set(entry.t.file, (counts.get(entry.t.file) ?? 0) + 1);
       }
     }
+    for (const entry of this.fileCovBySource.get(m.source) ?? []) {
+      if (hasLine(entry.iv, m.line) && !counts.has(entry.file)) counts.set(entry.file, 0);
+    }
     const needsFull = tests.some((t) => this.targetedUnits.has(unitOf(t)));
-    return { tests, counts, needsFull };
+    const out = { tests, counts, needsFull };
+    this.selectCache.set(key, out);
+    return out;
   }
 
   /** History first, then own-file tests, then the existing relevance/input-duration/path rule. */
@@ -279,13 +318,10 @@ class Session {
     return new EnvironmentError(`Node ${process.versions.node} breaks ${what}, and these tests run ${kinds.length ? `with a loader or preload in play (${kinds.join(', ')})` : 'into it'} under Cupel's hooks${file ? ` (the unmutated run of ${file} failed)` : ''}: a test could fail only because of the hooks, even inside a try/catch, and its faults would look unnoticed, so fault testing is refused; use a Node release without the bug (22.23 or later, or 26)`);
   }
 
-  /** Runs each file once unmutated: its time sets the timeout, and a crash means the environment is broken. */
-  async baseline(files) {
-    const todo = files.filter((f) => !this.baselines.has(f)).sort(cmp);
-    if (!todo.length) return;
+  /** Runs one file unmutated once (deduplicated across concurrent workers). */
+  async _runBaselineFile(file) {
     const started = performance.now();
-    const baselineCodes = new Set();
-    try { await pool(todo, this.jobs, async (file) => {
+    try {
       let r;
       for (let attempt = 0; attempt < 2; attempt++) {
         r = await this.run({ root: this.runRoot, file, env: this.env, tmp: this.tmp, timeoutMs: BASELINE_TIMEOUT_MS, stopAt: this.deadline });
@@ -300,20 +336,48 @@ class Session {
         if (bug) throw this.loaderRefusal(bug, file);
         throw new EnvironmentError(`the unmutated run of ${file} did not complete (exit ${r.code}${r.signal ? `, ${r.signal}` : ''}${r.timedOut ? ', timed out' : ''}, ${r.results.length} tests reported): ${stderrSummary(r.stderr) || failureSummary(r.results) || 'the test run printed no error'}`);
       }
+      const baselineCodes = new Set();
       for (const x of r.results) if (x.s === 'fail' && x.code) baselineCodes.add(x.code);
       const failing = new Set(r.results.filter((x) => x.s === 'fail').map((x) => (x.suite ? `suite:${x.t}` : x.t)));
       if (failing.size) this.log(`mutate: ${file} fails unmutated (${[...failing].join(', ')}); those failures are not kills`);
       this.baselines.set(file, { wallMs: r.wallMs, code: r.code, failing, count: r.results.filter((x) => !x.suite).length });
-    }); } finally { this.baselineElapsedMs += performance.now() - started; }
-    // With this Node's module-hook bug in play, a test can fail only under Cupel's hooks, inside its body, in baselines
-    // and mutant runs alike: its faults would look unnoticed. Refuse before anything is scored.
-    const bug = this.hookBug(baselineCodes);
-    if (bug) throw this.loaderRefusal(bug);
-    // The known-good probe: the fastest file that passed cleanly unmutated.
-    if (!this.probeFile) {
-      const clean = [...this.baselines.keys()].filter((f) => this.baselines.get(f).failing.size === 0);
-      this.probeFile = clean.sort((a, b) => (this.baselines.get(a).wallMs - this.baselines.get(b).wallMs) || cmp(a, b))[0];
+      // With this Node's module-hook bug in play, a test can fail only under Cupel's hooks, inside its body, in baselines
+      // and mutant runs alike: its faults would look unnoticed. Refuse before anything is scored.
+      const bug = this.hookBug(baselineCodes);
+      if (bug) throw this.loaderRefusal(bug);
+      // Keep the fastest clean file as the known-good probe.
+      if (failing.size === 0) {
+        if (!this.probeFile || r.wallMs < this.baselines.get(this.probeFile).wallMs ||
+            (r.wallMs === this.baselines.get(this.probeFile).wallMs && cmp(file, this.probeFile) < 0)) {
+          this.probeFile = file;
+        }
+      }
+    } finally {
+      this.baselineElapsedMs += performance.now() - started;
     }
+  }
+
+  /** Ensures baselines for `files` have completed, deduplicating concurrent requests per file. */
+  async ensureBaselines(files) {
+    const todo = [...new Set(files)].filter((f) => !this.baselines.has(f)).sort(cmp);
+    if (!todo.length) return;
+    const wait = [];
+    for (const file of todo) {
+      let p = this.baselinePromises.get(file);
+      if (!p) {
+        p = this._runBaselineFile(file);
+        this.baselinePromises.set(file, p);
+      }
+      wait.push(p);
+    }
+    await Promise.all(wait);
+  }
+
+  /** Runs each file once unmutated: its time sets the timeout, and a crash means the environment is broken. */
+  async baseline(files) {
+    const todo = files.filter((f) => !this.baselines.has(f)).sort(cmp);
+    if (!todo.length) return;
+    await pool(todo, this.jobs, (file) => this.ensureBaselines([file]));
   }
 
   /** An unmutated run that crashed, timed out, reported nothing or could not load the file. */
@@ -543,6 +607,7 @@ class Session {
 const entry = (m, r) => {
   if (r.row) return { ...r.row };
   const out = { id: m.id, source: m.source, line: m.line, operator: m.operator, status: r.status };
+  if (m.description) out.description = m.description;
   if (r.killedBy.length) out.killedBy = r.killedBy;
   if (r.durationMs !== undefined) out.durationMs = r.durationMs;
   return out;
@@ -594,7 +659,7 @@ export function wholeUnits(sites, own, cap) {
  * with `scope.only` (ids) it runs just those of the chosen faults, and a unit is targeted when its
  * faults in this slice all have results (the other slices answer for theirs).
  */
-async function planOrSlice({ scope, ordered, candidates, maxMutants, seed, skipped, facts, root, metrics, diagnostics, log, session, reuse, reusable, own, deadline }) {
+async function planOrSlice({ scope, ordered, candidates, maxMutants, seed, skipped, facts, root, metrics, diagnostics, log, session, reuse, reusable, own, deadline, validitySession }) {
   if (scope.functions) throw new TypeError('plans and slices are not available for function-scope mutation');
   const chosen = [];
   const invalid = new Set();
@@ -610,7 +675,7 @@ async function planOrSlice({ scope, ordered, candidates, maxMutants, seed, skipp
         built.push({ m, text: applyMutant(texts.get(m.source), m) });
       } catch (error) { skipped.add(m.source); skipFile(diagnostics, log, 'mutate', m.source, error); }
     }
-    const validity = built.length ? await candidateValidity(root, built, metrics) : { errors: [] };
+    const validity = built.length ? await candidateValidity(root, built, metrics, validitySession) : { errors: [] };
     const textOf = new Map();
     built.forEach(({ m, text }, i) => { if (validity.errors[i] === null) textOf.set(m.id, text); else invalid.add(m.id); });
     for (const m of batch) {
@@ -671,8 +736,10 @@ export async function mutateNode({ root, config = {}, input, scope = {}, log = n
     lexScans: 0, bracketScans: 0, typescriptScans: 0,
     validityCalls: 0, validityItems: 0 });
   const facts = new SourceFacts(root, input, metrics);
+  const validitySession = new ValiditySession();
+  try {
   const { candidates, skipped, stats } = await enumerateSites({ root, lines, log,
-    diagnostics, functions: !!scope.functions, facts, metrics });
+    diagnostics, functions: !!scope.functions, facts, metrics, validitySession });
   if (metrics) Object.assign(metrics, { generated: stats.generated, sites: candidates.length,
     textBuilds: 0, valid: 0, invalid: 0, run: 0 });
 
@@ -720,65 +787,108 @@ export async function mutateNode({ root, config = {}, input, scope = {}, log = n
   const reusable = (m) => !!reuse && !skipped.has(m.source) && Object.hasOwn(reuse, m.id) && !session.select(m).needsFull;
   try {
     if (scope.plan || scope.only) return await planOrSlice({ scope, ordered, candidates, maxMutants, seed, skipped, facts, root,
-      metrics, diagnostics, log, session, reuse, reusable, own, deadline });
+      metrics, diagnostics, log, session, reuse, reusable, own, deadline, validitySession });
     const invalid = new Set();
     const byId = new Map();
-    let cursor = 0;
-    while (cursor < ordered.length && byId.size < maxMutants && performance.now() < deadline) {
-      const boundary = scope.functions && ordered[cursor]?.variant === 0
-        ? ordered.findIndex((m, k) => k >= cursor && m.variant === 1) : -1;
-      const batchSize = Math.min(session.jobs, maxMutants - byId.size,
-        boundary < 0 ? ordered.length - cursor : boundary - cursor);
-      const batch = ordered.slice(cursor, cursor + batchSize);
-      cursor += batch.length;
-      const eligibleNow = scope.functions ? batch.filter((m) => m.variant === 0 || byId.get(primaryByFunction.get(m.functionKey))?.status === 'survived') : batch;
-      // K15: a mutant whose earlier result still holds is copied, not run (it was valid then, on the same text).
-      const ready = [];
-      for (const m of eligibleNow) {
-        // Not when a targeted unit covers it: that unit needs every file run, and the earlier row may have stopped early.
-        const row = reuse && !skipped.has(m.source) && Object.hasOwn(reuse, m.id) && !session.select(m).needsFull ? reuse[m.id] : null;
-        if (row) { byId.set(m.id, { status: row.status, killedBy: row.killedBy ?? [], row }); reusedCount++; }
-        else ready.push(m);
+    let claimed = 0;
+    let drawnTotal = 0;
+    let caughtCount = 0;
+    let survivedCount = 0;
+    let lastProgress = 0;
+    const noteProgress = () => {
+      const done = byId.size;
+      if (done >= lastProgress + 25) {
+        lastProgress = done - (done % 25);
+        log(`mutate: ${done}/${maxMutants} (${caughtCount} caught, ${survivedCount} unnoticed${reusedCount ? `, ${reusedCount} reused` : ''})`);
       }
-      const texts = new Map();
-      for (const m of ready) if (!skipped.has(m.source) && !texts.has(m.source))
-        texts.set(m.source, facts.assertFresh(m.source));
-      const built = ready.flatMap((m) => {
-        if (skipped.has(m.source)) return [];
-        try {
-          if (metrics) metrics.factHits++;
-          return [{ m, text: applyMutant(texts.get(m.source), m) }];
+    };
+    // Continuous work-stealing worker pool: no lockstep batch barrier, while drawing strictly in seeded order up to maxMutants.
+    const runPhase = async (phaseItems) => {
+      let cursor = 0;
+      let failed = false;
+      let claimChain = Promise.resolve();
+      const claimNext = () => {
+        const next = claimChain.then(async () => {
+          while (!failed && cursor < phaseItems.length && claimed < maxMutants && performance.now() < deadline) {
+            const m = phaseItems[cursor++];
+            drawnTotal++;
+            if (skipped.has(m.source)) continue;
+            // K15: a mutant whose earlier result still holds is copied, not run (it was valid then, on the same text).
+            if (reusable(m)) {
+              const row = reuse[m.id];
+              byId.set(m.id, { status: row.status, killedBy: row.killedBy ?? [], row });
+              claimed++;
+              reusedCount++;
+              if (row.status === 'killed' || row.status === 'timeout') caughtCount++;
+              else if (row.status === 'survived') survivedCount++;
+              if (metrics) metrics.run = byId.size;
+              noteProgress();
+              continue;
+            }
+            let text;
+            try {
+              const src = facts.assertFresh(m.source);
+              if (metrics) metrics.factHits++;
+              text = applyMutant(src, m);
+            } catch (error) {
+              if (error?.name === 'SourceChangedError') throw error;
+              skipped.add(m.source);
+              skipFile(diagnostics, log, 'mutate', m.source, error);
+              continue;
+            }
+            if (metrics) metrics.textBuilds++;
+            const validity = await candidateValidity(root, [{ m, text }], metrics, validitySession);
+            if (validity.errors[0] !== null) {
+              invalid.add(m.id);
+              if (metrics) metrics.invalid++;
+              continue;
+            }
+            if (metrics) metrics.valid++;
+            claimed++;
+            return { m, text };
+          }
+          return null;
+        });
+        claimChain = next.catch(() => {});
+        return next;
+      };
+      const workerCount = Math.max(1, Math.min(session.jobs, maxMutants, phaseItems.length));
+      const workers = Array.from({ length: workerCount }, async () => {
+        while (!failed) {
+          let item;
+          try { item = await claimNext(); }
+          catch (error) { failed = true; throw error; }
+          if (!item) break;
+          try {
+            const files = [...session.select(item.m).counts.keys()];
+            if (files.length) await session.ensureBaselines(files);
+            facts.assertAllFresh();
+            const res = performance.now() > deadline ? null : await session.killCheck(item.m, item.text);
+            facts.assertAllFresh();
+            if (res) {
+              byId.set(item.m.id, res);
+              if (res.status === 'killed' || res.status === 'timeout') caughtCount++;
+              else if (res.status === 'survived') survivedCount++;
+              if (metrics) metrics.run = byId.size;
+              noteProgress();
+            }
+          } catch (error) {
+            failed = true;
+            throw error;
+          }
         }
-        catch (error) {
-          skipped.add(m.source);
-          skipFile(diagnostics, log, 'mutate', m.source, error);
-          return [];
-        }
       });
-      if (!built.length) continue;
-      if (metrics) metrics.textBuilds += built.length;
-      const validity = await candidateValidity(root, built, metrics);
-      const valid = built.filter(({ m }, k) => {
-        if (validity.errors[k] === null) return true;
-        invalid.add(m.id);
-        if (metrics) metrics.invalid++;
-        return false;
-      });
-      if (metrics) metrics.valid += valid.length;
-      const files = new Set();
-      for (const { m } of valid) for (const f of session.select(m).counts.keys()) files.add(f);
-      await session.baseline([...files]);
-      facts.assertAllFresh();
-      const results = await pool(valid, session.jobs, async ({ m, text }) => {
-        if (performance.now() > deadline) return null;
-        return session.killCheck(m, text);
-      });
-      facts.assertAllFresh();
-      valid.forEach(({ m }, k) => {
-        if (results[k]) byId.set(m.id, results[k]);
-      });
-      if (metrics) metrics.run = byId.size;
-      if (byId.size && byId.size % 25 === 0) log(`mutate: ${byId.size}/${maxMutants}`);
+      const settled = await Promise.allSettled(workers);
+      const rejected = settled.find((s) => s.status === 'rejected');
+      if (rejected) throw rejected.reason;
+    };
+
+    if (scope.functions) {
+      await runPhase(ordered.filter((m) => m.variant === 0));
+      const secondary = ordered.filter((m) => m.variant === 1 && byId.get(primaryByFunction.get(m.functionKey))?.status === 'survived');
+      if (secondary.length) await runPhase(secondary);
+    } else {
+      await runPhase(ordered);
     }
     facts.assertAllFresh();
     const mutants = candidates.filter((m) => byId.has(m.id)).map((m) => entry(m, byId.get(m.id)));
@@ -786,7 +896,7 @@ export async function mutateNode({ root, config = {}, input, scope = {}, log = n
       byId.get(primaryByFunction.get(m.functionKey))?.status === 'survived') : candidates;
     const sampled = eligible.some((m) => !byId.has(m.id) && !invalid.has(m.id));
     if (sampled) log(`mutate: sampled ${mutants.length} of ${eligible.length - invalid.size} known valid sites (seed ${seed})`);
-    if (performance.now() >= deadline) log(`mutate: maxSeconds (${maxSeconds}) reached; ${ordered.length - cursor} sites not drawn`);
+    if (performance.now() >= deadline) log(`mutate: maxSeconds (${maxSeconds}) reached; ${ordered.length - drawnTotal} sites not drawn`);
     log(`mutate: ${metrics?.valid ?? byId.size} valid, ${invalid.size} invalid, ${mutants.length - reusedCount} run with ${session.jobs} processes${reusedCount ? `, ${reusedCount} reused from an earlier run` : ''}`);
     const targeted = targetedUnits({ own, eligible: eligible.filter((m) => !invalid.has(m.id)), results: byId, skipped });
     return { mutants, targeted, seed, sampled };
@@ -797,6 +907,9 @@ export async function mutateNode({ root, config = {}, input, scope = {}, log = n
       log(`mutate: timings total ${total}ms, baseline ${baseline}ms (${total ? Math.round(100 * baseline / total) : 0}%)`);
     }
     session.close();
+  }
+  } finally {
+    validitySession.close();
   }
 }
 
@@ -861,7 +974,8 @@ export async function confirmSurvivors({ root, input, mutation, ids, config = {}
       const r = results[k];
       if (r.status === 'survived') return;
       log(`mutate: ${m.id} did not survive a re-run: ${r.status}`);
-      out.mutants[index.get(m.id)] = entry(m, r);
+      const prev = out.mutants[index.get(m.id)];
+      out.mutants[index.get(m.id)] = entry({ ...m, description: prev.description }, r);
       if (r.status === 'error') errored.push(m);
     });
     if (out.targeted && errored.length) {

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  MIT · version <code>0.8.0</code> · zero dependencies · JavaScript & TypeScript · Python · Rust · Go · Ruby · Dart & Flutter · Cloudflare Workers
+  MIT · version <code>0.9.0</code> · zero dependencies · JavaScript & TypeScript · Python · Rust · Go · Ruby · Dart & Flutter · Cloudflare Workers
 </p>
 
 <p align="center">
@@ -73,23 +73,27 @@ guard failed                                              # exit code 1
 
 You need Node **22+** and Git, with the project's own dependencies installed (pytest
 projects also need Python **3.12+** and the Python collector). Download
-`vibernt-cupel-0.8.0.tgz` from the [v0.8.0 release](https://github.com/Vibernt/cupel/releases/tag/v0.8.0)
+`vibernt-cupel-0.9.0.tgz` from the [v0.9.0 release](https://github.com/Vibernt/cupel/releases/tag/v0.9.0)
 and install it offline:
 
 ```sh
-npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.8.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.9.0.tgz
 alias cupel=~/.cupel/node_modules/.bin/cupel
 ```
 
 Then, in the Git root of the project you want to assess:
 
 ```sh
+cupel init --write                    # propose or write a minimal cupel.json for detected runners
+cupel doctor                          # check config, runtimes and collectors without running tests
 cupel report                          # collect coverage, plant faults, save .cupel/input.json
 cupel audit --input .cupel/input.json # six questions about the suite, one report
+cupel diff                            # fast changed-lines inner loop while editing
 cupel guard --base main               # in a pull request: is the protection still there?
 ```
 
-Mark the code that matters in `cupel.json` (`{ "tiers": { "critical": ["src/billing/**"] } }`).
+Export findings to GitHub Code Scanning or IDE Problems panels with `--format sarif` on
+`report`, `audit`, `check`, or `guard`. Mark the code that matters in `cupel.json` (`{ "tiers": { "critical": ["src/billing/**"] } }`).
 Exit codes: `0` ok, `1` a guard or check failed, `2` invalid usage, `3` an environment
 problem. Running from a clone, pytest's collector, Rust's tools and the other options are in
 [Installation](https://vibernt.github.io/cupel/install.html). The packages are not on npm or PyPI.
@@ -99,14 +103,20 @@ problem. Running from a clone, pytest's collector, Rust's tools and the other op
 - **A guard for every change.** `guard --base <ref>` fails on lost coverage, a critical
   fault that is no longer caught, or a protected test removed without approval, even
   when every test passes. [Guide](docs/private-use.md)
+- **A fast daily loop.** `cupel init` and `cupel doctor` set up and check any single- or
+  multi-language repo in under a second; `cupel diff` runs only covering tests and
+  changed-line faults while editing (`wholeGuardPass: false`).
 - **An audit of the suite.** Possibly wrong tests, tests that catch nothing, code whose
-  faults go unnoticed, tests of the same thing, tests that could be combined, and where
-  the time goes. [Best practices](docs/best-practices.md)
+  faults go unnoticed (with readable code-snippet descriptions), tests of the same thing,
+  tests that could be combined, and where the time goes. [Best practices](docs/best-practices.md)
+- **SARIF 2.1.0 output.** `--format sarif` on `report`, `audit`, `check` and `guard`
+  feeds GitHub Code Scanning and IDE Problems panels directly. [CLI reference](docs/cli.md)
 - **Evidence for each test.** Lines it runs, faults it alone catches, overlap, and review
   hints (`cupel review`, `cupel check <tests>`). [CLI reference](docs/cli.md)
-- **Built for agents.** A local MCP server gives coding agents the same evidence before
-  and after they edit tests; Cupel never creates the human approvals a critical test's
-  removal needs. [MCP setup](docs/mcp.md)
+- **Built for agents.** A local MCP server gives coding agents the same evidence
+  (`cupel_review`, `cupel_audit`, `cupel_diff`, `cupel_doctor`, `cupel_guard`) with
+  progress notifications and cancellation; Cupel never creates the human approvals a
+  critical test's removal needs. [MCP setup](docs/mcp.md)
 - **Many languages, one report.** JavaScript and TypeScript, Python, Rust, Go, Ruby, Dart
   and Flutter, and Worker code in workerd; one `cupel.json` merges them. [Support matrix](docs/support.md)
 - **Fast enough for pull requests**, without guessing (below). [Faster fault testing](docs/speed.md)
@@ -140,6 +150,11 @@ otherwise:
   pull-request guard.
 - **Reuse.** Answers whose code, tests and test inputs are unchanged are copied from the
   last run.
+- **Warm workers and in-process collection.** Vitest 4/5 and Jest 30 reuse warm worker
+  processes across faults (with mutant-aware transform caching in Jest); Go collects
+  per-test coverage in-process via `runtime/coverage`; Rust streams compact LLVM LCOV
+  exports across parallel workers; Python re-arms `sys.monitoring` only on code objects
+  each test actually touched; JS syntax validation shares one persistent worker.
 - **One build for many faults.** Rust, Go and Dart compile many faults into one switchable
   build; Rust keeps it between runs, so an unchanged project starts in seconds.
 - **Slices for CI.** `mutate --plan` says how many machines each runner needs; Rust can
@@ -147,14 +162,18 @@ otherwise:
 
 Measured on one machine (Apple silicon, macOS); your times depend on your tests:
 
-| Workload | Before | With Cupel 0.5.0 |
+| Workload | Before | After |
 | --- | --- | --- |
-| Private Rust workspace, one critical file, 89 faults, pull-request guard | 27 min (Cupel 0.4.0) | 21 min with the build kept; setup 527 s → 5 s when nothing changed; fault tests 1,272 s → 584 s |
-| Second Rust workspace (sqlx, tokio), 56 faults | 138 s (cargo-mutants) | 42 s cold, 26 s warm, identical results |
-| Go test fixture | one build per fault | 3.9 s → 2.8 s, `go test -c` calls 4 → 1, identical results |
+| Vitest 4.1.11 / 5.0.1 mutation (16 faults, 0.9.0 warm pool) | 7.2 s / 8.3 s (cold spawn) | 2.5 s (`j=1`), 1.6 s (`j=2`) — **2.9×–5.0× faster**, identical results |
+| Jest 30.2.0 mutation (12 faults, 0.9.0 warm pool + cache) | 9.7 s (cold spawn) | 2.9 s (`j=1`), 2.0 s (`j=2`) — **3.3×–4.8× faster**, identical results |
+| Go in-process coverage (100-test / 150-test package, `runs=2`, 0.9.0) | 0.87 s / 1.07 s (per-test subprocess) | 0.47 s / 0.51 s — **1.85×–2.09×** end-to-end (~21× marginal per test), identical results |
+| Rust LCOV streaming parser (50,000 lines, 0.9.0) | 134.7 ms (JSON export) | 17.9 ms — **7.5× faster**, streams inside 64 MB heap |
+| Engine audit / review on 1,500–4,000 tests (0.9.0) | 5.7–5.9 s (`O(U²)`) | 24–56 ms — **102×–246× faster**, identical reports |
+| Private Rust workspace, one critical file, 89 faults, pull-request guard (0.5.0) | 27 min (Cupel 0.4.0) | 21 min with the build kept; setup 527 s → 5 s when nothing changed; fault tests 1,272 s → 584 s |
+| Second Rust workspace (sqlx, tokio), 56 faults (0.5.0) | 138 s (cargo-mutants) | 42 s cold, 26 s warm, identical results |
 
-Every switched Rust fault in that workspace (75 of 89) agreed with its own separate
-build in a verification run. Method and raw numbers: the
+Method and raw numbers: the
+[0.9.0 release record](plans/results/2026-12-04-0.9.0-release.md) and
 [0.5.0 release record](plans/results/2026-11-25-0.5.0-release.md).
 
 ## Languages
@@ -204,7 +223,7 @@ Point Claude Code, Cursor or Codex at that command. Agents read `cupel_review` a
 The full documentation is at **[vibernt.github.io/cupel](https://vibernt.github.io/cupel/)**
 and in [`docs/`](docs/README.md): installation, guides, CI recipes, every runner, the CLI
 and config reference, and the extension contracts. What each version adds and what was
-verified is in the [release records](plans/results/2026-12-01-0.8.0-release.md); design
+verified is in the [release records](plans/results/2026-12-04-0.9.0-release.md); design
 decisions are in [`plans/DECISIONS.md`](plans/DECISIONS.md).
 
 ## Contributing

@@ -38,10 +38,7 @@ unmutated run fails, the error gives pytest's exit code, its last output lines a
 own location can read it from a variable of its own, set in the runner's `env` in `cupel.json` (`runners.pytest.env`);
 `TMPDIR` and `XDG_CACHE_HOME` themselves are always Cupel's. Tests that use pytest's `tmp_path` are unaffected.
 
-**Collection time.** Collection records every line each test runs through `sys.monitoring`, which costs far more than
-a plain run: on one reported 580-test suite about 15 minutes against about 60 seconds for plain pytest. Collect once
-and reuse the input (`mutate --input`, `guard --base-input`), or narrow the suite with the collector's pytest arguments
-after `--`.
+**Collection time.** Collection records every line each test runs through `sys.monitoring`. From collector **0.5.0**, Cupel disables `LINE` events on non-project code objects permanently and re-arms only the specific project code objects a test actually executed (`set_local_events`) instead of calling global `restart_events()` between every test, cutting monitoring overhead significantly; pytest hooks also index tests in `O(1)` and cache per-file AST line lookups. Collection still costs more than a plain run: collect once and reuse the input (`mutate --input`, `guard --base-input`), or narrow the suite with `runners.pytest.tests` or pytest arguments after `--`.
 
 Run mutation directly with the collected input and a scope file. The scope has `critical` (boolean), `changed` (source path to line set), and `targeted` (unit ids). The command writes the input with `mutation: { mutants, targeted, seed, sampled }` added:
 

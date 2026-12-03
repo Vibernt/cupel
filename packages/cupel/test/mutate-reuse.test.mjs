@@ -254,3 +254,16 @@ test('guard, check and mutate reuse only a file named with --reuse, never the in
   assert.equal(named.status, 0, named.stderr);
   assert.match(named.stderr, /reuse: [1-9]\d* of \d+ earlier fault results still hold/);
 });
+
+test('fileHashes skips reuse.ignore files before reading and streams files above 4 MiB identically', async (t) => {
+  const { createHash } = await import('node:crypto');
+  const { fileHashes } = await import('../src/mutate/reuse.mjs');
+  const p = makeProject({ 'docs/ignored.md': 'skip me\n' });
+  t.after(p.cleanup);
+  const big = Buffer.alloc(4 * 1024 * 1024 + 12345, 0x61);
+  big.write('tail-marker', big.length - 11);
+  writeFileSync(join(p.root, 'big.bin'), big);
+  const hashes = fileHashes(p.root, ['docs/ignored.md', 'big.bin'], { ignore: ['docs/**'] });
+  assert.equal(hashes.has('docs/ignored.md'), false, 'ignored file is not hashed');
+  assert.equal(hashes.get('big.bin'), createHash('sha256').update(big).digest('hex'));
+});

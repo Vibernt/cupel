@@ -1,12 +1,13 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { availableParallelism } from 'node:os';
 import { basename, delimiter, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execute, parallel } from './process.mjs';
 import { combineRuns, covered, inSourceScope, lineSet } from './coverage.mjs';
 import { scanRust } from './lex.mjs';
 import { BASE, MARKER, digest } from './runner-shim.mjs';
-import { exportLinesFromFile } from './export-stream.mjs';
+import { exportLinesFromLcovFile } from './export-stream.mjs';
 import { definitions, harnessName } from './tests.mjs';
 import { matchesTestFile } from './test-globs.mjs';
 import { CargoSourceFacts } from './source-facts.mjs';
@@ -137,17 +138,22 @@ async function profileFor({ binary, name, run, index, scratch, root, cwd, runEnv
   return { status, duration: result.duration, coverage: covered(files), files };
 }
 
+/** Worker concurrency for parallel per-test Cargo runs. */
+export function cargoWorkers(cpus = availableParallelism()) {
+  return Math.max(2, Math.floor(cpus / 2));
+}
+
 // Merge raw profiles and export line data for the given objects. The first
 // object is the main one; the rest (workspace programs a test may start) are
 // passed with -object, so coverage from child processes counts.
 async function exported({ raw, name, objects, scratch, root, cwd, env, tools }) {
   const profdata = join(scratch, `${name}.profdata`);
   await execute(tools.profdata, ['merge', '-sparse', ...raw, '-o', profdata], { root: cwd, env });
-  const exportPath = join(scratch, `${name}.json`);
+  const exportPath = join(scratch, `${name}.lcov`);
   const [main, ...rest] = objects;
-  await execute(tools.cov, ['export', '-format=text', `-instr-profile=${profdata}`, main, ...rest.flatMap((object) => ['-object', object]), IGNORE],
+  await execute(tools.cov, ['export', '-format=lcov', `-instr-profile=${profdata}`, main, ...rest.flatMap((object) => ['-object', object]), IGNORE],
     { root: cwd, env, stdoutPath: exportPath });
-  const files = await exportLinesFromFile(exportPath, root);
+  const files = await exportLinesFromLcovFile(exportPath, root, { requireExists: true });
   for (const path of [...raw, profdata, exportPath]) rmSync(path);
   return files;
 }
@@ -253,7 +259,7 @@ export async function collectCargo({ root, runs = 2, recheck = [], tests: testGl
         records.push({ status: record.status, duration: record.duration, coverage: record.coverage });
       }
       return records;
-    }, 2);
+    }, cargoWorkers());
     for (let index = 0; index < jobs.length; index++) {
       const job = jobs[index]; const records = outputs[index];
       tests.push({ id: job.id, file: job.file, name: job.name, ...(job.def?.tags ? { tags: job.def.tags } : {}),

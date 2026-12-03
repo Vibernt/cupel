@@ -3,6 +3,27 @@
 // process and its children; that runs only while the process is still running, as Windows reuses an exited pid.
 import { spawnSync } from 'node:child_process';
 
+const activeChildren = new Set();
+
+/** Tracks a detached child process so CLI signal handlers can terminate its process tree on Ctrl-C. */
+export function trackChild(child) {
+  if (!child) return child;
+  activeChildren.add(child);
+  const untrack = () => activeChildren.delete(child);
+  child.once('close', untrack);
+  child.once('exit', untrack);
+  child.once('error', untrack);
+  return child;
+}
+
+/** Terminates every currently tracked child process tree (used on SIGINT/SIGTERM). */
+export function killAllActive() {
+  for (const child of [...activeChildren]) {
+    killTree(child);
+    activeChildren.delete(child);
+  }
+}
+
 /** Kills a running child and the processes it started. */
 export function killTree(child) {
   if (!child?.pid) return;

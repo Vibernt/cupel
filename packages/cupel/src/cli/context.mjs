@@ -36,7 +36,7 @@ export function readJson(path, what = 'file') {
 
 export function writeJson(path, value) {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+  writeFileSync(path, `${JSON.stringify(value)}\n`);
 }
 
 /** The project root: the git root containing cwd, else cwd itself. */

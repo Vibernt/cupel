@@ -110,9 +110,11 @@ export default { resolve: { alias: { '@source': path.resolve(__dirname, 'src') }
       assert.equal(dirnameInput.tests[0].status, 'passed');
       const mutationWork = mkdtempSync(join(root, '.scratch/vitest-mutation-config-'));
       const mutationRunner = new VitestMutantRunner(root, {}, mutationWork);
-      const mutationResult = await mutationRunner.runTestFile({ file: 'tests/alias.test.ts', timeoutMs: 10000 });
-      assert.equal(mutationResult.code, 0, mutationResult.stderr);
-      assert.ok(mutationResult.results.some((row) => row.t?.includes('dirname alias')));
+      try {
+        const mutationResult = await mutationRunner.runTestFile({ file: 'tests/alias.test.ts', timeoutMs: 10000 });
+        assert.equal(mutationResult.code, 0, mutationResult.stderr);
+        assert.ok(mutationResult.results.some((row) => row.t?.includes('dirname alias')));
+      } finally { mutationRunner.close(); }
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 }

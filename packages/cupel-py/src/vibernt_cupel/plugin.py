@@ -15,6 +15,7 @@ _SOURCES = set(json.loads(os.environ.get('CUPEL_SOURCES', '[]')))
 _MON = None
 _TESTS = {}
 _COLLECTED = []
+_BY_NODEID = {}
 _SPAWNED = set()
 _ORIG_POPEN = subprocess.Popen.__init__
 _ORIG_EXEC = {}
@@ -185,10 +186,15 @@ def _record(item):
         code = function.__code__
         definition = Path(code.co_filename).resolve().relative_to(_ROOT).as_posix()
         if definition not in _AST_CACHE:
-            _AST_CACHE[definition] = ast.parse(Path(_ROOT, definition).read_text(encoding='utf-8'))
-        functions = (n for n in ast.walk(_AST_CACHE[definition]) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)))
-        fn = next((n for n in functions if n.lineno == code.co_firstlineno or
-                   any(d.lineno == code.co_firstlineno for d in n.decorator_list)), None)
+            tree = ast.parse(Path(_ROOT, definition).read_text(encoding='utf-8'))
+            by_line = {}
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    by_line.setdefault(node.lineno, node)
+                    for decorator in node.decorator_list:
+                        by_line.setdefault(decorator.lineno, node)
+            _AST_CACHE[definition] = by_line
+        fn = _AST_CACHE[definition].get(code.co_firstlineno)
         if fn is None:
             raise ValueError(f'definition at {definition}:{code.co_firstlineno} not found')
         row['line'] = fn.lineno
@@ -207,9 +213,10 @@ def _warn(nodeid, error):
 
 
 def pytest_collection_finish(session):
-    global _COLLECTED
+    global _COLLECTED, _BY_NODEID
     try:
         _COLLECTED = [_record(item) for item in session.items]
+        _BY_NODEID = {row['nodeid']: row for row in _COLLECTED}
         if _MODE != 'list':
             _TESTS.update({row['id']: row for row in _COLLECTED})
         if _MODE == 'list':
@@ -221,7 +228,8 @@ def pytest_collection_finish(session):
 def pytest_runtest_setup(item):
     try:
         if _MON:
-            _MON.switch(next((r['id'] for r in _COLLECTED if r['nodeid'] == item.nodeid), _file(item) + '::' + ' > '.join(_name_parts(item.nodeid))))
+            row = _BY_NODEID.get(item.nodeid)
+            _MON.switch(row['id'] if row is not None else _file(item) + '::' + ' > '.join(_name_parts(item.nodeid)))
     except Exception as error:
         _warn(item.nodeid, error)
 
@@ -230,7 +238,7 @@ def pytest_runtest_logreport(report):
     try:
         if not _MON:
             return
-        row = next((r for r in _COLLECTED if r['nodeid'] == report.nodeid), None)
+        row = _BY_NODEID.get(report.nodeid)
         if row is None:
             return
         row['duration'] += report.duration

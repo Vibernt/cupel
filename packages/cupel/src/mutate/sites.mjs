@@ -55,7 +55,7 @@ export function sourceMutants(root, source, text, ts, functions = false, metrics
   return generate(text);
 }
 
-export async function candidateValidity(root, items, metrics) {
+export async function candidateValidity(root, items, metrics, validitySession = null) {
   if (metrics) {
     metrics.validityCalls = (metrics.validityCalls ?? 0) + 1;
     metrics.validityItems = (metrics.validityItems ?? 0) + items.length;
@@ -75,13 +75,13 @@ export async function candidateValidity(root, items, metrics) {
       } else js.push({ index: i, mode: m.mode, text });
     } catch (error) { errors[i] = String(error.message ?? error); }
   }
-  const checked = await checkValidity(js);
+  const checked = validitySession ? await validitySession.check(js) : await checkValidity(js);
   js.forEach(({ index }, k) => { errors[index] = checked.errors[k]; });
   return { errors };
 }
 
 export async function enumerateSites({ root, lines, log, diagnostics = [], functions = false,
-  facts = null, metrics }) {
+  facts = null, metrics, validitySession = null }) {
   const skipped = new Map();
   const candidates = [];
   const stats = { generated: 0, logging: 0, outOfScope: 0 };
@@ -111,7 +111,7 @@ export async function enumerateSites({ root, lines, log, diagnostics = [], funct
     const modes = TS_EXTENSIONS.has(ext) ? [tsMode] : ext === '.mjs' ? ['module'] : ext === '.cjs' ? ['commonjs'] :
       JSX_EXTENSIONS.has(ext) ? ['jsx'] : ['module', 'commonjs'];
     let probe;
-    try { probe = await candidateValidity(root, modes.map((mode) => ({ m: { mode, source }, text })), metrics); }
+    try { probe = await candidateValidity(root, modes.map((mode) => ({ m: { mode, source }, text })), metrics, validitySession); }
     catch (error) { skipped.set(source, String(error?.message ?? error)); continue; }
     const mode = modes.find((_, k) => probe.errors[k] === null);
     if (!mode) {

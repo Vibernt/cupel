@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { killLeftovers, killTree } from '../process-tree.mjs';
+import { killLeftovers, killTree, trackChild } from '../process-tree.mjs';
 
 // Node renamed --experimental-test-isolation to --test-isolation in 23.6; Node 22 accepts only the old name.
 const [NODE_MAJOR, NODE_MINOR] = process.versions.node.split('.').map(Number);
@@ -79,9 +79,9 @@ export function runTestFile({ root, file, env, tmp, mutantSpec = null, timeoutMs
   if (mutantSpec) childEnv.CUPEL_MUTANT = mutantSpec;
   return new Promise((resolve) => {
     const started = performance.now();
-    const child = spawn(process.execPath, ['--test', ISOLATION_FLAG, `--test-reporter=${REPORTER}`, file], {
+    const child = trackChild(spawn(process.execPath, ['--test', ISOLATION_FLAG, `--test-reporter=${REPORTER}`, file], {
       cwd: root, env: childEnv, detached: true, stdio: ['ignore', 'ignore', 'pipe'],
-    });
+    }));
     let stderr = '';
     let timedOut = false;
     let cut = false;

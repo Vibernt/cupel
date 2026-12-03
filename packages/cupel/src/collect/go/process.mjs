@@ -47,12 +47,19 @@ export function jsonObjects(text) {
 
 export async function parallel(items, limit, fn) {
   let next = 0;
+  let firstError = null;
   const output = Array(items.length);
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
+    while (!firstError && next < items.length) {
       const index = next++;
-      output[index] = await fn(items[index], index);
+      try {
+        output[index] = await fn(items[index], index);
+      } catch (err) {
+        firstError ??= err;
+        break;
+      }
     }
   }));
+  if (firstError) throw firstError;
   return output;
 }

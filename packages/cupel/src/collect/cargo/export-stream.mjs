@@ -1,5 +1,73 @@
-import { createReadStream } from 'node:fs';
-import { mapExportFile } from './coverage.mjs';
+import { createReadStream, existsSync } from 'node:fs';
+import nodePath from 'node:path';
+import { createInterface } from 'node:readline';
+import { inSourceScope, mapExportFile, repoPath } from './coverage.mjs';
+
+const WIN_ABS = /^(?:[A-Za-z]:[\\/]|\\\\)/;
+
+function resolveLcovFile(root, filename) {
+  if (!filename) return null;
+  const useWin = WIN_ABS.test(root) || (!root.startsWith('/') && process.platform === 'win32');
+  if (useWin) {
+    const clean = filename.startsWith('\\\\?\\') && !root.startsWith('\\\\?\\') ? filename.slice(4) : filename;
+    return repoPath(root, clean, nodePath.win32);
+  }
+  if (WIN_ABS.test(filename)) return null;
+  const normalized = filename.includes('\\') ? filename.replaceAll('\\', '/') : filename;
+  return repoPath(root, normalized, nodePath.posix);
+}
+
+// Stream llvm-cov's compact LCOV export line by line in constant memory.
+export async function exportLinesFromLcovFile(filePath, root, options = {}) {
+  const stream = createReadStream(filePath, { encoding: 'utf8' });
+  const rl = createInterface({ input: stream, crlfDelay: Infinity });
+  try {
+    return await exportLinesFromLcovLines(rl, root, options);
+  } finally {
+    rl.close();
+    stream.destroy();
+  }
+}
+
+export async function exportLinesFromLcovLines(lines, root, { requireExists = false } = {}) {
+  const files = new Map();
+  let current = null;
+  for await (const rawLine of lines) {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+    if (line === 'end_of_record' || (line.startsWith('end_of_record') && line.trim() === 'end_of_record')) {
+      current = null;
+      continue;
+    }
+    if (line.startsWith('SF:')) {
+      const located = resolveLcovFile(root, line.slice(3));
+      if (!located || (requireExists && !existsSync(located.abs)) || !inSourceScope(located.path)) {
+        current = null;
+        continue;
+      }
+      let entry = files.get(located.path);
+      if (!entry) {
+        entry = { all: new Set(), covered: new Set() };
+        files.set(located.path, entry);
+      }
+      current = entry;
+      continue;
+    }
+    if (line.startsWith('DA:')) {
+      if (!current) continue;
+      const comma1 = line.indexOf(',', 3);
+      if (comma1 < 0) continue;
+      const comma2 = line.indexOf(',', comma1 + 1);
+      const lineStr = line.slice(3, comma1).trim();
+      const hitsStr = (comma2 < 0 ? line.slice(comma1 + 1) : line.slice(comma1 + 1, comma2)).trim();
+      if (!/^\d+$/.test(lineStr) || !/^\d+$/.test(hitsStr)) continue;
+      const lineNo = Number(lineStr);
+      if (!Number.isSafeInteger(lineNo) || lineNo <= 0) continue;
+      current.all.add(lineNo);
+      if (hitsStr !== '0' && Number(hitsStr) > 0) current.covered.add(lineNo);
+    }
+  }
+  return files;
+}
 
 // Read llvm-cov's large JSON document without retaining its functions,
 // summaries, or every file's segments in the Node heap at once.

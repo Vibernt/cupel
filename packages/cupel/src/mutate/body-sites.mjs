@@ -92,11 +92,14 @@ export function bodySites(source, text, scannedTokens = null, scannedPairs = nul
     for (let variant = 0; variant < replacements.length; variant++) {
       const replacement = replacements[variant];
       const edits = [{ start: tokens[open].end, end: tokens[close].start, text: ` ${replacement} ` }];
+      const functionName = name ?? `<${kind}@${tokens[open].line}>`;
       out.push({
         id: `${source}:${first.line}:${first.col + 1}:body-replace:${hash([key, variant, replacement])}`,
         source, operator: 'body-replace', line: first.line, col: first.col + 1,
-        start: first.start, original: kind, replacement, edits, filtered: null,
-        functionKey: key, functionName: name ?? `<${kind}@${tokens[open].line}>`,
+        start: first.start, original: kind, replacement, edits,
+        description: `replace body of \`${functionName}\` with \`${replacement}\``,
+        filtered: null,
+        functionKey: key, functionName,
         startLine: first.line, endLine: tokens[close].line, variant,
       });
     }

@@ -1,14 +1,14 @@
 # Handoff: where Cupel stands and how to resume
 
-Updated 2026-11-30. Read this first when picking the work up again; then
+Updated 2026-12-04. Read this first when picking the work up again; then
 `AGENTS.md` (rules), `plans/DECISIONS.md` (why) and the release records in
 `plans/results/` (evidence).
 
 ## Current state
 
-- **Version:** npm package `@vibernt/cupel` **0.8.0**, Python collector `vibernt-cupel` **0.4.2**.
-- **`main`:** merges of Vibernt/cupel#23 and #24 (0.8.0, the fixes for issues 15 to 22). Tags `v0.1.0`–`v0.8.0`. GitHub
-  releases with the npm tarball for `v0.3.0` to `v0.8.0`; the asset's SHA-256 is in each release note and record.
+- **Version:** npm package `@vibernt/cupel` **0.9.0**, Python collector `vibernt-cupel` **0.5.0**.
+- **`main`:** includes 0.9.0 (performance across engine, Python, reuse, warm Vitest/Jest workers, Go in-process coverage, Rust streaming LCOV, plus `cupel init`, `cupel doctor`, `cupel diff`, `--format sarif`, readable mutant descriptions, and MCP progress/cancellation/`cupel_diff`/`cupel_doctor`). Tags `v0.1.0`–`v0.9.0`. GitHub
+  releases with the npm tarball for `v0.3.0` to `v0.9.0` (and the Python collector wheel from `v0.8.0`); asset SHA-256 digests are in each release note and record.
 - **History rewritten (2026-11-30, owner's approval):** home-folder paths, private project names and the author
   email were removed from every commit, so commit IDs before that date differ from those quoted in old notes, PR
   pages and issues. Release tarballs are unchanged (v0.6.0 repacks to its published bytes).
@@ -30,6 +30,7 @@ Updated 2026-11-30. Read this first when picking the work up again; then
 | 0.6.0 | node:test measures JSX and TypeScript a project loader runs (source maps) and tests their faults through the loader with a run proof; `.ts` faults under a loader no longer falsely caught; sources a runner cannot measure listed apart and counted in reports; `.d.ts` files are not sources (issue 9, K1, K2, K6, K14, R3); hosted CI green on Linux, macOS and Windows; Python collector 0.4.1 | [0.6.0](results/2026-11-27-0.6.0-release.md) |
 | 0.7.0 | Dart and Flutter runner, bounded preview (D29): coverage by instrumenting a scratch copy, per test in one process; fault testing in one switched build checked by resolved analysis, covering tests only, parallel workers; detected from `pubspec.yaml`; `cupel collect-dart` | [0.7.0](results/2026-11-29-0.7.0-release.md) |
 | 0.8.0 | Fixes for issues 15–22: Vitest 5's on-disk module cache no longer hides every fault; a monorepo package is the project (`--root`, nearest `cupel.json`); code run through `vm` with a filename is measured and `scope.unmeasured` lists what no runner sees; reuse names the changed files; stale `.scratch/cupel-*` folders are removed and `.scratch/`/`.cupel/` kept out of git status; pytest honours `tests`; `x! / y` lexes; `mutate --input` keeps Vitest/Jest | [0.8.0](results/2026-12-01-0.8.0-release.md) |
+| 0.9.0 | End-to-end execution speed, memory and daily workflow release: linear-time engine audit/review (102×–246× at 1.5k–4k tests), Python `sys.monitoring` local code-object re-arming (4.3×), streaming reuse hashing (45×), persistent JS syntax validity worker (33×), continuous work-stealing mutation queues, warm Vitest 4/5 and Jest 30 worker pools with mutant-aware transform caching (2.9×–5.0×), Go in-process `runtime/coverage` collection (1.55×–2.09×, ~21× marginal per test), Rust streaming LCOV exports (7.5×) with parallel workers; daily CLI/MCP tools: `cupel init`, `cupel doctor`, fast changed-lines `cupel diff` (`wholeGuardPass: false`), SARIF 2.1.0 output (`--format sarif`), readable surviving-mutant descriptions, and MCP progress/cancellation/`cupel_diff`/`cupel_doctor`; Python collector 0.5.0 | [0.9.0](results/2026-12-04-0.9.0-release.md) |
 | README | Rewritten for 0.4.0; diagrams are code (Fire components) rendered by `scripts/render-readme-art.mjs` | [docs/assets/README.md](../docs/assets/README.md) |
 
 ## Decisions to know (details in DECISIONS.md)

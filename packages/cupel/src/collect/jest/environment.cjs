@@ -16,6 +16,41 @@ const NodeEnvironment = requireProject('jest-environment-node').TestEnvironment;
 const rel = (path) => relative(settings.root, path).split(sep).join('/');
 const sourceSet = new Set(settings.sources);
 
+// Same positive-interval reduction as collect/node/intervals.mjs: keep only compact
+// positive character spans instead of retaining raw V8 function/range trees in RAM.
+function positiveIntervals(functions) {
+  const ranges = [];
+  let order = 0;
+  for (const fn of functions) {
+    for (const r of fn.ranges) ranges.push({ s: r.startOffset, e: r.endOffset, c: r.count, o: order++ });
+  }
+  ranges.sort((x, y) => x.s - y.s || y.e - x.e || x.o - y.o);
+  const out = [];
+  const stack = [];
+  let pos = 0;
+  const emit = (a, b, c) => {
+    if (b <= a || c <= 0) return;
+    const n = out.length;
+    if (n && out[n - 1] >= a) { if (b > out[n - 1]) out[n - 1] = b; } else out.push(a, b);
+  };
+  for (const r of ranges) {
+    while (stack.length && stack[stack.length - 1].e <= r.s) {
+      const top = stack.pop();
+      emit(pos, top.e, top.c);
+      pos = Math.max(pos, top.e);
+    }
+    if (stack.length) emit(pos, r.s, stack[stack.length - 1].c);
+    pos = Math.max(pos, r.s);
+    stack.push(r);
+  }
+  while (stack.length) {
+    const top = stack.pop();
+    emit(pos, top.e, top.c);
+    pos = Math.max(pos, top.e);
+  }
+  return out;
+}
+
 module.exports = class CupelJestEnvironment extends NodeEnvironment {
   constructor(config, context) {
     super(config, context);
@@ -30,6 +65,7 @@ module.exports = class CupelJestEnvironment extends NodeEnvironment {
     this.nameCounts = new Map();
     this.snapshots = [];
     this.scripts = {};
+    this.ignoredScripts = new Set();
     this.errors = [];
     this.restoreSpawns = [];
     this.unsupportedWorker = false;
@@ -76,16 +112,18 @@ module.exports = class CupelJestEnvironment extends NodeEnvironment {
     const { result } = await this.post('Profiler.takePreciseCoverage');
     const entries = [];
     for (const script of result) {
-      let path;
-      try { path = script.url.startsWith('file:') ? fileURLToPath(script.url) : script.url; }
-      catch { continue; }
-      if (!sourceSet.has(rel(path))) continue;
+      if (this.ignoredScripts.has(script.scriptId)) continue;
       if (!this.scripts[script.scriptId]) {
+        let path;
+        try { path = script.url.startsWith('file:') ? fileURLToPath(script.url) : script.url; }
+        catch { this.ignoredScripts.add(script.scriptId); continue; }
+        if (!sourceSet.has(rel(path))) { this.ignoredScripts.add(script.scriptId); continue; }
         const got = await this.post('Debugger.getScriptSource', { scriptId: script.scriptId });
         if (typeof got.scriptSource !== 'string') throw new Error(`Jest inspector has no source for ${path}`);
         this.scripts[script.scriptId] = { url: script.url, source: got.scriptSource };
       }
-      entries.push({ scriptId: script.scriptId, functions: script.functions });
+      const intervals = positiveIntervals(script.functions);
+      if (intervals.length) entries.push({ scriptId: script.scriptId, intervals });
     }
     this.snapshots.push({ active: [...this.active], entries });
   }

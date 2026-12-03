@@ -5,6 +5,16 @@ import { SnapshotError } from './report-snapshots.mjs';
 
 const string = { type: 'string', minLength: 1 };
 const paths = { input: string, baseInput: string, headInput: string, config: string };
+const collectOpts = {
+  runs: { type: 'integer', minimum: 1 },
+  out: string,
+};
+const mutateOpts = {
+  ...collectOpts,
+  noMutation: { type: 'boolean' },
+  reuse: string,
+  noReuse: { type: 'boolean' },
+};
 const pages = {
   page: { type: 'integer', minimum: 1 },
   pageSize: { type: 'integer', minimum: 1, maximum: 200 },
@@ -19,37 +29,47 @@ export const TOOLS = [
   {
     name: 'cupel_check',
     description: 'Before committing new or changed tests, review their evidence. Pass tests as test IDs or files. With no tests, check all collected units. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
-    inputSchema: schema({ ...paths, tests: { type: 'array', items: string }, base: string }),
+    inputSchema: schema({ ...paths, ...mutateOpts, tests: { type: 'array', items: string }, base: string }),
   },
   {
     name: 'cupel_report',
     description: 'Get the whole-suite picture: coverage, mutation, tiers and advice. First-release core is JS/TS/Python; bounded Go/Ruby/Rust/Dart (with Flutter) are previews. Set retain:true to save a historical report for page replay with snapshotId; ordinary calls remain fresh. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
-    inputSchema: schema({ input: string, config: string, ...pages, retain: { type: 'boolean' }, snapshotId: string }),
+    inputSchema: schema({ input: string, config: string, ...mutateOpts, ...pages, retain: { type: 'boolean' }, snapshotId: string }),
   },
   {
     name: 'cupel_review',
     description: 'Before deleting or merging tests: get evidence per candidate, read the test code, propose a change, then run cupel_guard; Cupel never advises removal.',
-    inputSchema: schema({ input: string, config: string, units: { type: 'array', items: string }, limit: { type: 'integer', minimum: 0 }, assertions: string }),
+    inputSchema: schema({ input: string, config: string, ...mutateOpts, units: { type: 'array', items: string }, limit: { type: 'integer', minimum: 0 }, assertions: string }),
   },
   {
     name: 'cupel_audit',
     description: 'Get a read-only signal on how to improve the test suite: possibly wrong tests, tests that run faulty code but catch nothing (or only by crashes), code that runs with faults unnoticed, tests protecting the same thing, tests to combine, coverage with unmeasured code apart, and where time goes. Cupel never advises removing tests; any change must pass cupel_guard.',
-    inputSchema: schema({ input: string, config: string, limit: { type: 'integer', minimum: 0 } }),
+    inputSchema: schema({ input: string, config: string, ...mutateOpts, limit: { type: 'integer', minimum: 0 } }),
   },
   {
     name: 'cupel_guard',
     description: 'Before removing or rewriting tests, compare the base with the working tree or saved inputs. First-release core is JS/TS/Python full guard; bounded Go/Ruby/Rust/Dart (with Flutter) are previews. With no base, compare HEAD. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
-    inputSchema: schema({ ...paths, base: string, allowRuntimeChange: { type: 'boolean' }, approvals: { anyOf: [string, { type: 'array', items: { type: 'object', properties: { action: { enum: ['remove', 'downgrade'] }, id: string, by: string }, required: ['action', 'id', 'by'], additionalProperties: false } }] } }),
+    inputSchema: schema({ ...paths, ...mutateOpts, base: string, changed: string, allowRuntimeChange: { type: 'boolean' }, approvals: { anyOf: [string, { type: 'array', items: { type: 'object', properties: { action: { enum: ['remove', 'downgrade'] }, id: string, by: string }, required: ['action', 'id', 'by'], additionalProperties: false } }] } }),
   },
   {
     name: 'cupel_plan',
     description: 'Choose what to run first: critical and changed tests before the rest. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
-    inputSchema: schema({ input: string, config: string, changed: string }),
+    inputSchema: schema({ input: string, config: string, ...collectOpts, changed: string }),
   },
   {
     name: 'cupel_label',
     description: 'Inspect test tiers and why each tier applies. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
-    inputSchema: schema({ input: string, config: string, ...pages }),
+    inputSchema: schema({ input: string, config: string, ...collectOpts, ...pages }),
+  },
+  {
+    name: 'cupel_diff',
+    description: 'Fast, explicitly scoped inner-loop check on changed lines while editing (selects only covering tests from a saved coverage map and mutates changed lines only; wholeGuardPass is always false — run cupel_guard before merging). Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
+    inputSchema: schema({ input: string, config: string, base: string, files: { type: 'array', items: string }, runs: { type: 'integer', minimum: 1 }, noMutation: { type: 'boolean' }, maxMutants: { type: 'integer', minimum: 1 }, reuse: string, noReuse: { type: 'boolean' } }),
+  },
+  {
+    name: 'cupel_doctor',
+    description: 'Fast read-only health check of project config, runtimes and collectors without running project tests. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
+    inputSchema: schema({ config: string }),
   },
   {
     name: 'cupel_pr_producer',
@@ -90,11 +110,11 @@ export function validateCall(name, args) {
     if (!own(properties, key)) return `unknown argument ${JSON.stringify(key)}`;
     if (properties[key].enum && !properties[key].enum.includes(value))
       return `${key} must be ${properties[key].enum.join(' or ')}`;
-    if (['page', 'pageSize'].includes(key)) {
-      if (!Number.isInteger(value) || value < 1 || (key === 'pageSize' && value > 200)) return `${key} must be a positive integer${key === 'pageSize' ? ' at most 200' : ''}`;
-    } else if (key === 'retain' || key === 'allowRuntimeChange') {
+    if (['page', 'pageSize', 'runs', 'maxMutants'].includes(key)) {
+      if (!Number.isSafeInteger(value) || value < 1 || (key === 'pageSize' && value > 200)) return `${key} must be a positive integer${key === 'pageSize' ? ' at most 200' : ''}`;
+    } else if (['retain', 'allowRuntimeChange', 'noMutation', 'noReuse'].includes(key)) {
       if (typeof value !== 'boolean') return `${key} must be a boolean`;
-    } else if (key === 'tests' || key === 'units') {
+    } else if (key === 'tests' || key === 'units' || key === 'files') {
       if (!Array.isArray(value) || value.some((item) => typeof item !== 'string' || !item)) return `${key} must be an array of non-empty strings`;
     } else if (key === 'limit') {
       if (!Number.isSafeInteger(value) || value < 0) return 'limit must be a nonnegative safe integer';
@@ -107,39 +127,61 @@ export function validateCall(name, args) {
   }
   if (own(args, 'input') && own(args, 'headInput')) return 'use either input or headInput';
   if (own(args, 'base') && own(args, 'baseInput')) return 'use either base or baseInput';
+  if (own(args, 'base') && own(args, 'files')) return 'use either base or files';
+  if (own(args, 'reuse') && args.noReuse === true) return 'use either reuse or noReuse';
   return null;
 }
 
-function commandArgs(name, p) {
+function commandArgs(name, p, { quiet = true } = {}) {
   const cmd = name.slice('cupel_'.length).replaceAll('_', '-');
-  const args = [cmd, '--json', '--quiet'];
+  const args = [cmd, '--json', ...(quiet ? ['--quiet'] : [])];
   const option = (key, value) => { if (value !== undefined) args.push(`--${key}`, value); };
   option('config', p.config);
+  if (cmd === 'doctor') return args;
+  if (cmd === 'diff') {
+    option('base', p.base);
+    for (const file of p.files ?? []) option('files', file);
+    option('input', p.input);
+    if (p.runs !== undefined) option('runs', String(p.runs));
+    if (p.noMutation === true) args.push('--no-mutation');
+    if (p.maxMutants !== undefined) option('max-mutants', String(p.maxMutants));
+    if (p.reuse !== undefined) option('reuse', p.reuse);
+    if (p.noReuse === true) args.push('--no-reuse');
+    return args;
+  }
   if (cmd === 'pr' || cmd === 'pr-prepare') {
     for (const [key, value] of Object.entries({ profile: p.profile, base: p.base,
       'producer-sha256': p.producerSha256, 'work-dir': p.workDir, out: p.out,
       node: p.node, 'input-policy': p.inputPolicy, baseline: p.baseline,
       'baseline-sha256': p.baselineSha256 })) option(key, value);
-  } else if (cmd === 'guard') {
-    option('base', p.base ?? (p.baseInput === undefined ? 'HEAD' : undefined));
-    option('base-input', p.baseInput);
-    option('head-input', p.headInput ?? p.input);
-    if (typeof p.approvals === 'string') option('approvals', p.approvals);
-    if (p.allowRuntimeChange === true) args.push('--allow-runtime-change');
-  } else if (cmd === 'check') {
-    option('input', p.input);
-    option('head-input', p.headInput);
-    option('base', p.base);
-    option('base-input', p.baseInput);
-    args.push(...(p.tests ?? []));
   } else {
-    option('input', p.input);
-    if (cmd === 'plan') option('changed', p.changed);
-    if (cmd === 'audit') option('limit', p.limit === undefined ? undefined : String(p.limit));
-    if (cmd === 'review') {
-      for (const unit of p.units ?? []) option('units', unit);
-      option('limit', p.limit === undefined ? undefined : String(p.limit));
-      option('assertions', p.assertions);
+    if (p.runs !== undefined) option('runs', String(p.runs));
+    if (p.out !== undefined) option('out', p.out);
+    if (p.noMutation === true) args.push('--no-mutation');
+    if (p.reuse !== undefined) option('reuse', p.reuse);
+    if (p.noReuse === true) args.push('--no-reuse');
+    if (cmd === 'guard') {
+      option('base', p.base ?? (p.baseInput === undefined ? 'HEAD' : undefined));
+      option('base-input', p.baseInput);
+      option('head-input', p.headInput ?? p.input);
+      option('changed', p.changed);
+      if (typeof p.approvals === 'string') option('approvals', p.approvals);
+      if (p.allowRuntimeChange === true) args.push('--allow-runtime-change');
+    } else if (cmd === 'check') {
+      option('input', p.input);
+      option('head-input', p.headInput);
+      option('base', p.base);
+      option('base-input', p.baseInput);
+      args.push(...(p.tests ?? []));
+    } else {
+      option('input', p.input);
+      if (cmd === 'plan') option('changed', p.changed);
+      if (cmd === 'audit') option('limit', p.limit === undefined ? undefined : String(p.limit));
+      if (cmd === 'review') {
+        for (const unit of p.units ?? []) option('units', unit);
+        option('limit', p.limit === undefined ? undefined : String(p.limit));
+        option('assertions', p.assertions);
+      }
     }
   }
   return args;
@@ -165,6 +207,16 @@ function summary(cmd, report, exit, error) {
   if (cmd === 'pr-producer') return `selective profile producer ${report.producerHash}; retain in trusted storage`;
   if (cmd === 'pr-prepare') return `prepared selective baseline ${report.artifact.sha256}; ${report.costs.totalMs} ms`;
   if (cmd === 'pr') return `scoped PR ${exit === 0 ? 'passed' : 'failed'} (${report.route}); ${report.executedFiles.length} files executed; ${report.costs.requestMs} ms; wholeGuardPass=false`;
+  if (cmd === 'diff') {
+    const m = report.mutation;
+    const mut = m ? `, ${m.caught}/${m.total} faults caught, ${m.unnoticed} unnoticed` : '';
+    return `diff ${report.pass ? 'passed' : 'failed'}: ${report.changedSources.length} changed source(s), ${report.coverage.covered}/${report.coverage.changedLines} changed lines covered${mut}; wholeGuardPass=false`;
+  }
+  if (cmd === 'doctor') {
+    const failed = (report.checks ?? []).filter((c) => c.status === 'fail').length;
+    const warned = (report.checks ?? []).filter((c) => c.status === 'warn').length;
+    return `doctor: ${report.ok ? 'ready' : `${failed} failing check(s)`}${warned ? `, ${warned} warning(s)` : ''}`;
+  }
   if (cmd === 'guard') return `guard ${report.guard.pass ? 'passed' : 'failed'}; ${report.guard.checks.length} checks`;
   if (cmd === 'check') return `check ${exit === 1 ? 'failed' : 'passed'}; ${report.check.verdicts.length} verdicts`;
   if (cmd === 'plan') return `plan: ${report.plan.order.length} units, expected ${report.plan.expectedMs} ms`;
@@ -191,7 +243,7 @@ function snapshotFailure(cause) {
 const snapshotMetadata = (snapshotId, replay) => ({ snapshotId,
   snapshot: { kind: 'report', replay, historical: true } });
 
-export async function callTool(name, params, { root, env, reportSnapshots, executeMain = main }) {
+export async function callTool(name, params, { root, env, reportSnapshots, executeMain = main, onProgress = null }) {
   const cmd = name.slice('cupel_'.length).replaceAll('_', '-');
   if (cmd === 'report' && own(params, 'snapshotId')) {
     try {
@@ -211,11 +263,23 @@ export async function callTool(name, params, { root, env, reportSnapshots, execu
   }
   let result;
   let stderr = '';
-  const exit = await executeMain(commandArgs(name, params), {
+  let errBuf = '';
+  const exit = await executeMain(commandArgs(name, params, { quiet: !onProgress }), {
     cwd: root,
     env,
     out: () => {},
-    err: (chunk) => { stderr += chunk; },
+    err: (chunk) => {
+      stderr += chunk;
+      if (onProgress) {
+        errBuf += chunk;
+        let nl;
+        while ((nl = errBuf.indexOf('\n')) !== -1) {
+          const text = errBuf.slice(0, nl).trim();
+          errBuf = errBuf.slice(nl + 1);
+          if (text) onProgress(text);
+        }
+      }
+    },
     colour: false,
     result: (value) => { result = value; },
     strictDependencies: true,
