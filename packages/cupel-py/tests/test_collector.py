@@ -137,6 +137,42 @@ class StaticTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'invalid brittleness pattern'):
             inspect_static(Path('.'), [], [{'kind': 'doc-wording', 'pattern': '['}])
 
+    def test_monitor_switch_rearms_project_lines_without_restarting_unrelated_frames(self):
+        from vibernt_cupel.monitor import Monitor
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            src = root / 'src/mod.py'
+            src.parent.mkdir(parents=True, exist_ok=True)
+            src.write_text('def step(x):\n    y = x + 1\n    return y\n\ndef gen():\n    for i in range(2):\n        yield i + 10\n')
+            ns = {}
+            exec(compile(src.read_text(), str(src), 'exec'), ns)
+            unrelated = lambda x: x * 2
+            mon = Monitor(root, ['src/mod.py'])
+            py_starts = 0
+            orig_start = mon._start_code
+            def counted_start(code, offset):
+                nonlocal py_starts
+                if code is unrelated.__code__:
+                    py_starts += 1
+                return orig_start(code, offset)
+            mon._start_code = counted_start
+            mon.start()
+            try:
+                g = ns['gen']()
+                mon.switch('t1')
+                unrelated(1)
+                self.assertEqual(ns['step'](1), 2)
+                self.assertEqual(next(g), 10)
+                mon.switch('t2')
+                unrelated(2)
+                self.assertEqual(ns['step'](2), 3)
+                self.assertEqual(next(g), 11)
+            finally:
+                mon.close()
+            self.assertEqual(py_starts, 1)
+            self.assertEqual(mon.buckets['t1'], {('src/mod.py', 2), ('src/mod.py', 3), ('src/mod.py', 6), ('src/mod.py', 7)})
+            self.assertEqual(mon.buckets['t2'], {('src/mod.py', 2), ('src/mod.py', 3), ('src/mod.py', 6), ('src/mod.py', 7)})
+
 
 @unittest.skipUnless(pytest_ready(), 'pytest unavailable in the test interpreter')
 class FixtureTests(unittest.TestCase):

@@ -14,7 +14,7 @@
 
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { anyGlobMatches } from '../engine/match.mjs';
 import { lines as parseLines } from '../engine/lines.mjs';
@@ -97,8 +97,28 @@ export function projectFiles(root) {
   return [...new Set(out)].sort(cmp);
 }
 
+const STREAM_THRESHOLD = 4 * 1024 * 1024;
+let streamBuf = null;
+
 function hashFile(full, st) {
-  try { return sha(readFileSync(full)); }
+  try {
+    if (st && st.size > STREAM_THRESHOLD) {
+      streamBuf ??= Buffer.allocUnsafe(1024 * 1024);
+      const h = createHash('sha256');
+      const fd = openSync(full, 'r');
+      try {
+        for (;;) {
+          const n = readSync(fd, streamBuf, 0, streamBuf.length, null);
+          if (n === 0) break;
+          h.update(n === streamBuf.length ? streamBuf : streamBuf.subarray(0, n));
+        }
+      } finally {
+        closeSync(fd);
+      }
+      return h.digest('hex');
+    }
+    return sha(readFileSync(full));
+  }
   catch (error) {
     // A file the user cannot read is one the tests cannot read either: only its presence counts.
     if (error.code === 'EACCES' || error.code === 'EPERM') return sha(`unreadable:${st.mode}`);
@@ -108,9 +128,11 @@ function hashFile(full, st) {
 }
 
 /** SHA-256 of each file's bytes; a symbolic link: its target text and, for a file target, the target's bytes. */
-export function fileHashes(root, files = projectFiles(root)) {
+export function fileHashes(root, files = projectFiles(root), { ignore = [], exclude = null } = {}) {
   const out = new Map();
   for (const path of files) {
+    if (exclude?.has(path)) continue;
+    if (ignore.length && anyGlobMatches(ignore, path)) continue;
     const full = join(root, path);
     let st;
     try { st = lstatSync(full); } catch { continue; }
@@ -168,6 +190,19 @@ export function outsideState(root, env = process.env) {
   return out;
 }
 
+function hasLine(intervals, line) {
+  let lo = 0;
+  let hi = intervals.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const [a, b] = intervals[mid];
+    if (line < a) hi = mid - 1;
+    else if (line > b) lo = mid + 1;
+    else return true;
+  }
+  return false;
+}
+
 /**
  * Computes bases for an input. One instance per input and project state: file hashes
  * are read once, and the part of a basis shared by mutants run by the same test files
@@ -176,15 +211,18 @@ export function outsideState(root, env = process.env) {
 export class ReuseBasis {
   constructor({ root, input, cfg, env = process.env, hashes, ownFiles = [] }) {
     this.input = input;
-    this.hashes = hashes ?? fileHashes(root);
+    this.ignore = reuseOption(cfg, 'ignore');
+    const rootReal = realpathSync(root);
+    const ownRels = new Set();
     // Cupel's own input and output files (--reuse, --out) change on every run and no test reads them.
     for (const file of ownFiles) {
       let real = file;
       try { real = realpathSync(file); } catch { try { real = join(realpathSync(dirname(file)), basename(file)); } catch { /* keep as given */ } }
-      const rel = relative(realpathSync(root), real).split(sep).join('/');
-      if (rel && !rel.startsWith('..')) this.hashes.delete(rel);
+      const rel = relative(rootReal, real).split(sep).join('/');
+      if (rel && !rel.startsWith('..')) ownRels.add(rel);
     }
-    this.ignore = reuseOption(cfg, 'ignore');
+    this.hashes = hashes ?? fileHashes(root, projectFiles(root), { ignore: this.ignore, exclude: ownRels });
+    if (hashes) for (const rel of ownRels) this.hashes.delete(rel);
     const envKeys = [...new Set([...ENV_KEYS, ...reuseOption(cfg, 'env')])].sort(cmp);
     for (const [key, hash] of outsideState(root, env)) this.hashes.set(key, hash);
     this.context = JSON.stringify({
@@ -195,28 +233,93 @@ export class ReuseBasis {
     const cov = input.coverage ?? {};
     this.byTest = cov.byTest ?? {};
     this.fileIndexes = [cov.setup ?? {}, cov.byFile ?? {}];
-    this.passed = (input.tests ?? []).filter((t) => t.status === 'passed');
+    const allTests = input.tests ?? [];
+    this.passed = allTests.filter((t) => t.status === 'passed');
     this.passedFiles = new Set(this.passed.map((t) => t.file));
-    this.testFiles = new Set((input.tests ?? []).map((t) => t.file));
+    this.testFiles = new Set(allTests.map((t) => t.file));
+    this.fileOfTest = new Map(allTests.map((t) => [t.id, t.file]));
+    this.allSourcesFiles = new Set(allTests.filter((t) => t.spawnsInterpreter || t.kind === 'e2e' || COMPILED.test(t.file)).map((t) => t.file));
     this.parsed = new Map();
     this.shared = new Map();
+    this.runningCache = new Map();
+    this.basisCache = new Map();
+    // Pre-index coverage by source and sources-run per test file once for O(1) lookups per mutant.
+    this.passedBySource = new Map();
+    this.sourcesByFile = new Map();
+    for (const t of this.passed) {
+      const testCov = this.byTest[t.id];
+      if (!testCov) continue;
+      let fileSources = this.sourcesByFile.get(t.file);
+      if (!fileSources) { fileSources = new Set(); this.sourcesByFile.set(t.file, fileSources); }
+      for (const [source, value] of Object.entries(testCov)) {
+        fileSources.add(source);
+        const iv = this.intervals(value);
+        if (!iv.length) continue;
+        let list = this.passedBySource.get(source);
+        if (!list) { list = []; this.passedBySource.set(source, list); }
+        list.push({ id: t.id, file: t.file, iv });
+      }
+    }
+    this.fileCovBySource = new Map();
+    for (const index of this.fileIndexes) {
+      for (const [file, covMap] of Object.entries(index)) {
+        if (!covMap) continue;
+        let fileSources = this.sourcesByFile.get(file);
+        if (!fileSources) { fileSources = new Set(); this.sourcesByFile.set(file, fileSources); }
+        for (const [source, value] of Object.entries(covMap)) {
+          fileSources.add(source);
+          if (!this.passedFiles.has(file)) continue;
+          const iv = this.intervals(value);
+          if (!iv.length) continue;
+          let list = this.fileCovBySource.get(source);
+          if (!list) { list = []; this.fileCovBySource.set(source, list); }
+          list.push({ file, iv });
+        }
+      }
+    }
+    // Pre-filter hash entries once (if caller passed precomputed hashes, ignore globs still apply).
+    this.hashEntries = [];
+    const sourcesObj = this.input.sources ?? {};
+    for (const [path, hash] of this.hashes) {
+      if (this.ignore.length && anyGlobMatches(this.ignore, path)) continue;
+      const isMeasuredSource = Object.hasOwn(sourcesObj, path) && sourcesObj[path].unmeasured === undefined;
+      const isTestFile = this.testFiles.has(path);
+      this.hashEntries.push({ path, line: `${path}\0${hash}\n`, isMeasuredSource, isTestFile });
+    }
+  }
+
+  intervals(value) {
+    if (value === undefined) return [];
+    let iv = this.parsed.get(value);
+    if (!iv) { iv = parseLines(String(value)); this.parsed.set(value, iv); }
+    return iv;
   }
 
   covers(value, line) {
     if (value === undefined) return false;
-    let iv = this.parsed.get(value);
-    if (!iv) { iv = parseLines(String(value)); this.parsed.set(value, iv); }
-    return iv.some(([a, b]) => line >= a && line <= b);
+    return hasLine(this.intervals(value), line);
   }
 
   /** The passed tests that run a line, and the test files a mutant run starts (as Session.select). */
   running(source, line) {
-    const tests = this.passed.filter((t) => this.covers(this.byTest[t.id]?.[source], line)).map((t) => t.id).sort(cmp);
-    const files = new Set(this.passed.filter((t) => tests.includes(t.id)).map((t) => t.file));
-    for (const index of this.fileIndexes) {
-      for (const [file, cov] of Object.entries(index)) if (this.passedFiles.has(file) && this.covers(cov?.[source], line)) files.add(file);
+    const key = `${source}\0${line}`;
+    const cached = this.runningCache.get(key);
+    if (cached) return cached;
+    const tests = [];
+    const files = new Set();
+    for (const entry of this.passedBySource.get(source) ?? []) {
+      if (hasLine(entry.iv, line)) {
+        tests.push(entry.id);
+        files.add(entry.file);
+      }
     }
-    return { tests, files: [...files].sort(cmp) };
+    for (const entry of this.fileCovBySource.get(source) ?? []) {
+      if (hasLine(entry.iv, line)) files.add(entry.file);
+    }
+    tests.sort(cmp);
+    const out = { tests, files: [...files].sort(cmp), fileSet: files };
+    this.runningCache.set(key, out);
+    return out;
   }
 
   /**
@@ -228,19 +331,18 @@ export class ReuseBasis {
     if (this.shared.has(key)) return this.shared.get(key);
     const ran = new Set(files);
     const sourcesRun = new Set();
-    for (const t of this.passed) {
-      if (!ran.has(t.file)) continue;
-      for (const source of Object.keys(this.byTest[t.id] ?? {})) sourcesRun.add(source);
+    if (!allSources) {
+      for (const file of files) {
+        for (const source of this.sourcesByFile.get(file) ?? []) sourcesRun.add(source);
+      }
     }
-    for (const index of this.fileIndexes) for (const file of files) for (const source of Object.keys(index[file] ?? {})) sourcesRun.add(source);
     const h = createHash('sha256');
-    for (const [path, hash] of this.hashes) {
+    for (const entry of this.hashEntries) {
       // A source no selected test covers cannot change the result, unless it could not be measured: then tests may
       // run it unseen, so its bytes stay in the basis.
-      if (!allSources && Object.hasOwn(this.input.sources ?? {}, path) && this.input.sources[path].unmeasured === undefined && !sourcesRun.has(path)) continue;
-      if (this.testFiles.has(path) && !ran.has(path)) continue;
-      if (this.ignore.length && anyGlobMatches(this.ignore, path)) continue;
-      h.update(`${path}\0${hash}\n`);
+      if (!allSources && entry.isMeasuredSource && !sourcesRun.has(entry.path)) continue;
+      if (entry.isTestFile && !ran.has(entry.path)) continue;
+      h.update(entry.line);
     }
     const digest = h.digest('hex');
     this.shared.set(key, digest);
@@ -254,24 +356,26 @@ export class ReuseBasis {
    */
   needsAllSources(source, files) {
     if (COMPILED.test(source)) return true;
-    const ran = new Set(files);
-    return (this.input.tests ?? []).some((t) => ran.has(t.file) && (t.spawnsInterpreter || t.kind === 'e2e' || COMPILED.test(t.file)));
+    return files.some((file) => this.allSourcesFiles.has(file));
   }
 
   /** A mutant row's basis. */
   of(row) {
+    const cacheKey = `${row.id}\0${row.source}\0${row.line}`;
+    const cached = this.basisCache.get(cacheKey);
+    if (cached) return cached;
     const { tests, files } = this.running(row.source, row.line);
     const all = this.needsAllSources(row.source, files);
-    return 'sha256:' + sha(`${this.context}\n${row.id}\0${row.source}\0${row.line}\n${tests.join('\0')}\n${files.join('\0')}\n${this.dependencies(files, all)}`);
+    const result = 'sha256:' + sha(`${this.context}\n${row.id}\0${row.source}\0${row.line}\n${tests.join('\0')}\n${files.join('\0')}\n${this.dependencies(files, all)}`);
+    this.basisCache.set(cacheKey, result);
+    return result;
   }
 
   /** Whether every test credited with catching the row is in a file its run starts (not true of cross-runner catches). */
   killersInRun(row) {
     if (!row.killedBy?.length) return true;
-    const { files } = this.running(row.source, row.line);
-    const ran = new Set(files);
-    const fileOf = new Map((this.input.tests ?? []).map((t) => [t.id, t.file]));
-    return row.killedBy.every((id) => ran.has(fileOf.get(id)));
+    const { fileSet } = this.running(row.source, row.line);
+    return row.killedBy.every((id) => fileSet.has(this.fileOfTest.get(id)));
   }
 }
 

@@ -28,6 +28,8 @@ import { inheritRunnerParts, splitRunnerInput, runnerParts, mergeRunners } from 
 import { analyzePseudo } from '../analysis/pseudo.mjs';
 import { nodeFlags } from './node-flags.mjs';
 import { collectionCommands } from './collection-commands.mjs';
+import { initCommand } from './init.mjs';
+import { doctorCommand } from './doctor.mjs';
 
 export const FIXTURES_DIR = fileURLToPath(new URL('../../../../spec/conformance/adapters/', import.meta.url));
 
@@ -112,6 +114,16 @@ const COMMANDS = {
     usage: 'cupel clean --rust-sessions [--project] [--root DIR]',
     about: 'remove the persistent Rust build sessions in the per-user cache (--project: only this project\'s)',
     options: { 'rust-sessions': B, project: B, root: S },
+  },
+  init: {
+    usage: 'cupel init [--root <dir>] [--write] [--force] [--json]',
+    about: 'propose or write a minimal cupel.json for detected runners and critical paths',
+    options: { root: S, write: B, force: B },
+  },
+  doctor: {
+    usage: 'cupel doctor [--root <dir>] [--config <file>] [--json]',
+    about: 'check project config, runtimes and collectors without running tests',
+    options: { root: S },
   },
   validate: {
     usage: 'cupel validate <file>',
@@ -592,6 +604,8 @@ const commands = {
     ctx.io.out(`removed ${r.removed.length} Rust build session(s), ${mb} MB${r.busy.length ? `; ${r.busy.length} in use, left alone` : ''}\n`);
     return EXIT_OK;
   },
+  init: initCommand,
+  doctor: doctorCommand,
   async validate(ctx) {
     if (ctx.positionals.length !== 1) throw usage(`validate needs exactly one file\nusage: ${COMMANDS.validate.usage}`);
     const file = ctx.positionals[0];

@@ -4,6 +4,7 @@
 
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const WORKER = fileURLToPath(new URL('./validate-worker.mjs', import.meta.url));
@@ -62,4 +63,95 @@ export async function checkValidity(items) {
     } catch { /* fall through to node --check */ }
   }
   return { errors: await checkEach(items), method: 'node --check' };
+}
+
+/**
+ * Long-lived parse-only worker for a single mutation session (PERFORMANCE-FLOW #6).
+ * Avoids spawning a new `--experimental-vm-modules` child for every source probe or mutant batch.
+ * Never executes target code; falls back to `checkValidity` if the worker cannot start or exits.
+ */
+export class ValiditySession {
+  constructor() {
+    this.child = null;
+    this.rl = null;
+    this.nextId = 0;
+    this.pending = new Map();
+    this.broken = false;
+    this.closed = false;
+  }
+
+  _start() {
+    if (this.child || this.broken || this.closed) return;
+    const child = spawn(process.execPath, ['--experimental-vm-modules', '--no-warnings', WORKER, '--stream'], {
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
+    this.child = child;
+    const rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    this.rl = rl;
+    rl.on('line', (line) => {
+      try {
+        const msg = JSON.parse(line);
+        const entry = this.pending.get(msg.id);
+        if (entry) {
+          this.pending.delete(msg.id);
+          entry.resolve(msg.errors);
+        }
+      } catch {
+        this._failAll();
+      }
+    });
+    const onStop = () => this._failAll();
+    child.once('error', onStop);
+    child.once('close', onStop);
+    child.stdin.on('error', () => {});
+  }
+
+  _failAll() {
+    this.broken = true;
+    const pending = [...this.pending.values()];
+    this.pending.clear();
+    for (const entry of pending) entry.reject(new Error('validity worker stopped'));
+    if (this.rl) { this.rl.close(); this.rl = null; }
+    this.child = null;
+  }
+
+  async check(items) {
+    if (items.length === 0) return { errors: [], method: 'none' };
+    const needsModules = items.some((i) => i.mode !== 'commonjs');
+    if (!needsModules || typeof vm.SourceTextModule === 'function') {
+      return { errors: parseErrors(items), method: 'in-process' };
+    }
+    if (this.broken || this.closed) return checkValidity(items);
+    this._start();
+    if (!this.child || this.broken) return checkValidity(items);
+    const id = ++this.nextId;
+    try {
+      const errors = await new Promise((resolve, reject) => {
+        this.pending.set(id, { resolve, reject });
+        this.child.stdin.write(`${JSON.stringify({ id, items })}\n`, (err) => {
+          if (err && this.pending.has(id)) {
+            this.pending.delete(id);
+            reject(err);
+          }
+        });
+      });
+      if (Array.isArray(errors) && errors.length === items.length) return { errors, method: 'worker' };
+    } catch { /* fall through to one-shot checkValidity */ }
+    return checkValidity(items);
+  }
+
+  close() {
+    this.closed = true;
+    const child = this.child;
+    if (this.rl) { this.rl.close(); this.rl = null; }
+    this.child = null;
+    if (child) {
+      try { child.stdin.end(); } catch { /* ignore */ }
+      if (child.exitCode === null && child.signalCode === null) {
+        try { child.kill(); } catch { /* ignore */ }
+      }
+    }
+    for (const entry of this.pending.values()) entry.reject(new Error('validity session closed'));
+    this.pending.clear();
+  }
 }

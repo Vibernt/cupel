@@ -28,7 +28,7 @@ import { environmentFor, execute, findTool, INSTALL, planCargoMutants, planEntri
 import { orderTargets } from './order.mjs';
 import { selectorDigest, stableSelectors } from './batches.mjs';
 import { cacheDir, DEFAULT_CAP_GB, enforceCap, hashFile, openSession, sessionId } from './session.mjs';
-import { killLeftovers, killTree } from '../process-tree.mjs';
+import { killLeftovers, killTree, trackChild } from '../process-tree.mjs';
 
 const SCHEMA = JSON.parse(readFileSync(new URL('../../schemas/config.schema.json', import.meta.url), 'utf8'));
 const noop = () => {};
@@ -56,7 +56,7 @@ const expand = (spec) => (spec ?? '').split(',').filter(Boolean).flatMap((part) 
 function run(command, args, { cwd, env, timeoutMs = 0 }) {
   return new Promise((resolve, reject) => {
     const started = performance.now();
-    const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+    const child = trackChild(spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' }));
     let text = ''; let stdout = ''; let timedOut = false;
     child.stdout.on('data', (c) => { text += c; stdout += c; });
     child.stderr.on('data', (c) => { text += c; });

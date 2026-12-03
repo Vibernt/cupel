@@ -66,6 +66,26 @@ export function applyMutant(source, mutant) {
 
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 
+/** One-line trimmed source snippet around offset `pos`, capped so descriptions stay compact. */
+function lineSnippet(text, pos, maxLen = 72) {
+  const start = text.lastIndexOf('\n', Math.max(0, pos - 1)) + 1;
+  const nl = text.indexOf('\n', pos);
+  const raw = text.slice(start, nl < 0 ? text.length : nl).trim().replace(/\s+/g, ' ');
+  return raw.length > maxLen ? `${raw.slice(0, maxLen - 1)}…` : raw;
+}
+
+/** Deterministic human-readable description of a mutant edit with its source line snippet. */
+function describeMutant(operator, original, replacement, text, pos) {
+  const snippet = lineSnippet(text, pos);
+  let change;
+  if (operator === 'remove-not') change = 'remove `!`';
+  else if (operator === 'negate-cond') change = `negate \`${original}\` condition`;
+  else if (operator === 'return-value') change = `replace return value with \`${replacement.replace(/^return\s+/, '')}\``;
+  else if (operator === 'remove-call') change = replacement;
+  else change = `replace \`${original}\` with \`${replacement}\``;
+  return snippet ? `${change} in \`${snippet}\`` : change;
+}
+
 // Hash the resulting text without ever constructing a copy of the source for each site.
 function mutantHash(source, edits) {
   const hash = createHash('sha256');
@@ -149,6 +169,7 @@ export function generateMutants(source, text, scannedTokens = null, scannedPairs
     out.push({
       id, source, operator, line: tok.line, col: tok.col + 1, start: tok.start,
       original: tok.value, replacement, edits,
+      description: describeMutant(operator, tok.value, replacement, text, tok.start),
       filtered: inLogging(tok.start) ? 'logging' : null,
       ...extra,
     });

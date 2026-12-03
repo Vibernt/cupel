@@ -20,11 +20,14 @@ const post = (method, params = {}) => {
   if (error) throw error;
   return result;
 };
+// Debugger stays enabled before startPreciseCoverage: toggling Debugger mid-run
+// resets V8 detailed block-coverage instrumentation on already-compiled scripts.
 post('Debugger.enable');
 post('Profiler.enable');
 post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
 
 const scripts = new Map();
+const ignoredScripts = new Set();
 const tests = new Map();
 const setup = new Map();
 const active = new Set();
@@ -36,15 +39,20 @@ watchInterpreters(() => { for (const id of active) tests.get(id).spawnsInterpret
 const rootUrl = `${pathToFileURL(cfg.root).href}/`;
 const take = () => {
   const owners = [...active];
+  const targets = owners.length ? owners.map((id) => tests.get(id).coverage) : [setup];
   for (const sc of post('Profiler.takePreciseCoverage').result) {
-    if (!sc.url.includes(cfg.root) && !sc.url.startsWith(rootUrl)) continue;
+    if (ignoredScripts.has(sc.scriptId)) continue;
+    if (!scripts.has(sc.scriptId) && !sc.url.includes(cfg.root) && !sc.url.startsWith(rootUrl)) {
+      ignoredScripts.add(sc.scriptId);
+      continue;
+    }
     const intervals = positiveIntervals(sc.functions);
     if (!intervals.length) continue;
     if (!scripts.has(sc.scriptId)) {
       try { scripts.set(sc.scriptId, { url: sc.url, source: post('Debugger.getScriptSource', { scriptId: sc.scriptId }).scriptSource }); }
-      catch (e) { failures.push(`${sc.url}: ${e.message}`); continue; }
+      catch (e) { failures.push(`${sc.url}: ${e.message}`); ignoredScripts.add(sc.scriptId); continue; }
     }
-    for (const target of owners.length ? owners.map((id) => tests.get(id).coverage) : [setup]) {
+    for (const target of targets) {
       target.set(sc.scriptId, unionIntervals(target.get(sc.scriptId), intervals));
     }
   }

@@ -30,6 +30,13 @@ export function decimal(x) {
   return [sign ? -num : num, den];
 }
 
+/** Pre-parsed exact rational comparator for a fixed threshold (avoids re-parsing in hot loops). */
+export function atLeastThreshold(threshold) {
+  const [n, d] = decimal(threshold);
+  const zeroPasses = 0n >= n;
+  return (part, whole) => (whole === 0 ? zeroPasses : BigInt(part) * d >= n * BigInt(whole));
+}
+
 /** part / whole >= threshold, exactly. With whole 0 the ratio counts as 0. */
 export function ratioAtLeast(part, whole, threshold) {
   const [n, d] = decimal(threshold);

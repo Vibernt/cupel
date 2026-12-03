@@ -7,7 +7,7 @@ import { JestCollectorError } from './process.mjs';
 function mapped(root, suite, entry, sources) {
   const script = suite.scripts?.[entry.scriptId];
   if (!script || typeof script.source !== 'string') throw new JestCollectorError(`Jest script source missing for ${entry.scriptId}`);
-  const intervals = positiveIntervals(entry.functions);
+  const intervals = Array.isArray(entry.intervals) ? entry.intervals : positiveIntervals(entry.functions);
   const diagnostics = [];
   const result = sourceMapLines(root, script, intervals, sources, () => {}, diagnostics);
   if (diagnostics.length || (intervals.length && !result))

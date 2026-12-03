@@ -1,9 +1,9 @@
 // Advice (SPEC section 7): A1-A12, consolidation groups (A9) and review candidates (A10). Pure.
 
 import { cmp, sortedUnique } from './order.mjs';
-import { mapUnionAll, mapUnion, mapSubset, mapIsEmpty, exclusiveLines, mapDiff, mapSize } from './lines.mjs';
+import { mapUnionAll, mapSubset, mapIsEmpty, exclusiveLines, mapDiff, mapSize } from './lines.mjs';
 import { jaccard, lineJaccard } from './model.mjs';
-import { ratioAtLeast } from './rational.mjs';
+import { atLeastThreshold } from './rational.mjs';
 
 /** shape(u, v) as { num, den }: 0 when either shape is missing or both are empty (S6). */
 export function shapeSimilarity(u, v) {
@@ -11,11 +11,26 @@ export function shapeSimilarity(u, v) {
   return jaccard(u.shape, v.shape);
 }
 
-const atLeast = (frac, threshold) => ratioAtLeast(frac.num, frac.den, threshold);
+const jaccardCanMeet = (aSize, bSize, check) => (aSize <= bSize ? check(aSize, bSize) : check(bSize, aSize));
+
+const shapeMeets = (u, v, check) => {
+  if (!u.shape || !v.shape) return check(0, 0);
+  if (!jaccardCanMeet(u.shape.size, v.shape.size, check)) return false;
+  const s = jaccard(u.shape, v.shape);
+  return check(s.num, s.den);
+};
+
+const lineMeets = (u, v, check) => {
+  if (!jaccardCanMeet(u.ownLines, v.ownLines, check)) return false;
+  const l = lineJaccard(u.own, v.own, u.ownLines, v.ownLines);
+  return check(l.num, l.den);
+};
 
 /** A9: consolidation groups, as [{ id, kind, file, units }]. */
 export function consolidationGroups(model, cfg) {
   if (model.fileLevel || !cfg.advice.consolidate) return [];
+  const shapeCheck = atLeastThreshold(cfg.advice.shapeSimilarity);
+  const lineCheck = atLeastThreshold(cfg.advice.lineJaccard);
   const eligible = model.units.filter((u) => u.status === 'passed' && u.findings.length === 0);
   const parent = new Map(eligible.map((u) => [u.id, u.id]));
   // Only units in the same file and with the same criticality can ever link.
@@ -37,14 +52,15 @@ export function consolidationGroups(model, cfg) {
   for (const byCritical of buckets.values()) {
     for (const peers of byCritical.values()) {
       for (let i = 0; i < peers.length; i++) {
+        const u = peers[i];
         for (let j = i + 1; j < peers.length; j++) {
-          const u = peers[i];
           const v = peers[j];
-          if (!atLeast(shapeSimilarity(u, v), cfg.advice.shapeSimilarity)) continue;
-          if (!atLeast(lineJaccard(u.own, v.own), cfg.advice.lineJaccard)) continue;
           const a = find(u.id);
           const b = find(v.id);
-          if (a !== b) parent.set(cmp(a, b) < 0 ? b : a, cmp(a, b) < 0 ? a : b);
+          if (a === b) continue;
+          if (!shapeMeets(u, v, shapeCheck)) continue;
+          if (!lineMeets(u, v, lineCheck)) continue;
+          parent.set(cmp(a, b) < 0 ? b : a, cmp(a, b) < 0 ? a : b);
         }
       }
     }
@@ -112,9 +128,20 @@ export function advise(model, cfg) {
     }
   }
 
+  let passedUnits = null;
+  let passedExclusiveById = null;
+  let dupShapeCheck = null;
+  const ensurePassed = () => {
+    if (passedUnits) return;
+    passedUnits = model.units.filter((v) => v.status === 'passed');
+    const excl = exclusiveLines(passedUnits.map((v) => v.own));
+    passedExclusiveById = new Map(passedUnits.map((v, i) => [v.id, excl[i]]));
+    dupShapeCheck = atLeastThreshold(cfg.advice.duplicateShape);
+  };
+
   for (const u of reachA10) {
     u.advice = 'keep';
-    const review = reviewCandidate(u, model, cfg);
+    const review = reviewCandidate(u, model, ensurePassed, () => ({ passedUnits, passedExclusiveById, dupShapeCheck }));
     if (review.candidate) {
       u.hints.push('no-unique-evidence'); // A10
       if (review.duplicate) u.duplicateOf = review.duplicate.id;
@@ -125,19 +152,24 @@ export function advise(model, cfg) {
 }
 
 /** First duplicate-path partner in unit-id order (A10). */
-function firstDuplicate(u, model, cfg) {
-  for (const v of model.units) {
-    if (v !== u && v.status === 'passed' && atLeast(shapeSimilarity(u, v), cfg.advice.duplicateShape) && mapSubset(u.own, v.own)) return v;
+function firstDuplicate(u, passedUnits, dupShapeCheck) {
+  for (const v of passedUnits) {
+    if (v !== u && v.ownLines >= u.ownLines && v.own.size >= u.own.size && shapeMeets(u, v, dupShapeCheck) && mapSubset(u.own, v.own)) {
+      return v;
+    }
   }
   return undefined;
 }
 
-function reviewCandidate(u, model, cfg) {
+function reviewCandidate(u, model, ensurePassed, getIndex) {
   if (u.protected || u.e2e || u.spawnsInterpreter || !u.rechecked || u.uniqueLines !== 0) return { candidate: false };
-  const passedOthers = model.units.filter((v) => v !== u && v.status === 'passed');
-  const covered = mapUnion(mapUnionAll(passedOthers.map((v) => v.own)), model.allSetup);
-  if (!mapSubset(u.own, covered)) return { candidate: false };
-  const duplicate = firstDuplicate(u, model, cfg);
+  ensurePassed();
+  const { passedUnits, passedExclusiveById, dupShapeCheck } = getIndex();
+  // A passed unit's own lines are covered by (other passed units ∪ allSetup) iff none of its
+  // passed-exclusive lines lie outside allSetup.
+  const excl = passedExclusiveById.get(u.id);
+  if (excl && !mapSubset(excl, model.allSetup)) return { candidate: false };
+  const duplicate = firstDuplicate(u, passedUnits, dupShapeCheck);
   return { candidate: (model.mutation !== null && u.targeted && u.uniqueKills === 0) || duplicate !== undefined, duplicate };
 }
 

@@ -24,7 +24,7 @@ export class JestMutantRunner {
     this.jest = resolveJest(root);
     this.mutants = new Map();
     this.env = { ...process.env, ...(cfg.runners?.jest?.env ?? {}) };
-    for (const key of ['CUPEL_JEST_MUTANT', 'CUPEL_JEST_SETTINGS', 'NODE_TEST_CONTEXT', 'NODE_V8_COVERAGE']) delete this.env[key];
+    for (const key of ['CUPEL_JEST_MUTANT', 'CUPEL_JEST_MUTANT_FILE', 'CUPEL_JEST_SETTINGS', 'NODE_TEST_CONTEXT', 'NODE_V8_COVERAGE']) delete this.env[key];
     // Resolve the transformer only when a mutant needs it. An unawaited probe
     // can outlive a temporary Git baseline and start Jest in a deleted cwd.
     this.config = null;
@@ -32,7 +32,9 @@ export class JestMutantRunner {
 
   spec(spec, text) {
     const parsed = JSON.parse(readFileSync(spec.path, 'utf8'));
-    this.mutants.set(spec.path, { path:realpathSync(fileURLToPath(parsed.url)), text, seen:spec.seen });
+    const payload = { path: realpathSync(fileURLToPath(parsed.url)), text, seen: spec.seen };
+    writeFileSync(spec.path, JSON.stringify(payload));
+    this.mutants.set(spec.path, payload);
   }
 
   async runTestFile({ file, mutantSpec = null, timeoutMs, stopAt = Infinity }) {
@@ -47,9 +49,8 @@ export class JestMutantRunner {
     const args = ['--runInBand', '--no-cache', '--no-coverage', '--json', '--outputFile', resultPath,
       '--env', environment, '--rootDir', this.root, '--runTestsByPath', abs];
     if (mutantSpec) {
-      const mutant = this.mutants.get(mutantSpec);
-      if (!mutant) throw new JestCollectorError('unknown Jest mutant spec');
-      env.CUPEL_JEST_MUTANT = JSON.stringify(mutant);
+      if (!this.mutants.has(mutantSpec)) throw new JestCollectorError('unknown Jest mutant spec');
+      env.CUPEL_JEST_MUTANT_FILE = mutantSpec;
       const config = await (this.config ??= effectiveJestConfig(this.root, this.jest, this.env));
       args.unshift('--transform', wrappedTransforms(config));
     }

@@ -96,6 +96,32 @@ export function intersect(a, b) {
   return out;
 }
 
+/** Line count of intersect(a, b) without allocating intermediate interval arrays. */
+export function intersectSize(a, b) {
+  let n = 0;
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const s = a[i][0] > b[j][0] ? a[i][0] : b[j][0];
+    const e = a[i][1] < b[j][1] ? a[i][1] : b[j][1];
+    if (s <= e) n += e - s + 1;
+    if (a[i][1] < b[j][1]) i++;
+    else j++;
+  }
+  return n;
+}
+
+/** True when every line of interval set `a` is contained in `b` (zero allocations). */
+export function isSubset(a, b) {
+  let j = 0;
+  for (let i = 0; i < a.length; i++) {
+    const [s, e] = a[i];
+    while (j < b.length && b[j][1] < s) j++;
+    if (j >= b.length || b[j][0] > s || b[j][1] < e) return false;
+  }
+  return true;
+}
+
 export const size = (set) => set.reduce((n, [s, e]) => n + (e - s + 1), 0);
 
 // ---- Line maps: source path -> line set. Only non-empty sets are stored. ----
@@ -119,8 +145,24 @@ export function mapUnion(a, b) {
 }
 
 export function mapUnionAll(maps) {
-  let out = new Map();
-  for (const m of maps) out = mapUnion(out, m);
+  const out = new Map();
+  const buckets = new Map();
+  for (const m of maps) {
+    for (const [src, set] of m) {
+      if (!set.length) continue;
+      const existing = out.get(src);
+      if (existing === undefined) out.set(src, set);
+      else {
+        let list = buckets.get(src);
+        if (!list) {
+          list = existing.slice();
+          buckets.set(src, list);
+        }
+        for (let i = 0; i < set.length; i++) list.push(set[i]);
+      }
+    }
+  }
+  for (const [src, list] of buckets) out.set(src, normalize(list));
   return out;
 }
 
@@ -143,6 +185,17 @@ export function mapIntersect(a, b) {
   return out;
 }
 
+/** Line count of mapIntersect(a, b) without allocating intermediate Maps or interval arrays. */
+export function mapIntersectSize(a, b) {
+  const [small, large] = a.size <= b.size ? [a, b] : [b, a];
+  let n = 0;
+  for (const [src, set] of small) {
+    const other = large.get(src);
+    if (other) n += intersectSize(set, other);
+  }
+  return n;
+}
+
 export function mapSize(m) {
   let n = 0;
   for (const set of m.values()) n += size(set);
@@ -151,8 +204,15 @@ export function mapSize(m) {
 
 export const mapIsEmpty = (m) => m.size === 0;
 
-/** True when every line of `a` is in `b`. */
-export const mapSubset = (a, b) => mapIsEmpty(mapDiff(a, b));
+/** True when every line of `a` is in `b` (zero allocations). */
+export function mapSubset(a, b) {
+  if (a.size > b.size) return false;
+  for (const [src, set] of a) {
+    const other = b.get(src);
+    if (!other || !isSubset(set, other)) return false;
+  }
+  return true;
+}
 
 /** Keeps only the sources accepted by `keep(source)`. */
 export function mapFilter(m, keep) {

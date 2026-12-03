@@ -7,7 +7,7 @@ import { performance } from 'node:perf_hooks';
 import { resolveVitest, splitCommand } from '../collect/vitest/index.mjs';
 import { findVitestWorkspace } from '../collect/vitest/projects.mjs';
 import { copyInjectedVitestModules } from '../collect/vitest/injected.mjs';
-import { killLeftovers, killTree } from '../process-tree.mjs';
+import { killLeftovers, killTree, trackChild } from '../process-tree.mjs';
 
 let counter = 0;
 
@@ -57,7 +57,7 @@ export class VitestMutantRunner {
       const args = [...this.command.slice(1), 'run', '--root', this.root, '--config', this.config,
         '--pool=forks', '--reporter', this.reporter,
         ...this.projects.flatMap((project) => ['--project', project]), file];
-      const child = spawn(this.command[0], args, { cwd: this.root, env, detached: true, stdio: ['ignore', 'ignore', 'pipe'] });
+      const child = trackChild(spawn(this.command[0], args, { cwd: this.root, env, detached: true, stdio: ['ignore', 'ignore', 'pipe'] }));
       let stderr = '', timedOut = false, cut = false, finished = false;
       child.stderr.setEncoding('utf8').on('data', (d) => { stderr = (stderr + d).slice(-4000); });
       const budget = stopAt - started;

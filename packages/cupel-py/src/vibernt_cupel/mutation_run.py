@@ -6,8 +6,9 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 from .mutation_scope import EnvironmentError, source_path, lines, own_lines, scope_lines, whole_units
@@ -80,11 +81,42 @@ class Session:
         self.facts = facts
         self.floor_ms = floor_ms
         self.tests = {t['id']: t for t in input_data['tests']}
+        self.passed = [t for t in input_data['tests'] if t['status'] == 'passed']
         self.baselines = {}
+        self._baseline_guard = threading.Lock()
+        self._baseline_locks = {}
+        self._counter_lock = threading.Lock()
         self.baseline_ms = 0
         self.catchers = catchers or {}
         self.counter = 0
         self.env = config.get('runners', {}).get('pytest', {}).get('env', {})
+        # Pre-index coverage by source once so select() is O(covering tests) instead of O(N_tests^2).
+        cov = input_data.get('coverage') or {}
+        parsed_cov = {}
+        def parse_cached(spec):
+            if spec not in parsed_cov:
+                parsed_cov[spec] = lines(spec)
+            return parsed_cov[spec]
+        self._by_source = {}
+        self._passed_by_file = {}
+        by_test = cov.get('byTest') or {}
+        for t in self.passed:
+            self._passed_by_file.setdefault(t['file'], []).append(t)
+            for source, spec in (by_test.get(t['id']) or {}).items():
+                line_set = parse_cached(spec)
+                if line_set:
+                    self._by_source.setdefault(source, []).append((t, line_set))
+        self._file_cov_by_source = {}
+        for mapping in ('setup', 'byFile'):
+            for file, covered in (cov.get(mapping) or {}).items():
+                if file not in self._passed_by_file:
+                    continue
+                for source, spec in (covered or {}).items():
+                    line_set = parse_cached(spec)
+                    if line_set:
+                        self._file_cov_by_source.setdefault(source, []).append((file, line_set))
+        self._select_cache = {}
+        self._select_lock = threading.Lock()
 
     def run(self, ids, timeout, spec=None):
         self.facts.assert_all_fresh()
@@ -97,15 +129,18 @@ class Session:
         return result
 
     def select(self, site):
-        cov = self.input['coverage']
-        found = [t for t in self.input['tests'] if t['status'] == 'passed' and site.line in lines(cov.get('byTest', {}).get(t['id'], {}).get(site.source, ''))]
-        files = {t['file'] for t in found}
-        for mapping in ('setup', 'byFile'):
-            for file, covered in cov.get(mapping, {}).items():
-                if site.line in lines(covered.get(site.source, '')):
-                    files.add(file)
-        selected = [t for t in self.input['tests'] if t['status'] == 'passed' and t['file'] in files and (t in found or site.line in lines(cov.get('setup', {}).get(t['file'], {}).get(site.source, '')) or site.line in lines(cov.get('byFile', {}).get(t['file'], {}).get(site.source, '')))]
-        return order_units(selected, site.source, self.catchers.get(site.id, ()))
+        cache_key = (site.source, site.line, site.id)
+        with self._select_lock:
+            cached = self._select_cache.get(cache_key)
+        if cached is not None:
+            return cached
+        direct_ids = {t['id'] for t, line_set in self._by_source.get(site.source, ()) if site.line in line_set}
+        file_wide = {file for file, line_set in self._file_cov_by_source.get(site.source, ()) if site.line in line_set}
+        selected = [t for t in self.passed if t['id'] in direct_ids or t['file'] in file_wide]
+        ordered = order_units(selected, site.source, self.catchers.get(site.id, ()))
+        with self._select_lock:
+            self._select_cache[cache_key] = ordered
+        return ordered
 
     def needs_full(self, site):
         """Whether a targeted unit covers the mutant, so every selected test must run."""
@@ -113,7 +148,16 @@ class Session:
 
     def baseline(self, selected):
         key = tuple(t['id'] for t in selected)
-        if key not in self.baselines:
+        with self._baseline_guard:
+            existing = self.baselines.get(key)
+            if existing is not None:
+                return existing
+            lock = self._baseline_locks.setdefault(key, threading.Lock())
+        with lock:
+            with self._baseline_guard:
+                existing = self.baselines.get(key)
+                if existing is not None:
+                    return existing
             started = time.monotonic()
             try:
                 effective = selected
@@ -131,11 +175,13 @@ class Session:
                     if run is None:
                         return None
                 value = (effective, run)
-                self.baselines[key] = value
-                self.baselines.setdefault(tuple(t['id'] for t in effective), value)
+                with self._baseline_guard:
+                    self.baselines[key] = value
+                    self.baselines.setdefault(tuple(t['id'] for t in effective), value)
+                return value
             finally:
-                self.baseline_ms += (time.monotonic() - started) * 1000
-        return self.baselines[key]
+                with self._baseline_guard:
+                    self.baseline_ms += (time.monotonic() - started) * 1000
 
     def _input_order(self, selected):
         selected_ids = {t['id'] for t in selected}
@@ -163,8 +209,10 @@ class Session:
         if baseline is None:
             return None
         selected, base = baseline
-        self.counter += 1
-        tag = f'{self.counter}-{time.monotonic_ns()}'
+        with self._counter_lock:
+            self.counter += 1
+            count = self.counter
+        tag = f'{count}-{time.monotonic_ns()}'
         fact = self.facts.assert_fresh(site.source)
         spec_path = Path(self.tmp, tag + '.json')
         seen_path = Path(self.tmp, tag + '.seen')
@@ -222,6 +270,8 @@ class Session:
 def _entry(site, result, duration=None):
     status, killers = result
     row = {'id': site.id, 'source': site.source, 'line': site.line, 'operator': site.operator, 'status': status}
+    if site.description:
+        row['description'] = site.description
     if killers:
         row['killedBy'] = killers
     if duration is not None:
@@ -380,37 +430,64 @@ def mutate(root, input_data, scope, config=None, jobs=None, timeout_floor_ms=100
         session = Session(root, input_data, config, tmp, deadline, facts, timeout_floor_ms,
                           scope.get('targeted', []), catchers)
         session.first_catch = bool(scope.get('firstCatch'))
-        cursor = 0
-        while cursor < len(ordered) and len(results) < cap and time.monotonic() < deadline:
-            phase_end = next((i for i in range(cursor, len(ordered)) if scope.get('functions') and
-                              ordered[cursor].variant == 0 and ordered[i].variant == 1), len(ordered))
-            batch = ordered[cursor:cursor + min(jobs, cap - len(results), phase_end - cursor)]
-            cursor += len(batch)
-            valid = []
-            for site in batch:
-                if scope.get('functions') and site.variant == 1:
-                    if results.get(primary_by_function.get(site.function_key), (None,))[0] != 'survived':
+        claimed = 0
+
+        def run_phase(phase_sites):
+            nonlocal claimed
+            cursor = 0
+            pending = {}
+
+            def next_runnable():
+                nonlocal cursor, claimed
+                while cursor < len(phase_sites) and claimed < cap and time.monotonic() < deadline:
+                    site = phase_sites[cursor]
+                    cursor += 1
+                    text = apply(texts[site.source], site)
+                    try:
+                        compile(text, site.source, 'exec')
+                    except (SyntaxError, ValueError):
+                        invalid.add(site.id)
                         continue
-                text = apply(texts[site.source], site)
-                try:
-                    compile(text, site.source, 'exec')
-                except (SyntaxError, ValueError):
-                    invalid.add(site.id)
-                    continue
-                # Not when a targeted unit covers it: that unit needs every test run, and the earlier row may have stopped early.
-                if site.id in reuse and not session.needs_full(site):
-                    # A row from an earlier run stands in for this run, in its place and counted against the cap.
-                    reused[site.id] = row = _reused(site, reuse)
-                    results[site.id] = (row['status'], list(row.get('killedBy', [])))
-                else:
-                    valid.append((site, text))
+                    # Not when a targeted unit covers it: that unit needs every test run, and the earlier row may have stopped early.
+                    if site.id in reuse and not session.needs_full(site):
+                        # A row from an earlier run stands in for this run, in its place and counted against the cap.
+                        reused[site.id] = row = _reused(site, reuse)
+                        results[site.id] = (row['status'], list(row.get('killedBy', [])))
+                        claimed += 1
+                        continue
+                    claimed += 1
+                    return site
+                return None
+
             with ThreadPoolExecutor(max_workers=jobs) as executor:
-                done = list(executor.map(lambda item: _check(session, facts, item[0]), valid))
-            for (site, _), (result, ms) in zip(valid, done):
-                if result is not None:
-                    results[site.id] = result
-                    if timed and ms is not None:
-                        durations[site.id] = ms
+                while len(pending) < jobs:
+                    site = next_runnable()
+                    if site is None:
+                        break
+                    pending[executor.submit(_check, session, facts, site)] = site
+                while pending:
+                    done_set, _ = wait(pending, return_when=FIRST_COMPLETED)
+                    for fut in done_set:
+                        site = pending.pop(fut)
+                        result, ms = fut.result()
+                        if result is not None:
+                            results[site.id] = result
+                            if timed and ms is not None:
+                                durations[site.id] = ms
+                    while len(pending) < jobs:
+                        site = next_runnable()
+                        if site is None:
+                            break
+                        pending[executor.submit(_check, session, facts, site)] = site
+
+        if functions:
+            run_phase([s for s in ordered if s.variant == 0])
+            secondary = [s for s in ordered if s.variant == 1 and
+                         results.get(primary_by_function.get(s.function_key), (None,))[0] == 'survived']
+            if secondary:
+                run_phase(secondary)
+        else:
+            run_phase(ordered)
         facts.assert_all_fresh()
     mutants = [reused[site.id] if site.id in reused else _entry(site, results[site.id], durations.get(site.id))
                for site in candidates if site.id in results]

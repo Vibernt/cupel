@@ -25,6 +25,7 @@ class Site:
     start_line: int = 0
     end_line: int = 0
     variant: int = 0
+    description: str = ''
 
 
 def apply(text, site):
@@ -53,7 +54,13 @@ def generate(source, text, functions_only=False):
         # Preserve every original newline, including in a multi-line return or call.
         return value + '\n' * raw[start:end].count(b'\n')
 
-    def make(operator, start, edits):
+    def line_snippet(start, max_len=72):
+        ls = raw.rfind(b'\n', 0, start) + 1
+        le = raw.find(b'\n', start)
+        snippet = ' '.join(raw[ls:(len(raw) if le < 0 else le)].decode('utf-8', errors='replace').strip().split())
+        return (snippet[:max_len - 1] + '…') if len(snippet) > max_len else snippet
+
+    def make(operator, start, edits, description=''):
         line = raw[:start].count(b'\n') + 1
         col = start - (raw.rfind(b'\n', 0, start) + 1) + 1
         signature = json.dumps([(a - start, b - a, c) for a, b, c in edits], separators=(',', ':'))
@@ -64,7 +71,7 @@ def generate(source, text, functions_only=False):
             return None
         seen.add(mid)
         seen_edits.add(edit_key)
-        return Site(mid, source, line, col, operator, tuple(edits))
+        return Site(mid, source, line, col, operator, tuple(edits), description=description)
 
     def operator_token(left, right, names):
         lo, hi = span(left)[1], span(right)[0]
@@ -88,10 +95,11 @@ def generate(source, text, functions_only=False):
         start, end = span(first)[0], span(last)[1]
         key = f'{source}:{node.lineno}:{node.col_offset + 1}'
         for variant, replacement in enumerate(('pass', 'return None')):
-            site = make('body-replace', start, [(start, end, same_lines(start, end, replacement))])
+            desc = f'replace body of `{node.name}` with `{replacement}`'
+            site = make('body-replace', start, [(start, end, same_lines(start, end, replacement))], desc)
             if site:
                 yield Site(site.id, source, site.line, site.col, site.operator, site.edits,
-                           key, node.name, first.lineno, last.end_lineno, variant)
+                           key, node.name, first.lineno, last.end_lineno, variant, desc)
 
     def visit(node, in_logging=False):
         yield from body_sites(node)
@@ -109,44 +117,49 @@ def generate(source, text, functions_only=False):
                     found = operator_token(left, right, CMP)
                     if found:
                         a, b, op = found
-                        candidates.append(('cmp-flip', a, [(a, b, CMP[op])]))
+                        candidates.append(('cmp-flip', a, [(a, b, CMP[op])], f'replace `{op}` with `{CMP[op]}`'))
                         if op in BOUNDARY:
-                            candidates.append(('boundary', a, [(a, b, BOUNDARY[op])]))
+                            candidates.append(('boundary', a, [(a, b, BOUNDARY[op])], f'replace `{op}` with `{BOUNDARY[op]}`'))
             elif isinstance(node, ast.Constant) and isinstance(node.value, bool):
                 a, b = span(node)
-                candidates.append(('bool-literal', a, [(a, b, 'False' if node.value else 'True')]))
+                rep = 'False' if node.value else 'True'
+                candidates.append(('bool-literal', a, [(a, b, rep)], f'replace `{node.value}` with `{rep}`'))
             elif isinstance(node, ast.BoolOp):
+                orig = 'and' if isinstance(node.op, ast.And) else 'or'
                 replacement = 'or' if isinstance(node.op, ast.And) else 'and'
                 for left, right in zip(node.values, node.values[1:]):
                     found = operator_token(left, right, ('and', 'or'))
                     if found:
                         a, b, _ = found
-                        candidates.append(('logical', a, [(a, b, replacement)]))
+                        candidates.append(('logical', a, [(a, b, replacement)], f'replace `{orig}` with `{replacement}`'))
             elif isinstance(node, (ast.If, ast.While)):
                 a, b = span(node.test)
-                candidates.append(('negate-cond', a, [(a, a, 'not ('), (b, b, ')')]))
+                kw = 'if' if isinstance(node, ast.If) else 'while'
+                candidates.append(('negate-cond', a, [(a, a, 'not ('), (b, b, ')')], f'negate `{kw}` condition'))
             elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
                 a, _ = span(node)
                 found = next(((s, e) for s, e, value in tokens if s == a and value == 'not'), None)
                 if found:
-                    candidates.append(('remove-not', a, [(a, found[1], '')]))
+                    candidates.append(('remove-not', a, [(a, found[1], '')], 'remove `not`'))
             elif isinstance(node, ast.BinOp):
                 found = operator_token(node.left, node.right, ARITH)
                 if found:
                     a, b, op = found
-                    candidates.append(('arith', a, [(a, b, ARITH[op])]))
+                    candidates.append(('arith', a, [(a, b, ARITH[op])], f'replace `{op}` with `{ARITH[op]}`'))
             elif isinstance(node, ast.Return) and node.value is not None:
                 a, b = span(node.value)
                 if isinstance(node.value, ast.Constant) and node.value.value is None:
                     pass
                 else:
                     replacement = 'False' if isinstance(node.value, ast.Constant) and node.value.value is True else 'None'
-                    candidates.append(('return-value', span(node)[0], [(a, b, same_lines(a, b, replacement))]))
+                    candidates.append(('return-value', span(node)[0], [(a, b, same_lines(a, b, replacement))], f'replace return value with `{replacement}`'))
             elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and not logging_call(node.value):
                 a, b = span(node)
-                candidates.append(('remove-call', a, [(a, b, same_lines(a, b, 'pass'))]))
-            for operator, start, edits in candidates:
-                site = make(operator, start, edits)
+                candidates.append(('remove-call', a, [(a, b, same_lines(a, b, 'pass'))], 'remove call statement'))
+            for operator, start, edits, change in candidates:
+                snippet = line_snippet(start)
+                desc = f'{change} in `{snippet}`' if snippet else change
+                site = make(operator, start, edits, desc)
                 if site:
                     yield site
         for child in ast.iter_child_nodes(node):

@@ -13,8 +13,11 @@ class Monitor:
         self.events = self.api.events
         self.tool = None
         self.armed = {}  # id(code) -> code; identity matters for duplicate loads
+        self._code_rel = {}  # id(code) -> relative source path
+        self._dirty = set()  # id(code) with at least one DISABLEd line in the current bucket
         self.buckets = {'setup': set()}
         self.current = 'setup'
+        self._bucket = self.buckets['setup']
         self.cache = {}
 
     def path(self, filename):
@@ -40,26 +43,49 @@ class Monitor:
         self.api.set_events(self.tool, self.events.PY_START)
 
     def _start_code(self, code, offset):
-        if self.path(code.co_filename) is None:
+        rel = self.path(code.co_filename)
+        if rel is None:
             return self.api.DISABLE
-        if id(code) not in self.armed:
-            self.armed[id(code)] = code
+        cid = id(code)
+        if cid not in self.armed:
+            self.armed[cid] = code
+            self._code_rel[cid] = rel
             self.api.set_local_events(self.tool, code, self.events.LINE)
         return self.api.DISABLE
 
     def _line(self, code, line):
-        rel = self.path(code.co_filename)
+        cid = id(code)
+        rel = self._code_rel.get(cid)
+        if rel is None:
+            rel = self.path(code.co_filename)
         if rel is not None:
-            self.buckets[self.current].add((rel, line))
+            self._bucket.add((rel, line))
+            self._dirty.add(cid)
         return self.api.DISABLE
 
     def switch(self, bucket):
         self.current = bucket
-        self.buckets.setdefault(bucket, set())
-        self.api.restart_events()
+        self._bucket = self.buckets.setdefault(bucket, set())
+        if self._dirty:
+            # Re-arm LINE only on project code objects that disabled a line in the previous bucket,
+            # instead of calling restart_events() which wakes PY_START on every stdlib/pytest frame.
+            set_local = self.api.set_local_events
+            tool = self.tool
+            line_event = self.events.LINE
+            for cid in self._dirty:
+                code = self.armed.get(cid)
+                if code is not None:
+                    set_local(tool, code, 0)
+                    set_local(tool, code, line_event)
+            self._dirty.clear()
 
     def close(self):
         if self.tool is not None:
             self.api.set_events(self.tool, 0)
+            for code in self.armed.values():
+                self.api.set_local_events(self.tool, code, 0)
             self.api.free_tool_id(self.tool)
             self.tool = None
+            self.armed.clear()
+            self._code_rel.clear()
+            self._dirty.clear()

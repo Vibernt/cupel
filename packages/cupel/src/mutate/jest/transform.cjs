@@ -1,14 +1,23 @@
-// Jest loads this wrapper in its own process. The changed source exists only in CUPEL_JEST_MUTANT.
+// Jest loads this wrapper in its own process. The changed source lives in CUPEL_JEST_MUTANT_FILE (never in project files).
 const { createRequire } = require('node:module');
-const { appendFileSync } = require('node:fs');
-const { realpathSync } = require('node:fs');
+const { appendFileSync, readFileSync, realpathSync } = require('node:fs');
 const { pathToFileURL } = require('node:url');
 
-const spec = process.env.CUPEL_JEST_MUTANT ? JSON.parse(process.env.CUPEL_JEST_MUTANT) : null;
+const spec = process.env.CUPEL_JEST_MUTANT_FILE
+  ? JSON.parse(readFileSync(process.env.CUPEL_JEST_MUTANT_FILE, 'utf8'))
+  : process.env.CUPEL_JEST_MUTANT ? JSON.parse(process.env.CUPEL_JEST_MUTANT) : null;
+const realPaths = new Map();
+
+function realOf(filename) {
+  if (realPaths.has(filename)) return realPaths.get(filename);
+  const value = realpathSync(filename);
+  realPaths.set(filename, value);
+  return value;
+}
 
 function sourceFor(source, filename) {
   if (!spec) return source;
-  if (realpathSync(filename) !== spec.path) return source;
+  if (realOf(filename) !== spec.path) return source;
   if (typeof spec.text !== 'string') throw new Error('Jest mutant has no source text');
   appendFileSync(spec.seen, 'loaded\n');
   return spec.text;

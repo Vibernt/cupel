@@ -61,7 +61,10 @@ test('a mutation run: kills, a survivor, a timeout, determinism, no file written
   assert.equal(a.mutants.length, 21);
   assert.equal(a.sampled, false);
   assert.equal(a.seed, 20261021);
-  for (const x of a.mutants) assert.match(x.id, /^src\/(calc|guard)\.mjs:\d+:\d+:[a-z-]+:[0-9a-f]{8}$/);
+  for (const x of a.mutants) {
+    assert.match(x.id, /^src\/(calc|guard)\.mjs:\d+:\d+:[a-z-]+:[0-9a-f]{8}$/);
+    assert.ok(typeof x.description === 'string' && x.description.length > 0, `expected readable description for ${x.id}`);
+  }
   // Every mutant on the unit's own lines (2-3) ran, so the unit is targeted.
   assert.deepEqual(a.targeted, [ID.small]);
 

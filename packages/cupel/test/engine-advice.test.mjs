@@ -227,3 +227,34 @@ test('A12 file granularity: null unique signals, keep with file-granularity, cri
   assert.deepEqual(report(one).report.files, [{ file: 'tests/a.test.mjs', uniqueLines: 5, hints: [] }]);
   assert.equal(report(reviewCase()).report.files, undefined); // only at file granularity
 });
+
+test('audit combine source-inverted index (> 64 units) matches exact across-file links', async () => {
+  const { run } = await import('../src/engine/index.mjs');
+  const { loadSchemas } = await import('../src/cli/context.mjs');
+  const schemas = loadSchemas();
+  const sources = {};
+  for (let i = 0; i < 80; i++) sources[`src/s${i}.mjs`] = { coverable: '1-10', hash: `sha256:${String(i).padStart(64, '0')}` };
+  const tests = [];
+  const byTest = {};
+  const shapes = {};
+  for (let i = 0; i < 70; i++) {
+    const file = `tests/f${i}.test.mjs`;
+    const id = `${file}::u${i}`;
+    tests.push({ id, file, name: `u${i}`, status: 'passed', durationsMs: [1, 1] });
+    // u0, u1, u2 share src/s0.mjs lines 1-10 and identical shape across 3 different files.
+    const src = i < 3 ? 'src/s0.mjs' : `src/s${i}.mjs`;
+    byTest[id] = { [src]: '1-10' };
+    shapes[id] = i < 3 ? [1, 2, 3, 4, 5] : [100 + i, 200 + i, 300 + i, 400 + i];
+  }
+  const doc = {
+    spec: 'cupel-spec/1', kind: 'input', runtime: { name: 'node', version: '22.0.0' },
+    sources, tests, coverage: { granularity: 'test', byTest, setup: {} }, shapes, brittleness: [],
+  };
+  const r = run('audit', { input: doc }, {}, {}, schemas);
+  assert.equal(r.exit, 0);
+  assert.deepEqual(r.report.audit.combine.acrossFiles, [{
+    units: ['tests/f0.test.mjs::u0', 'tests/f1.test.mjs::u1', 'tests/f2.test.mjs::u2'],
+    files: ['tests/f0.test.mjs', 'tests/f1.test.mjs', 'tests/f2.test.mjs'],
+    form: 'shared-helper',
+  }]);
+});
