@@ -118,7 +118,7 @@ export async function collectGo({ root, runs = 2, recheck = [], packages: patter
       await execute('go', ['test', `-covermode=${coverMode}`, `-coverpkg=${coverpkg}`, '-run=^$', '-coverprofile', allFile, './...'], { root, env, allowFailure: true });
       for (const [path, lines] of profile(allFile, modulePackages, root, cache, { modes: coverModes })) sources[path] = lines.all;
     }
-  } finally { rmSync(scratch, { recursive: true, force: true }); }
+  } finally { rmSync(scratch, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); }
   tests.sort((a, b) => (a.id > b.id) - (a.id < b.id));
   if (testGlob && !tests.length) throw new Error(`no Go test files match ${testGlob}`);
   const ids = new Set(tests.map((t) => t.id));
