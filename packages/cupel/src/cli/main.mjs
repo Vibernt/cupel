@@ -18,6 +18,7 @@ import { excludeOwnFolders, removeStale } from './own-folders.mjs';
 import { checkRef, changedLines, realPath } from './git.mjs';
 import { loadModule, requireCollector, collectTree, collectRef, mutate, confirm, lostSurvivors, mergeMutation } from './collect.mjs';
 import { formatReport } from './human.mjs';
+import { formatSarif } from './sarif.mjs';
 import { junitToInput } from './junit.mjs';
 import { CargoMutantsError, importCargoMutants } from '../mutate-cargo/import.mjs';
 import { XmlError } from './xml.mjs';
@@ -30,6 +31,7 @@ import { nodeFlags } from './node-flags.mjs';
 import { collectionCommands } from './collection-commands.mjs';
 import { initCommand } from './init.mjs';
 import { doctorCommand } from './doctor.mjs';
+import { diffCommand } from './diff-check.mjs';
 
 export const FIXTURES_DIR = fileURLToPath(new URL('../../../../spec/conformance/adapters/', import.meta.url));
 
@@ -69,9 +71,9 @@ const COMMANDS = {
     options: { input: S, out: S },
   },
   report: {
-    usage: 'cupel report [--root <dir>] [--input <file>] [--evidence] [--no-mutation] [--reuse <file> | --no-reuse] [--runs N] [--out <file>] [--generated-at <text>]',
+    usage: 'cupel report [--root <dir>] [--input <file>] [--evidence] [--no-mutation] [--reuse <file> | --no-reuse] [--runs N] [--out <file>] [--format text|json|sarif] [--generated-at <text>]',
     about: 'score every test and give advice',
-    options: { input: S, out: S, evidence: B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, root: S },
+    options: { input: S, out: S, evidence: B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, root: S, format: S },
   },
   review: {
     usage: 'cupel review [--root <dir>] [--input FILE] [--config FILE] [--units ID_OR_FILE ...] [--limit N] [--assertions FILE] [--json]',
@@ -79,20 +81,25 @@ const COMMANDS = {
     options: { input: S, units: { type: 'string', multiple: true }, limit: S, assertions: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B, root: S },
   },
   audit: {
-    usage: 'cupel audit [--root <dir>] [--input FILE] [--config FILE] [--limit N] [--no-mutation] [--runs N] [--out FILE] [--json]',
+    usage: 'cupel audit [--root <dir>] [--input FILE] [--config FILE] [--limit N] [--no-mutation] [--runs N] [--out FILE] [--format text|json|sarif] [--json]',
     about: 'answer six questions about the suite: wrong tests, tests that catch nothing, overlap, combining, coverage, speed (read-only)',
-    options: { input: S, limit: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B, root: S },
+    options: { input: S, limit: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B, root: S, format: S },
+  },
+  diff: {
+    usage: 'cupel diff [--root <dir>] [--base <ref> | --files <file>...] [--input <file>] [--runs N] [--no-mutation] [--max-mutants N] [--reuse <file> | --no-reuse] [--json] [--quiet]',
+    about: 'fast, explicitly scoped inner-loop check on changed lines (not a whole-suite guard)',
+    options: { base: S, files: { type: 'string', multiple: true }, input: S, runs: S, 'no-mutation': B, 'max-mutants': S, reuse: S, 'no-reuse': B, root: S },
   },
   check: {
-    usage: 'cupel check [--root <dir>] <test ids or files...> [--base <ref> | --base-input <file>] [--input <file>] [--no-mutation] [--reuse <file> | --no-reuse] [--runs N]',
+    usage: 'cupel check [--root <dir>] <test ids or files...> [--base <ref> | --base-input <file>] [--input <file>] [--no-mutation] [--reuse <file> | --no-reuse] [--runs N] [--format text|json|sarif]',
     about: 'does a new or changed test add anything?',
-    options: { input: S, 'head-input': S, 'base-input': S, base: S, out: S, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, root: S },
+    options: { input: S, 'head-input': S, 'base-input': S, base: S, out: S, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, root: S, format: S },
     positionals: true,
   },
   guard: {
-    usage: 'cupel guard [--root <dir>] (--base <ref> | --base-input <file>) [--head-input <file>] [--approvals <file>] [--allow-runtime-change] [--no-mutation] [--changed <ref>] [--reuse <file> | --no-reuse] [--out <file>] [--runs N]',
+    usage: 'cupel guard [--root <dir>] (--base <ref> | --base-input <file>) [--head-input <file>] [--approvals <file>] [--allow-runtime-change] [--no-mutation] [--changed <ref>] [--reuse <file> | --no-reuse] [--out <file>] [--runs N] [--format text|json|sarif]',
     about: 'fail if coverage or critical mutation score falls',
-    options: { base: S, 'base-input': S, 'head-input': S, approvals: S, 'allow-runtime-change': B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, out: S, changed: S, root: S },
+    options: { base: S, 'base-input': S, 'head-input': S, approvals: S, 'allow-runtime-change': B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, out: S, changed: S, root: S, format: S },
   },
   plan: {
     usage: 'cupel plan [--root <dir>] [--changed <ref> | --changed-lines <file>] [--input <file>] [--runs N]',
@@ -223,6 +230,8 @@ const STUB_INPUT = Object.freeze({
   spec: SPEC_VERSION, kind: 'input', runtime: { name: 'stub', version: '0' }, sources: {}, tests: [], coverage: { granularity: 'test' },
 });
 
+const SARIF_COMMANDS = new Set(['report', 'audit', 'check', 'guard']);
+
 class Context {
   constructor(command, parsed, io) {
     this.command = command;
@@ -237,6 +246,14 @@ class Context {
     this.skipped = [];
     this.runs(); // validates --runs up front, whatever the command reads
     if (this.o['no-reuse'] && this.o.reuse !== undefined) throw usage('use either --reuse or --no-reuse, not both');
+    if (SARIF_COMMANDS.has(command) && this.o.format !== undefined) {
+      if (!['text', 'json', 'sarif'].includes(this.o.format)) {
+        throw usage(`--format must be text, json or sarif, got ${JSON.stringify(this.o.format)}`);
+      }
+      if (this.o.json && this.o.format !== 'json') {
+        throw usage('use either --json or --format, not both');
+      }
+    }
     if (this.o['generated-at'] !== undefined) this.args.generatedAt = this.o['generated-at'];
   }
 
@@ -320,7 +337,9 @@ class Context {
 
   emit(result) {
     this.io.result?.(result);
-    if (this.o.json) this.io.out(`${JSON.stringify(result.report, null, 2)}\n`);
+    const fmt = SARIF_COMMANDS.has(this.command) && this.o.format ? this.o.format : (this.o.json ? 'json' : 'text');
+    if (fmt === 'sarif') this.io.out(`${JSON.stringify(formatSarif(this.command, result.report, { version: version() }), null, 2)}\n`);
+    else if (fmt === 'json') this.io.out(`${JSON.stringify(result.report, null, 2)}\n`);
     else this.io.out(formatReport(this.command, result.report, this.io.colour));
     return result.exit;
   }
@@ -606,6 +625,7 @@ const commands = {
   },
   init: initCommand,
   doctor: doctorCommand,
+  diff: diffCommand,
   async validate(ctx) {
     if (ctx.positionals.length !== 1) throw usage(`validate needs exactly one file\nusage: ${COMMANDS.validate.usage}`);
     const file = ctx.positionals[0];
@@ -805,7 +825,7 @@ export async function main(argv, io) {
 }
 
 // Commands that collect, mutate or write Cupel's own files; read-only ones (validate, import, conformance) never tidy.
-const WORKING = new Set(['report', 'guard', 'check', 'mutate', 'plan', 'audit', 'review', 'label', 'pseudo', 'assertions', 'mcp',
+const WORKING = new Set(['report', 'guard', 'check', 'diff', 'mutate', 'plan', 'audit', 'review', 'label', 'pseudo', 'assertions', 'mcp',
   'collect-node', 'collect-go', 'collect-cargo', 'collect-dart', 'merge-inputs', 'merge-mutations', 'pr', 'pr-prepare', 'pr-producer']);
 
 function scratchRoots(argv, io) {
