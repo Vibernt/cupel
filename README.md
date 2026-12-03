@@ -222,9 +222,9 @@ Point Claude Code, Cursor or Codex at that command. Agents read `cupel_review` a
 
 The full documentation is at **[vibernt.github.io/cupel](https://vibernt.github.io/cupel/)**
 and in [`docs/`](docs/README.md): installation, guides, CI recipes, every runner, the CLI
-and config reference, and the extension contracts. What each version adds and what was
-verified is in the [release records](plans/results/2026-12-04-0.9.0-release.md); design
-decisions are in [`plans/DECISIONS.md`](plans/DECISIONS.md).
+and config reference, and the extension contracts. See [CHANGELOG.md](CHANGELOG.md)
+and the [release records](plans/results/2026-12-04-0.9.0-release.md) for what each
+version adds and what was verified; design decisions are in [`plans/DECISIONS.md`](plans/DECISIONS.md).
 
 ## Contributing
 

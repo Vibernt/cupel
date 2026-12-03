@@ -4,8 +4,7 @@ The documentation is also published at **[vibernt.github.io/cupel](https://viber
 Start with the [README](../README.md) for what Cupel does and a first run. The
 [support matrix](support.md) is the contract: core JS/TS/Python ordinary full guard,
 bounded Go, Ruby, Rust and [Dart and Flutter](dart.md) previews, the workerd preview, and experimental selection
-outside the supported first release. What each version adds and what was verified is
-in the release records, newest first: [0.9.0](../plans/results/2026-12-04-0.9.0-release.md),
+outside the supported first release. See the [changelog](../CHANGELOG.md) and release records, newest first: [0.9.0](../plans/results/2026-12-04-0.9.0-release.md),
 [0.8.0](../plans/results/2026-12-01-0.8.0-release.md),
 [0.7.0](../plans/results/2026-11-29-0.7.0-release.md),
 [0.6.0](../plans/results/2026-11-27-0.6.0-release.md), [0.5.1](../plans/results/2026-11-26-0.5.1-release.md),
