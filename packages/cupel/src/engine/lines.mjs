@@ -90,8 +90,8 @@ export function intersect(a, b) {
     const s = Math.max(a[i][0], b[j][0]);
     const e = Math.min(a[i][1], b[j][1]);
     if (s <= e) out.push([s, e]);
-    if (a[i][1] < b[j][1]) i++;
-    else j++;
+    if (a[i][1] < b[j][1]) { i++; }
+    else { j++; }
   }
   return out;
 }
@@ -105,8 +105,8 @@ export function intersectSize(a, b) {
     const s = a[i][0] > b[j][0] ? a[i][0] : b[j][0];
     const e = a[i][1] < b[j][1] ? a[i][1] : b[j][1];
     if (s <= e) n += e - s + 1;
-    if (a[i][1] < b[j][1]) i++;
-    else j++;
+    if (a[i][1] < b[j][1]) { i++; }
+    else { j++; }
   }
   return n;
 }

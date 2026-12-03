@@ -323,13 +323,13 @@ func TestExits(t *testing.T) { os.Exit(1) }
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('Go in-process achieves major speedup with 100% parity on a 50-test Go package', { skip: !hasGo && 'go unavailable' }, async () => {
-  const root = mkdtempSync(join(repo, '.scratch/go-inproc-bench50-'));
+test('Go in-process achieves major speedup with 100% parity on a 100-test Go package', { skip: !hasGo && 'go unavailable' }, async () => {
+  const root = mkdtempSync(join(repo, '.scratch/go-inproc-bench100-'));
   try {
-    writeFileSync(join(root, 'go.mod'), 'module example.com/bench50\n\ngo 1.21\n');
-    const N = 50;
-    const srcLines = ['package bench50', '', 'var bootVal = initBoot()', 'func initBoot() int { return 1 }', ''];
-    const testLines = ['package bench50', '', 'import "testing"', ''];
+    writeFileSync(join(root, 'go.mod'), 'module example.com/bench100\n\ngo 1.21\n');
+    const N = 100;
+    const srcLines = ['package bench100', '', 'var bootVal = initBoot()', 'func initBoot() int { return 1 }', ''];
+    const testLines = ['package bench100', '', 'import "testing"', ''];
     for (let i = 0; i < N; i++) {
       srcLines.push(`func Fn${i}(x int) int {`);
       srcLines.push(`\tif x < 0 {`);
@@ -360,7 +360,7 @@ test('Go in-process achieves major speedup with 100% parity on a 50-test Go pack
     assert.equal(fast.tests.length, N);
     assert.deepEqual(stripDurations(fast), stripDurations(slow));
     const speedup = slowMs / fastMs;
-    console.log(`Go 50-test benchmark (runs=2): inprocess=${fastMs.toFixed(1)}ms subprocess=${slowMs.toFixed(1)}ms speedup=${speedup.toFixed(2)}x`);
+    console.log(`Go ${N}-test benchmark (runs=2): inprocess=${fastMs.toFixed(1)}ms subprocess=${slowMs.toFixed(1)}ms speedup=${speedup.toFixed(2)}x`);
     assert.ok(fastMs < slowMs, `expected in-process (${fastMs.toFixed(1)}ms) to be faster than subprocess (${slowMs.toFixed(1)}ms)`);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
