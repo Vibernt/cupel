@@ -1,6 +1,6 @@
 # Install Cupel locally
 
-Cupel **0.8.0** source is [MIT-licensed](../LICENSE) at
+Cupel **0.9.0** source is [MIT-licensed](../LICENSE) at
 [Vibernt/cupel](https://github.com/Vibernt/cupel). Public GitHub source publication
 was authorized by the owner on **2026-10-26**; npm and PyPI remain unpublished. The
 [support matrix](support.md) defines JS/TS/Python core ordinary full guard,
@@ -48,7 +48,7 @@ npm pack --offline --ignore-scripts ./packages/cupel \
   --pack-destination .scratch/local-package
 npm install --offline --ignore-scripts --no-audit --no-fund \
   --prefix .scratch/local-install \
-  .scratch/local-package/vibernt-cupel-0.8.0.tgz
+  .scratch/local-package/vibernt-cupel-0.9.0.tgz
 CUPEL="$CUPEL_REPO/.scratch/local-install/node_modules/.bin/cupel"
 "$CUPEL" --version
 "$CUPEL" --help
@@ -62,12 +62,12 @@ bundled Ruby paths/bytes against their canonical repository copies.
 ## Offline Python wheel
 
 From 0.8.0 each GitHub release carries the Python collector's wheel beside the npm archive, with both sha256 values
-in the release notes, which also name the collector version that goes with that CLI version (0.8.0: collector
-**0.4.2**). Check the digest, then install it offline, with no build tools:
+in the release notes, which also name the collector version that goes with that CLI version (0.9.0: collector
+**0.5.0**). Check the digest, then install it offline, with no build tools:
 
 ```sh
-echo "<sha256 from the release notes>  vibernt_cupel-0.4.2-py3-none-any.whl" | shasum -a 256 -c
-python3 -m pip --isolated --disable-pip-version-check install --no-index --no-deps vibernt_cupel-0.4.2-py3-none-any.whl
+echo "<sha256 from the release notes>  vibernt_cupel-0.5.0-py3-none-any.whl" | shasum -a 256 -c
+python3 -m pip --isolated --disable-pip-version-check install --no-index --no-deps vibernt_cupel-0.5.0-py3-none-any.whl
 ```
 
 To build the same wheel from source instead, use an existing project environment with Python 3.12+, pytest, pip and the pinned
@@ -84,7 +84,7 @@ python3 -m pip --isolated --disable-pip-version-check wheel --no-index \
   --no-build-isolation --no-deps --wheel-dir .scratch/local-package \
   "$CUPEL_REPO/packages/cupel-py"
 python3 -m pip --isolated --disable-pip-version-check install --no-index --no-deps \
-  "$CUPEL_REPO/.scratch/local-package/vibernt_cupel-0.4.2-py3-none-any.whl"
+  "$CUPEL_REPO/.scratch/local-package/vibernt_cupel-0.5.0-py3-none-any.whl"
 python3 -m vibernt_cupel --help
 ```
 

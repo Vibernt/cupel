@@ -23,9 +23,14 @@ uses a custom Node environment to record V8 precise coverage from setup,
 every active test. The two runs are united and variable lines are marked
 `coverage.unstable`. Requested rechecks use fresh processes and select exact
 IDs, including a single duplicate-name occurrence. Mutants are given to a
-wrapper before the project's transformer; source text travels in process
-memory, and Jest's disk cache is disabled. Cupel never writes mutant source or
-transformed mutant files.
+wrapper before the project's transformer inside persistent warm worker processes
+(`readConfigs`, per-worker `HasteMap`, and `TestRunner`, up to `jobs` concurrent
+workers), falling back to cold Jest runs for `globalSetup`/`globalTeardown` or
+worker boot failures. A session-scoped transform cache under `.scratch/` caches
+untouched files while a mutant-aware `getCacheKey` busts the cache for each
+mutated file and run, keeping the load proof intact; mutant specs are passed via
+a scratch file rather than environment variables so large sources never hit OS
+environment limits. Cupel never modifies project source files.
 
 For each fault, covering files whose tests caught it in the previous input run
 first. Next come colocated or mirrored `.test`/`.spec` files named for the faulty

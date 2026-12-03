@@ -4,10 +4,13 @@ How to get reliable answers from Cupel without slowing your team down. Cupel
 never changes or deletes tests or code; everything here is about how you and your
 agents run it and read it.
 
-## 1. Start with an audit, not a cleanup
+## 1. Start with `init`, `doctor` and an audit, not a cleanup
 
-Run `cupel report` once, then `cupel audit --input .cupel/input.json`. Read the
-six sections in order:
+Run `cupel init --write` to generate a minimal `cupel.json` for your detected runners,
+then `cupel doctor` to verify config, runtimes and collectors without running tests.
+Next run `cupel report` once, then `cupel audit --input .cupel/input.json` (add
+`--format sarif` to load findings into GitHub Code Scanning or your IDE's Problems panel).
+Read the six sections in order:
 
 1. **Possibly wrong tests** first. A test that fails, is skipped, checks nothing
    or compares a value with itself protects nothing today.
@@ -36,8 +39,10 @@ Every change to tests goes through `cupel guard` (section 4 below).
 
 | When | Command | Fault testing |
 | --- | --- | --- |
-| While editing | `cupel report`, then `cupel audit` | critical files, reusing earlier results |
-| Every pull request | `cupel guard --base origin/main` (or `--base-input` with main's saved input) | changed lines only (`"critical": false`), capped by `maxMutants`; each fault stops at its first catch |
+| First setup / troubleshooting | `cupel init --write`, `cupel doctor` | none (read-only preflight, <1 s) |
+| While editing (fast inner loop) | `cupel diff` (uses `.cupel/input.json` coverage map) | changed lines only, first-catch (`wholeGuardPass: false`) |
+| Full local audit | `cupel report`, then `cupel audit` | critical files, reusing earlier results |
+| Every pull request | `cupel guard --base origin/main` (or `--base-input` with main's saved input; add `--format sarif` for Code Scanning) | changed lines only (`"critical": false`), capped by `maxMutants`; each fault stops at its first catch |
 | Nightly or on main | `cupel report --reuse … --out …` | critical files in full |
 
 [Faster fault testing](speed.md) has the settings and CI recipes, including how

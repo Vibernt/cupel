@@ -8,11 +8,12 @@ test is worth. It never changes your tests or code and sends nothing off your ma
 
 ## Start in three steps
 
-1. **Install.** Download the release tarball and install it offline:
-   [Install Cupel](../install.md).
-2. **Look.** In your project's Git root run `cupel report`, then
-   `cupel audit --input .cupel/input.json`: coverage per test, faults caught and
-   unnoticed, six questions about the suite.
+1. **Install & check.** Download the release tarball and install it offline
+   ([Install Cupel](../install.md)), then run `cupel init --write` and `cupel doctor`
+   to generate a minimal `cupel.json` and check your runtimes without running tests.
+2. **Look & iterate.** In your project's Git root run `cupel report`, then
+   `cupel audit --input .cupel/input.json` (or `--format sarif` for GitHub Code Scanning
+   and IDE Problems panels). While editing, use `cupel diff` for a fast changed-lines check.
 3. **Guard.** In every pull request run `cupel guard --base main`: it fails when
    coverage or a critical catch is lost, even when every test still passes.
    [Review and protect a change](../private-use.md).
@@ -35,19 +36,21 @@ test is worth. It never changes your tests or code and sends nothing off your ma
 | Rust (Cargo) | Preview | [Rust](../rust.md) |
 | Go | Preview | [Go](../go.md) |
 | Ruby (Minitest) | Preview | [Ruby](../ruby.md) |
+| Dart and Flutter | Preview | [Dart and Flutter](../dart.md) |
 | Worker code in workerd | Preview | [workerd](../workerd.md) |
 
 *Core* runs the full guard with installed acceptance; a *preview* is bounded to the
-documented profile. Verified on macOS; Linux and Windows are not yet verified.
+documented profile. Hosted CI passes on Linux, macOS and Windows (Node 22 and 26); see
+the [support contract](../support.md) for per-runner platform boundaries.
 
 ## Why it is fast enough
 
 A fault runs only the tests that run its line, the tests that caught it last time go
 first, it stops after two catches (one in a pull-request guard), unchanged answers are
-reused, and Rust and Go compile many faults into one build. On a private Rust workspace a
-pull-request guard went from 27 to 21 minutes in 0.5.0 and an unchanged project's setup
-from about 9 minutes to 5 seconds; on a second Rust workspace Cupel took 42 s cold and
-26 s warm where cargo-mutants took 138 s, with identical results.
+reused, Vitest 4/5 and Jest 30 reuse warm worker pools across faults (2.9×–5.0× faster),
+Go collects per-test coverage in-process via `runtime/coverage`, Rust streams compact
+LLVM LCOV exports across parallel workers and compiles many faults into one build, and
+Python re-arms `sys.monitoring` only on code objects each test actually ran.
 [Faster fault testing](../speed.md) explains each step.
 
 ## Honest limits

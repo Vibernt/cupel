@@ -24,7 +24,10 @@ known.
 | **One switched Go build for many faults** | Go numbers every fault in the scoped files deterministically and compiles certain whole-function variants into one overlay. Each needed test package is compiled once; packages whose switch-off tests differ, packages the renderer refuses, and switched compile failures use the ordinary one-build-per-fault path. | Go |
 | **One switched Dart build for many faults** | Every Dart fault in scope goes into one scratch copy behind a number the test run reads (the environment for `dart test`, `--dart-define` for `flutter test`), checked once by resolved analysis; a source with an error no fault explains gets one build per fault. Faults then run side by side (half the cores for Dart, a quarter for Flutter). See [Dart and Flutter](dart.md). | Dart, Flutter |
 | **Only the Rust packages whose tests run the code** | When the tests that run the faulty lines all live in some workspace packages, only those packages' tests run, plus the package that owns the faulty file (`--test-package`). A test elsewhere does not run the line. If Cargo features change when one package is built alone, set `wholeWorkspace`. | Rust (cargo-mutants) |
-| **Reuse earlier answers** | A fault whose code, covering tests and everything those tests read are unchanged since the last run copies its earlier result. See [Reuse](#reuse-earlier-results). | node:test, Vitest, Jest, pytest, Go, Rust (cargo-mutants and `backend: "cupel"`). Ruby and the [restricted Rust backend](rust.md) (maintainer-only Homebrew profile) record fingerprints but run every fault; Ruby's basis does not yet identify installed gems and Bundler/Gem path state |
+| **Warm Vitest and Jest worker pools** | Vitest 4/5 (`createVitest` + `invalidateFile`) and Jest 30 (`readConfigs` + per-worker `HasteMap` + `TestRunner` + session transform cache with mutant-aware `getCacheKey`) keep workers warm across faults (2.9×–5.0× faster), falling back to cold runs when needed and recycling timed-out/crashed workers. | Vitest 4/5, Jest 30 |
+| **Persistent JS syntax validation & work-stealing queues** | Candidate JavaScript/TypeScript mutants are validated in one persistent worker stream instead of spawning Node per mutant, and mutation runners pull from a continuous work-stealing queue (no straggler barrier between batches) with per-file baseline deduplication. | node:test, Vitest, Jest, pytest |
+| **In-process Go coverage & streaming Rust LCOV** | Go 1.20+ runs all top-level tests of a package in one overlay-injected process using `runtime/coverage` and decodes binary `covmeta`/`covcounters` directly in JS; Rust streams compact `llvm-cov export -format=lcov` line by line across `max(2, floor(cores/2))` workers; Python re-arms `sys.monitoring` only on touched code objects. | Go, Rust, Python |
+| **Reuse earlier answers** | A fault whose code, covering tests and everything those tests read are unchanged since the last run copies its earlier result. Large files (> 4 MiB) stream-hash in chunks and `reuse.ignore` files are skipped before hashing. See [Reuse](#reuse-earlier-results). | node:test, Vitest, Jest, pytest, Go, Rust (cargo-mutants and `backend: "cupel"`). Ruby and the [restricted Rust backend](rust.md) (maintainer-only Homebrew profile) record fingerprints but run every fault; Ruby's basis does not yet identify installed gems and Bundler/Gem path state |
 
 For development measurements, `CUPEL_MUTATION_TIMINGS=1` adds an opt-in timing
 line for JavaScript and Python mutation: total run wall time, unmutated baseline
@@ -158,9 +161,12 @@ only give the hint.
 ### Local, while editing
 
 ```sh
-cupel report            # first time: everything; later: only what changed
+cupel report            # first time: build .cupel/input.json coverage map & full audit
 cupel audit --input .cupel/input.json
+cupel diff              # fast inner loop while editing: only covering tests & changed-line faults
 ```
+
+`cupel diff` always reports `wholeGuardPass: false` — run `cupel guard` before merging.
 
 ### Pull requests
 

@@ -261,3 +261,14 @@ one-line arrow helpers and object methods for "checks nothing" (22). The owner a
 until green, then "Merge, release 0.8.0": merging PRs 23 and 24, bumping the npm package to **0.8.0** and the Python
 collector to **0.4.2** (its pytest error now says what pytest printed), tagging **v0.8.0** and a GitHub release with
 the reproducible tarball. npm and PyPI publishing remain unapproved.
+
+## Owner v0.9.0 release approval (2026-12-04)
+
+Following an execution-speed, CPU/memory, and daily developer workflow audit of 0.8.0 across all supported languages
+and multi-language repositories, the owner approved implementing P0 quick wins, P1 engine/worker/MCP/onboarding
+improvements, and all five P2 architectural lanes (`cupel diff`, Rust streaming LCOV + parallel workers, Go in-process
+`runtime/coverage` collection, warm Vitest/Jest worker pools with mutant-aware caching, and deterministic SARIF 2.1.0
+output). The owner approved updating all CLI/MCP documentation, README, and documentation website, bumping the npm
+package to **0.9.0** and the Python collector to **0.5.0**, pushing the branch so hosted GitHub CI runs the full
+Linux/macOS/Windows matrix, and upon green CI merging to `main`, tagging **v0.9.0**, and publishing the GitHub release
+with reproducible tarball and Python wheel assets. npm and PyPI publishing remain unapproved (L6).

@@ -329,7 +329,7 @@ async function collectDiffInput(collector, { root, cfg, files, runs, log, diagno
 }
 
 function emitDiff(ctx, result, meta) {
-  ctx.io.result?.(result);
+  ctx.io.result?.({ report: result });
   if (ctx.o.json) ctx.io.out(`${JSON.stringify(result, null, 2)}\n`);
   else ctx.io.out(formatDiffReport(result, ctx.io.colour, meta));
   return result.pass ? EXIT_OK : EXIT_FAILED;

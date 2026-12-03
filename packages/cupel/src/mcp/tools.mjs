@@ -62,6 +62,16 @@ export const TOOLS = [
     inputSchema: schema({ input: string, config: string, ...collectOpts, ...pages }),
   },
   {
+    name: 'cupel_diff',
+    description: 'Fast, explicitly scoped inner-loop check on changed lines while editing (selects only covering tests from a saved coverage map and mutates changed lines only; wholeGuardPass is always false — run cupel_guard before merging). Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
+    inputSchema: schema({ input: string, config: string, base: string, files: { type: 'array', items: string }, runs: { type: 'integer', minimum: 1 }, noMutation: { type: 'boolean' }, maxMutants: { type: 'integer', minimum: 1 }, reuse: string, noReuse: { type: 'boolean' } }),
+  },
+  {
+    name: 'cupel_doctor',
+    description: 'Fast read-only health check of project config, runtimes and collectors without running project tests. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
+    inputSchema: schema({ config: string }),
+  },
+  {
     name: 'cupel_pr_producer',
     description: 'Private experiment outside the supported first release: inspect the Node selective-profile producer pin. An operator must approve and retain this pin in trusted storage; prepare and PR execution never select their own trusted pin. Cupel never advises removing tests.',
     inputSchema: schema({}),
@@ -100,11 +110,11 @@ export function validateCall(name, args) {
     if (!own(properties, key)) return `unknown argument ${JSON.stringify(key)}`;
     if (properties[key].enum && !properties[key].enum.includes(value))
       return `${key} must be ${properties[key].enum.join(' or ')}`;
-    if (['page', 'pageSize', 'runs'].includes(key)) {
+    if (['page', 'pageSize', 'runs', 'maxMutants'].includes(key)) {
       if (!Number.isSafeInteger(value) || value < 1 || (key === 'pageSize' && value > 200)) return `${key} must be a positive integer${key === 'pageSize' ? ' at most 200' : ''}`;
     } else if (['retain', 'allowRuntimeChange', 'noMutation', 'noReuse'].includes(key)) {
       if (typeof value !== 'boolean') return `${key} must be a boolean`;
-    } else if (key === 'tests' || key === 'units') {
+    } else if (key === 'tests' || key === 'units' || key === 'files') {
       if (!Array.isArray(value) || value.some((item) => typeof item !== 'string' || !item)) return `${key} must be an array of non-empty strings`;
     } else if (key === 'limit') {
       if (!Number.isSafeInteger(value) || value < 0) return 'limit must be a nonnegative safe integer';
@@ -117,6 +127,7 @@ export function validateCall(name, args) {
   }
   if (own(args, 'input') && own(args, 'headInput')) return 'use either input or headInput';
   if (own(args, 'base') && own(args, 'baseInput')) return 'use either base or baseInput';
+  if (own(args, 'base') && own(args, 'files')) return 'use either base or files';
   if (own(args, 'reuse') && args.noReuse === true) return 'use either reuse or noReuse';
   return null;
 }
@@ -126,6 +137,18 @@ function commandArgs(name, p, { quiet = true } = {}) {
   const args = [cmd, '--json', ...(quiet ? ['--quiet'] : [])];
   const option = (key, value) => { if (value !== undefined) args.push(`--${key}`, value); };
   option('config', p.config);
+  if (cmd === 'doctor') return args;
+  if (cmd === 'diff') {
+    option('base', p.base);
+    for (const file of p.files ?? []) option('files', file);
+    option('input', p.input);
+    if (p.runs !== undefined) option('runs', String(p.runs));
+    if (p.noMutation === true) args.push('--no-mutation');
+    if (p.maxMutants !== undefined) option('max-mutants', String(p.maxMutants));
+    if (p.reuse !== undefined) option('reuse', p.reuse);
+    if (p.noReuse === true) args.push('--no-reuse');
+    return args;
+  }
   if (cmd === 'pr' || cmd === 'pr-prepare') {
     for (const [key, value] of Object.entries({ profile: p.profile, base: p.base,
       'producer-sha256': p.producerSha256, 'work-dir': p.workDir, out: p.out,
@@ -184,6 +207,16 @@ function summary(cmd, report, exit, error) {
   if (cmd === 'pr-producer') return `selective profile producer ${report.producerHash}; retain in trusted storage`;
   if (cmd === 'pr-prepare') return `prepared selective baseline ${report.artifact.sha256}; ${report.costs.totalMs} ms`;
   if (cmd === 'pr') return `scoped PR ${exit === 0 ? 'passed' : 'failed'} (${report.route}); ${report.executedFiles.length} files executed; ${report.costs.requestMs} ms; wholeGuardPass=false`;
+  if (cmd === 'diff') {
+    const m = report.mutation;
+    const mut = m ? `, ${m.caught}/${m.total} faults caught, ${m.unnoticed} unnoticed` : '';
+    return `diff ${report.pass ? 'passed' : 'failed'}: ${report.changedSources.length} changed source(s), ${report.coverage.covered}/${report.coverage.changedLines} changed lines covered${mut}; wholeGuardPass=false`;
+  }
+  if (cmd === 'doctor') {
+    const failed = (report.checks ?? []).filter((c) => c.status === 'fail').length;
+    const warned = (report.checks ?? []).filter((c) => c.status === 'warn').length;
+    return `doctor: ${report.ok ? 'ready' : `${failed} failing check(s)`}${warned ? `, ${warned} warning(s)` : ''}`;
+  }
   if (cmd === 'guard') return `guard ${report.guard.pass ? 'passed' : 'failed'}; ${report.guard.checks.length} checks`;
   if (cmd === 'check') return `check ${exit === 1 ? 'failed' : 'passed'}; ${report.check.verdicts.length} verdicts`;
   if (cmd === 'plan') return `plan: ${report.plan.order.length} units, expected ${report.plan.expectedMs} ms`;

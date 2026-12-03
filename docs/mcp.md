@@ -7,19 +7,23 @@ acceptance gates apply equally to source and installed entry points.
 
 `cupel mcp` starts a local Model Context Protocol server over stdio. It reads one JSON-RPC 2.0 message per line on stdin, writes one JSON response per line on stdout, and sends diagnostics only to stderr. Cupel's shipped server makes no network or model calls and installs no dependencies. Tools can execute the target project's tests and configured commands, which retain their own side effects. Cupel never advises removing tests: `no-unique-evidence` means a person may review, never "delete".
 
-The server supports protocol versions `2025-06-18` and `2025-03-26`. Start it with `--root /path/to/repo` to select the repository being assessed. Without `--root`, it uses the git root of the current directory. File paths in tool arguments are resolved from that root; a `config` path overrides its `cupel.json`.
+The server supports protocol versions `2025-06-18` and `2025-03-26`. Start it with `--root /path/to/repo` (or a monorepo package folder holding its own `cupel.json`) to select the project being assessed. Without `--root`, it uses the nearest folder with `cupel.json` up to the enclosing git root, or the git root itself. File paths in tool arguments are resolved from that root; a `config` path overrides its `cupel.json`.
+
+While a long-running tool executes, the server stays responsive to `ping` and `tools/list`, streams progress lines via `notifications/progress` whenever the client includes `_meta.progressToken`, and honours `notifications/cancelled`.
 
 ## Tools
 
 | Tool | When an agent should call it | Inputs |
 |---|---|---|
-| `cupel_check` | Before committing new or changed tests: review their evidence. | `tests` (test IDs or files), `input` or `headInput`, optional `baseInput` or git `base`, `config` |
-| `cupel_review` | Before deleting or merging tests: inspect the evidence pack, then read the test code and run `cupel_guard` on a proposed change. | `input`, `config`, `units` (unit IDs, row IDs or test files), `limit` (default 50), `assertions` (S10b sidecar path) |
-| `cupel_audit` | For a signal on how to improve the suite: possibly wrong tests, tests that catch nothing or only by crashes, unnoticed faults, overlap, tests to combine, coverage with unmeasured code apart, and speed. Read-only. | `input`, `config`, `limit` (slowest tests, default 10) |
-| `cupel_guard` | Before removing or rewriting tests: did the change lose coverage, mutation evidence or protection? | `baseInput` and `headInput` (or `input` for the head), git `base`, `approvals`, `config` |
-| `cupel_plan` | Choose which tests to run first. | `input`, git `changed`, `config` |
-| `cupel_report` | See the whole-suite picture. Optionally retain one completed report to replay other pages. | `input`, `config`, `page`, `pageSize`, `retain`, `snapshotId` |
-| `cupel_label` | See each unit's tier and reason. | `input`, `config`, `page`, `pageSize` |
+| `cupel_check` | Before committing new or changed tests: review their evidence. | `tests` (test IDs or files), `input` or `headInput`, optional `baseInput` or git `base`, `config`, `runs`, `out`, `noMutation`, `reuse`, `noReuse` |
+| `cupel_review` | Before deleting or merging tests: inspect the evidence pack, then read the test code and run `cupel_guard` on a proposed change. | `input`, `config`, `units` (unit IDs, row IDs or test files), `limit` (default 50), `assertions` (S10b sidecar path), `runs`, `out`, `noMutation`, `reuse`, `noReuse` |
+| `cupel_audit` | For a signal on how to improve the suite: possibly wrong tests, tests that catch nothing or only by crashes, unnoticed faults, overlap, tests to combine, coverage with unmeasured code apart, and speed. Read-only. | `input`, `config`, `limit` (slowest tests, default 10), `runs`, `out`, `noMutation`, `reuse`, `noReuse` |
+| `cupel_diff` | Fast scoped inner-loop check on changed lines while editing (`wholeGuardPass: false` — run `cupel_guard` before merging). | `base` or `files`, `input` (coverage map), `config`, `runs`, `noMutation`, `maxMutants`, `reuse`, `noReuse` |
+| `cupel_doctor` | Fast read-only health check of project config, runtimes and collectors without running project tests. | `config` |
+| `cupel_guard` | Before removing or rewriting tests: did the change lose coverage, mutation evidence or protection? | `baseInput` and `headInput` (or `input` for the head), git `base`, `changed`, `allowRuntimeChange`, `approvals`, `config`, `runs`, `out`, `noMutation`, `reuse`, `noReuse` |
+| `cupel_plan` | Choose which tests to run first. | `input`, git `changed`, `config`, `runs`, `out` |
+| `cupel_report` | See the whole-suite picture. Optionally retain one completed report to replay other pages. | `input`, `config`, `runs`, `out`, `noMutation`, `reuse`, `noReuse`, `page`, `pageSize`, `retain`, `snapshotId` |
+| `cupel_label` | See each unit's tier and reason. | `input`, `config`, `runs`, `out`, `page`, `pageSize` |
 
 Omit file inputs to collect the working tree through the same code path as the CLI. Without `tests`, `cupel_check` checks every collected unit. Without a base, `cupel_guard` compares `HEAD` with the working tree. `approvals` can be a JSON file path or a list of `{ "action": "remove" | "downgrade", "id": "...", "by": "..." }` supplied by a person. Cupel does not create approvals.
 

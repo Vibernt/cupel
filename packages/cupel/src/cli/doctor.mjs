@@ -181,8 +181,10 @@ export async function doctorCommand(ctx) {
   }
 
   const ok = checks.every((c) => c.status !== 'fail');
+  const payload = { ok, root, gitRoot: top, runners, checks };
+  ctx.io.result?.({ report: payload });
   if (ctx.o.json) {
-    ctx.io.out(`${JSON.stringify({ ok, root, gitRoot: top, runners, checks }, null, 2)}\n`);
+    ctx.io.out(`${JSON.stringify(payload, null, 2)}\n`);
     return ok ? EXIT_OK : EXIT_FAILED;
   }
   const c = painter(ctx.io.colour);
