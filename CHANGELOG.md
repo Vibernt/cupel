@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ## [0.9.1] - 2026-12-06
 
-CLI `@vibernt/cupel` **0.9.1**, Python collector `vibernt-cupel` **0.5.0** (unchanged). Release: [v0.9.1][0.9.1].
+CLI `@vibernt/cupel` **0.9.1**, Python collector `vibernt-cupel` **0.5.0** (unchanged). Release: [v0.9.1][0.9.1] (tag commit `7baf0c3`; `vibernt-cupel-0.9.1.tgz` sha256 `facd8d42c9b7fc1060895582d03964e387ca8caa8402dd1d548deeea45994afc`; `vibernt_cupel-0.5.0-py3-none-any.whl` sha256 `efd98893126bf8f3bf44808b1aafccd4d808e6d11a7e92e644aedb21ce884fcb`).
 
 ### Added
 - **Root `CHANGELOG.md`**: Keep a Changelog history (`0.1.0` through `0.9.1`) with verified release digests and summaries.
