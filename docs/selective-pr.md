@@ -5,13 +5,14 @@ remain available with their warnings and refusal paths. The [support
 matrix](support.md) separates core full guard, bounded native preview and this
 experimental capability; no promotion is implied by installed fixture evidence.
 
-The source tree includes the opt-in `node-readonly-files-v2` profile for exact
-Node **26.7.0**. It retains per-test V8 coverage, uses isolated whole test-file
-processes and requires a sealed, complete baseline. Node 22 selective execution
-refuses; ordinary collection and full guard continue to support Node 22. The
-profile is POSIX-only (Linux and macOS): it relies on absolute POSIX paths,
-private permission bits and its own process trace, so on Windows it refuses
-before running anything.
+The source tree includes the opt-in `node-readonly-files-v2` profile for Node
+**26.7.0+** (preparation and request must run on the same exact Node 26 runtime
+version; tested on 26.7.0 in CI and 26.13.1 locally). It retains per-test V8
+coverage, uses isolated whole test-file processes and requires a sealed, complete
+baseline. Node 22 selective execution refuses; ordinary collection and full guard
+continue to support Node 22. The profile is POSIX-only (Linux and macOS): it
+relies on absolute POSIX paths, private permission bits and its own process trace,
+so on Windows it refuses before running anything.
 
 This is a scoped check. Every result has `spec: "cupel-pr-result/1"`,
 `wholeGuardPass: false`, and explicit executed and unexecuted file lists. Run
@@ -33,8 +34,9 @@ cupel pr-prepare --profile node-readonly-files-v2 \
   --out /trusted/baseline.json --json
 ```
 
-Use an actual Node 26.7.0 executable for Cupel, or pass its absolute canonical
-path with `--node`. The output directories and artifact must be outside the
+Use an actual Node 26.7.0+ executable for Cupel, or pass its absolute canonical
+path with `--node` (the executable must be a regular non-symlink file, and
+subsequent `cupel pr` requests must match the baseline's exact Node version). The output directories and artifact must be outside the
 subject repository. Outputs are new paths: existing artifacts are never
 overwritten. Retain the returned raw artifact SHA-256 independently of the
 artifact. A digest proves byte identity; replacing both an artifact and its pin
@@ -43,8 +45,8 @@ does not make it trusted.
 Preparation runs two full profile passes and two read-only normal-runner
 reference passes, reconciles test rows, and executes exhaustive critical
 mutation within configured caps. Missing parity, mutation evidence or a required
-confirmation refuses preparation. Installed producer changes require a newly
-trusted baseline; historical experimental S18 artifacts are incompatible.
+confirmation refuses preparation. Installed producer changes require a newly trusted baseline; earlier pre-v2
+experimental artifacts are incompatible.
 
 ## Execute a request
 

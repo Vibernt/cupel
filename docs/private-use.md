@@ -32,9 +32,18 @@ one project, Node environment, within [Jest limits](jest.md).
 From the Git root of the project being assessed, with `CUPEL` set:
 
 ```sh
+"$CUPEL" init --write
+"$CUPEL" doctor
 "$CUPEL" report --runs 2
+"$CUPEL" audit --input .cupel/input.json
 "$CUPEL" review --input .cupel/input.json --limit 10 --json
 ```
+
+`init` and `doctor` set up and verify your config and runtimes in under a second
+without running tests. Add `--format sarif` on `report`, `audit`, `check`, or
+`guard` to emit SARIF 2.1.0 for GitHub Code Scanning or IDE Problems panels.
+While iterating on edits, `"$CUPEL" diff` runs a fast scoped check on changed
+lines only (`wholeGuardPass: false`).
 
 Read the named tests and their assertions. A `no-unique-evidence` hint is not
 proof that a test can be removed. After editing, compare with the commit that
@@ -66,10 +75,12 @@ Start the same executable over stdio with the target root:
 "$CUPEL" mcp --root /absolute/path/to/project
 ```
 
-The [MCP guide](mcp.md) lists client configuration and tools. For report paging,
-`cupel_report` with `retain: true` returns a `snapshotId`; subsequent pages from
-that snapshot are historical report views, with no collection or mutation.
-Use a fresh guard for protection checks.
+The [MCP guide](mcp.md) lists client configuration and tools, including
+`cupel_doctor` (read-only preflight), `cupel_diff` (fast changed-lines inner
+loop, `wholeGuardPass: false`), progress notifications and cancellation. For
+report paging, `cupel_report` with `retain: true` returns a `snapshotId`;
+subsequent pages from that snapshot are historical report views, with no
+collection or mutation. Use a fresh guard for protection checks.
 
 For pytest, use Python 3.12+ with pytest and the installed collector, putting
 that environment's `bin` first on `PATH`. The verified interpreter for a handoff
@@ -78,14 +89,14 @@ still exists. See [installation](install.md) and [Python limits](python.md).
 
 ## Artifact provenance
 
-The current source version is **0.9.0**. The 0.1.0 verified handoff is
+The current source version is **0.9.0** (Python collector **0.5.0**); see the
+[changelog](../CHANGELOG.md#090---2026-12-04) for verified `0.9.0` and
+[0.1.0](../CHANGELOG.md#010---2026-10-27) release archive SHA-256 digests and CI
+runs. The 0.1.0 verified handoff is
 `.scratch/private-candidate/release-0.1.0/handoff.json`; the stable executable
-above contains 0.1.0, with the prior installation retained for rollback.
-See [changelog](../CHANGELOG.md#010---2026-10-27) for `0.1.0` archive hashes.
-
-The current source version is **0.9.0**. A source version and the tests of an
-older artifact do not certify a newly packed archive. Use its actual handoff and
-SHA-256 to identify an accepted installation.
+above contains 0.1.0, with the prior installation retained for rollback. A
+source version and the tests of an older artifact do not certify a newly packed
+archive. Use its actual handoff and SHA-256 to identify an accepted installation.
 
 The earlier `.scratch/private-candidate/handoff-scope-ALquxx/handoff.json`
 describes a **historical private 0.0.0 artifact**. Its Jest-accepted tarball hash

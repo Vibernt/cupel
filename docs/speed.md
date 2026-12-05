@@ -24,9 +24,10 @@ known.
 | **One switched Go build for many faults** | Go numbers every fault in the scoped files deterministically and compiles certain whole-function variants into one overlay. Each needed test package is compiled once; packages whose switch-off tests differ, packages the renderer refuses, and switched compile failures use the ordinary one-build-per-fault path. | Go |
 | **One switched Dart build for many faults** | Every Dart fault in scope goes into one scratch copy behind a number the test run reads (the environment for `dart test`, `--dart-define` for `flutter test`), checked once by resolved analysis; a source with an error no fault explains gets one build per fault. Faults then run side by side (half the cores for Dart, a quarter for Flutter). See [Dart and Flutter](dart.md). | Dart, Flutter |
 | **Only the Rust packages whose tests run the code** | When the tests that run the faulty lines all live in some workspace packages, only those packages' tests run, plus the package that owns the faulty file (`--test-package`). A test elsewhere does not run the line. If Cargo features change when one package is built alone, set `wholeWorkspace`. | Rust (cargo-mutants) |
-| **Warm Vitest and Jest worker pools** | Vitest 4/5 (`createVitest` + `invalidateFile`) and Jest 30 (`readConfigs` + per-worker `HasteMap` + `TestRunner` + session transform cache with mutant-aware `getCacheKey`) keep workers warm across faults (2.9×–5.0× faster), falling back to cold runs when needed and recycling timed-out/crashed workers. | Vitest 4/5, Jest 30 |
-| **Persistent JS syntax validation & work-stealing queues** | Candidate JavaScript/TypeScript mutants are validated in one persistent worker stream instead of spawning Node per mutant, and mutation runners pull from a continuous work-stealing queue (no straggler barrier between batches) with per-file baseline deduplication. | node:test, Vitest, Jest, pytest |
-| **In-process Go coverage & streaming Rust LCOV** | Go 1.20+ runs all top-level tests of a package in one overlay-injected process using `runtime/coverage` and decodes binary `covmeta`/`covcounters` directly in JS; Rust streams compact `llvm-cov export -format=lcov` line by line across `max(2, floor(cores/2))` workers; Python re-arms `sys.monitoring` only on touched code objects. | Go, Rust, Python |
+| **Warm Vitest and Jest worker pools** | Vitest 4/5 (`createVitest` + `invalidateFile`) and Jest 30 (`readConfigs` + per-worker `HasteMap` + `TestRunner` + session transform cache with mutant-aware `getCacheKey`) keep workers warm across faults (2.9×–5.0× faster), falling back to cold runs when needed (`CUPEL_VITEST_COLD=1` / `CUPEL_JEST_COLD=1` forces cold runs for parity checks) and recycling timed-out/crashed workers. | Vitest 4/5, Jest 30 |
+| **Persistent JS syntax validation & work-stealing queues** | Candidate JavaScript/TypeScript mutants are validated in one persistent worker stream instead of spawning Node per mutant (33× faster), and mutation runners pull from a continuous work-stealing queue (no straggler barrier between batches) with per-file baseline deduplication. | node:test, Vitest, Jest, pytest |
+| **In-process Go coverage & streaming Rust LCOV** | Go 1.20+ runs all top-level tests of a package in one overlay-injected process using `runtime/coverage` and decodes binary `covmeta`/`covcounters` directly in JS (`CUPEL_GO_INPROCESS=0` forces subprocess fallback); Rust streams compact `llvm-cov export -format=lcov` line by line across `max(2, floor(cores/2))` workers; Python re-arms `sys.monitoring` only on touched code objects (4.3× faster) with `O(1)` pytest hooks. | Go, Rust, Python |
+| **Linear-time engine scoring and audit** | `reviewCandidate()` and bucketed/inverted-index `audit.combine()` scale linearly across multi-thousand-test suites (102×–246× faster at 1,500–4,000 tests) with zero-allocation interval/subset helpers and pre-parsed BigInt thresholds. | All runners |
 | **Reuse earlier answers** | A fault whose code, covering tests and everything those tests read are unchanged since the last run copies its earlier result. Large files (> 4 MiB) stream-hash in chunks and `reuse.ignore` files are skipped before hashing. See [Reuse](#reuse-earlier-results). | node:test, Vitest, Jest, pytest, Go, Rust (cargo-mutants and `backend: "cupel"`). Ruby and the [restricted Rust backend](rust.md) (maintainer-only Homebrew profile) record fingerprints but run every fault; Ruby's basis does not yet identify installed gems and Bundler/Gem path state |
 
 For development measurements, `CUPEL_MUTATION_TIMINGS=1` adds an opt-in timing
@@ -388,15 +389,18 @@ refuses the moved bundle because compiled tests can embed paths such as
 `CARGO_MANIFEST_DIR`. The timing line/JSON says `prepared true` and reports the
 baseline and switches-off reuse counts when a slice reused the prepared verdicts.
 
-**Python collection** records every line each test runs (`sys.monitoring`), so it can take many times a plain pytest
-run (one reported 580-test suite: about 15 minutes against about 60 seconds). Collect once and reuse the input; see
-[Python](python.md).
+**Python collection** records every line each test runs (`sys.monitoring`), so it still costs more than a plain pytest
+run (pre-0.5.0 collector on a 580-test suite: about 15 minutes against about 60 seconds). From collector **0.5.0**, local
+`sys.monitoring` code-object re-arming (4.3× faster), `O(1)` pytest hooks, and per-file AST line caching cut that
+overhead substantially. Even so, collect once and reuse the input; see [Python](python.md).
 
 ## What is not done, and why
 
-- **Stopping at the very first catch.** It would save a little more, but Cupel
-  would no longer know whether a test is the only one that catches a fault, and
-  then it could not tell you which tests protect something no other test does.
+- **Stopping at the very first catch for full reports and baselines.** `guard` heads
+  and `cupel diff` *do* stop at the first catch (above), because they only ask whether
+  a fault was caught. Full `report`, `audit`, `review`, `check` and `guard`'s base
+  stop at the second catch so Cupel still knows which tests protect something no other
+  test catches.
 - **Testing groups of faults together.** Most faults are caught, so a group would
   almost always fail and have to be split again.
 - **Re-collecting coverage only for changed tests.** This is how a suite can look

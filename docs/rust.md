@@ -3,11 +3,11 @@
 **Bounded preview**, within the [support matrix](support.md). Coverage runs on
 any OS with a rustup toolchain and matching LLVM tools. Mutation runs through
 the user's installed [cargo-mutants](https://mutants.rs) by default (D19).
-**Real-repository acceptance is unrun** as a recorded gate: in the test-quality
-audit plan, coverage has matched plain LLVM line for line on one private
-workspace (5,828 lines), and mutation acceptance is in progress. Until it is
-recorded, treat Rust results as preview evidence. Native selective PR
-execution is unsupported.
+**Real-repository acceptance is unrun** as a recorded gate: coverage has matched
+plain LLVM line for line on one private workspace (5,828 lines), and mutation
+acceptance has been exercised on two private workspaces without a final recorded
+acceptance gate yet. Until it is recorded, treat Rust results as preview
+evidence. Native selective PR execution is unsupported.
 
 The legacy restricted backend (`backend: "cupel-rust"`) is a separate integration
 profile: it runs only with Homebrew Rust/Cargo **1.97.1** on
@@ -19,7 +19,7 @@ profile.
 
 ## Coverage
 
-Run `cupel collect-cargo --root DIR [--runs N] [--recheck UNIT…] [--out FILE] [-- cargo test args]`. Configure `runners.cargo` in `cupel.json` to select it for `report`, `check`, `guard`, `plan`, `label` and `review`. A configured `runners.cargo.tests` glob selects Cargo packages and test files and accepts brace alternatives; the direct CLI also accepts `--tests GLOB`. Cupel uses the user's Cargo and rustup environment without changing `CARGO_HOME` or `RUSTUP_HOME`. When `CARGO_TARGET_DIR` is set, builds use a repository-specific subdirectory inside it, so cached binaries from another checkout never attribute coverage to stale paths. Cargo is forced offline (`CARGO_NET_OFFLINE=true`, `--offline`): install dependencies first. A custom Cargo runner or build target (`.cargo/config.toml`, `--target`) is refused, because tests run directly on the host. The collector needs `llvm-profdata` and `llvm-cov` matching rustc's LLVM major version, from the rustup sysroot (`rustup component add llvm-tools-preview`) or from `PATH`; otherwise it exits 3 with that installation command.
+Run `cupel collect-cargo --root DIR [--runs N] [--recheck UNIT…] [--out FILE] [-- cargo test args]`. Configure `runners.cargo` in `cupel.json` to select it for `report`, `check`, `guard`, `plan`, `label` and `review`. A configured `runners.cargo.tests` glob selects Cargo packages and test files and accepts brace alternatives; the direct CLI also accepts `--tests GLOB`. Cupel uses the user's Cargo and rustup environment without changing `CARGO_HOME` or `RUSTUP_HOME`. When `CARGO_TARGET_DIR` is set, builds use a repository-specific subdirectory inside it, so cached binaries from another checkout never attribute coverage to stale paths. Cargo is forced offline (`CARGO_NET_OFFLINE=true`, `--offline`): install dependencies first. A custom Cargo runner or build target (`.cargo/config.toml`, `--target`) is refused, because tests run directly on the host. The collector needs `llvm-profdata` and `llvm-cov` matching rustc's LLVM major version, resolved from the rustup sysroot (`rustup component add llvm-tools-preview`), the `rust-objcopy` symlink target directory, `PATH`, or (on macOS with Homebrew `rustc`) Homebrew's keg-only `llvm@<major>/bin` / `llvm/bin`; otherwise it exits 3 with that installation command.
 
 How it runs:
 
@@ -31,7 +31,7 @@ How it runs:
 
 `--runs` repeats the per-test run; line coverage is united across runs, and `coverage.unstable` holds lines present on some runs only. Each run contributes a duration.
 
-**Line mapping.** LLVM export `segments` give one-based lines, byte columns, execution counts and a `hasCount` flag; each counted segment extends to the next one. Byte columns map to source characters; a line is coverable when a non-comment, non-whitespace character lies in a counted region, and covered when such a character has a positive count. Source scope is repository `.rs` files under a `src/` directory, including workspace crates, excluding `tests/`, `benches/`, `examples/`, `target/`, vendor and dot directories. Paths use `/` on every OS.
+**Line mapping.** `llvm-cov export -format=lcov` emits `SF:` file headers and `DA:<line>,<hits>` line execution records, streamed line by line in constant memory (7.5× faster than the earlier JSON export on 50k lines, staying inside a 64 MB heap). For each in-scope source file, every `DA` record marks a coverable line and any positive hit count marks it covered. Source scope is repository `.rs` files under a `src/` directory, including workspace crates, excluding `tests/`, `benches/`, `examples/`, `target/`, vendor and dot directories. Paths use `/` on every OS.
 
 **Reading sources.** Only `.rs` files are read: hashed and scanned, never printed. A module called `secrets.rs` or a `credentials/` directory is ordinary Rust; key and credential files are never `.rs`, so they are never read. A symlinked or hard-linked `.rs` file is refused; other symlinks are not followed.
 
@@ -294,4 +294,4 @@ Unknown tokens and grammar refuse: dependencies, workspaces, Cargo configuration
 
 Sites use equal-width comparison, logical and `+`/`-` replacements and retain line breaks. Ancestor module rewrites remain on their isolated original lines. Pristine original-basename symlinks and exact compiler-path remaps preserve runtime source reads, source includes and source-position macros. A kill requires a complete reported harness result with a previously passing test failure. Crashes and missing results remain errors; timeouts have no invented killer. A compiler rejection is excluded only after a successful unmutated compile and a target-source Rust diagnostic. Survivors run twice more, and historical confirmation regenerates pinned sites and performs two further repetitions. Explicit changed ranges are validated; an empty range selects nothing, malformed ranges and unknown changed paths refuse. Sampling/caps never establish completeness for unfinished units.
 
-This profile has deterministic nested-module smoke evidence for a behavior kill, an executed survivor, exact source/macro pins, invalid compilation, no coverage, freshness/refusal controls and inherited process-group timeout cleanup. It does not establish general Rust support, arbitrary native I/O containment, a native selective PR execution profile, whole-call speed improvements, or a Rust engine port. Source/full-suite and installed CLI/MCP fixture gates pass; real-repository acceptance remains unrun. The runner plans record these separate evidence levels.
+This profile has deterministic nested-module smoke evidence for a behavior kill, an executed survivor, exact source/macro pins, invalid compilation, no coverage, freshness/refusal controls and inherited process-group timeout cleanup. It does not establish general Rust support, arbitrary native I/O containment, a native selective PR execution profile, whole-call speed improvements, or a Rust engine port. Source/full-suite and installed CLI/MCP fixture gates pass; real-repository acceptance remains unrun. The [support matrix](support.md) and [HANDOFF.md](../plans/HANDOFF.md) record these separate evidence levels.

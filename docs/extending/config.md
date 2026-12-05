@@ -1,6 +1,6 @@
 # Config extensions
 
-Write `cupel.json` at the repository root and check it with `cupel validate cupel.json`. Every key and allowed value is in the [config schema](../../spec/schemas/config.schema.json). These rules are data, not executable plugins.
+Write `cupel.json` at the repository root (or run `cupel init --write` to generate a minimal starting config for your detected runners) and check it with `cupel validate cupel.json` or `cupel doctor`. Every key and allowed value is in the [config schema](../../spec/schemas/config.schema.json). These rules are data, not executable plugins.
 
 ```json
 {

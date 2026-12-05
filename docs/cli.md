@@ -120,14 +120,14 @@ For `collect-node`, exit 0 means all tests passed and input was written; 1 means
   block. [Jest](jest.md) is detected by its package dependency or
   `jest.config.*`; its supported version/environment is checked explicitly.
   Files importing `node:test` select Node's runner. Python test files select
-  [pytest](python.md), run with `python3 -m vibernt_cupel collect`. Go, Rust and
-  Ruby have bounded preview collector and mutation capabilities. Multiple configured or
+  [pytest](python.md), run with `python3 -m vibernt_cupel collect`. Go, Rust,
+  Ruby, and Dart/Flutter have bounded preview collector and mutation capabilities. Multiple configured or
   detected runners are collected and merged; unavailable collectors exit 3 with
   the cause. An external `runners.<name>.collector` command runs at the repository
   root with `--out <temporary file>` and must return `cupel-spec/1` input.
   Commands with `--input`, `--base-input` or `--head-input` can read saved inputs
   without starting a collector.
-- **Mutation** follows config `mutation` for core node:test, Vitest, Jest and pytest, and bounded preview Go, direct-file Minitest and restricted Cargo/Rust:
+- **Mutation** follows config `mutation` for core node:test, Vitest, Jest and pytest, preview workerd, and bounded preview Rust (`cargo-mutants`, `backend: "cupel"`, and restricted `backend: "cupel-rust"`), Go, direct-file Minitest, and Dart/Flutter:
   critical sources, and for `check` and `guard` with `--base` (or `guard --base-input … --changed <ref>`), changed lines.
   Results of an earlier input whose basis still holds are copied instead of run (K15, `--reuse`, `--no-reuse`); see [Faster fault testing](speed.md).
   Vitest 4/5 serves mutants through an in-memory Vite plugin inside persistent warm
@@ -222,10 +222,13 @@ baseline ran.
 
 Human output is short:
 - `report`: a summary line (tests, units, coverage, mutation score), the units whose advice is not `keep` grouped by advice, then a count of each hint.
+- `audit`: six read-only sections (possibly wrong tests, tests that catch no faults or only by crashes, code with unnoticed faults including readable code-snippet descriptions, overlap, tests to combine, coverage with unmeasured sources apart, and slowest tests).
+- `diff`: changed coverable lines, uncovered changed lines, and surviving changed-line faults with readable code-snippet descriptions (`wholeGuardPass: false`).
 - `review`: the fixed caution, candidate counts, source line sets, overlaps, groups and available observations.
 - `guard`: each check with `pass` or `FAIL`, the removed units, and the verdict.
 - `check`: one line per verdict.
 - `plan`: the order with buckets and durations; `label`: each unit's tier and reason.
+- `init`: proposed (or written) `cupel.json` and detected runners; `doctor`: one pass/warn/fail line per preflight check with remediation hints.
 
 Diagnostics follow, one per line. Colour is used only when standard output is a terminal and `NO_COLOR` is not set.
 
@@ -235,7 +238,7 @@ With `NODE_ENV=test` only, `CUPEL_TEST_COLLECTOR` and `CUPEL_TEST_MUTATOR` name 
 
 ## Experimental selective PR commands
 
-Outside the supported first release, `pr-producer`, `pr-prepare` and `pr` retain the explicit experimental Node 26.7.0 profile.
+Outside the supported first release, `pr-producer`, `pr-prepare` and `pr` retain the explicit experimental Node 26.7.0+ profile.
 They require independent trust pins and return scoped evidence, with
 `wholeGuardPass: false`. See [selective PR checks](selective-pr.md) for commands,
 trust boundaries, costs, refusals and the separate full guard requirement.

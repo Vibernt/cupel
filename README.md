@@ -189,7 +189,7 @@ Method and raw numbers: [CHANGELOG.md](CHANGELOG.md#090---2026-12-04) and
 
 *Core* runs the full guard with installed acceptance; a *preview* is bounded to the
 documented profile. The [selective PR commands](docs/selective-pr.md) are experimental:
-a Node 26.7.0 profile outside the supported first release, on Linux and macOS (it refuses on Windows). The
+a Node 26.7.0+ profile outside the supported first release, on Linux and macOS (it refuses on Windows). The
 [support matrix](docs/support.md) is the authoritative contract, and each runner has its
 own page: [Vitest](docs/vitest.md), [Jest](docs/jest.md), [Python](docs/python.md),
 [Rust](docs/rust.md), [Go](docs/go.md), [Ruby](docs/ruby.md), [Dart and Flutter](docs/dart.md),
@@ -201,9 +201,10 @@ own page: [Vitest](docs/vitest.md), [Jest](docs/jest.md), [Python](docs/python.m
 cupel mcp --root /absolute/path/to/your/project
 ```
 
-Point Claude Code, Cursor or Codex at that command. Agents read `cupel_review` and
-`cupel_audit` before changing tests and run a fresh `cupel_guard` afterwards.
-[MCP setup](docs/mcp.md)
+Point Claude Code, Cursor or Codex at that command. Agents run `cupel_doctor`
+for fast preflight, read `cupel_review` and `cupel_audit` before changing tests,
+use `cupel_diff` while iterating (`wholeGuardPass: false`), and run a fresh
+`cupel_guard` afterwards. [MCP setup](docs/mcp.md)
 
 ## Honest limits
 

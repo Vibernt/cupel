@@ -39,7 +39,7 @@ Snapshots live only in the server process and are bound to its git root. The cac
 
 ## Cleaning up tests with an agent
 
-Call `cupel_review` once for the candidate pack. Read each named test and its assertions, then propose and make the change. Run `cupel_guard` against the base before committing; its failure must be resolved or handled through the existing human approval process. Cupel never advises removal. A missing assertion sidecar leaves assertion observations absent; merged inputs accept the multi-runner sidecar from `cupel assertions`. A pseudo-test reason needs function-scope `body-replace` results and matching `functionSites` in the input; ordinary collection omits it.
+Call `cupel_doctor` first to verify config, runtimes and collectors without running project tests. Call `cupel_review` (or `cupel_audit`) for the candidate pack, read each named test and its assertions, then propose and make the change. While iterating on edits, `cupel_diff` provides a fast scoped changed-lines check (`wholeGuardPass: false`). Run `cupel_guard` against the base before committing; its failure must be resolved or handled through the existing human approval process. Cupel never advises removal. A missing assertion sidecar leaves assertion observations absent; merged inputs accept the multi-runner sidecar from `cupel assertions`. A pseudo-test reason needs function-scope `body-replace` results and matching `functionSites` in the input; ordinary collection omits it.
 
 ## Claude Code
 
@@ -82,7 +82,7 @@ private publishing guard. Use the local `node /path/to/packages/cupel/bin/cupel.
 ## Experimental selective PR tools
 
 Outside the supported first release, `cupel_pr_producer`, `cupel_pr_prepare` and
-`cupel_pr` retain the experimental Node 26.7.0 selective profile. They return distinct scoped data and require
+`cupel_pr` retain the experimental Node 26.7.0+ selective profile. They return distinct scoped data and require
 independently trusted pins; they never claim a whole-suite guard pass. See
 [selective PR checks](selective-pr.md) for the exact preparation and request
 contract. Node 22 selective execution refuses.

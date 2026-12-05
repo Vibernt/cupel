@@ -62,8 +62,10 @@ to keep results between runs on CI machines that start empty.
 
 ## 5. Working with coding agents
 
-- Give the agent the MCP server (`cupel mcp --root …`) or the CLI, and ask it to
-  read `cupel_review` or `cupel_audit` before changing tests.
+- Give the agent the MCP server (`cupel mcp --root …`) or the CLI. Start with
+  `cupel_doctor` to verify config and runtimes without running tests, and ask
+  the agent to read `cupel_review` or `cupel_audit` before changing tests.
+- While editing, `cupel_diff` gives fast changed-lines feedback (`wholeGuardPass: false`).
 - Ask for a fresh `cupel_guard` after its change, and read the diff yourself.
 - Treat "these tests overlap" as a question for the agent to answer by reading
   assertions, never as permission to delete.
@@ -81,7 +83,10 @@ to keep results between runs on CI machines that start empty.
 
 ## 7. Rust
 
-- Install cargo-mutants yourself; Cupel never downloads it.
+- Install cargo-mutants yourself; Cupel never downloads it. Coverage streams
+  compact `llvm-cov export -format=lcov` line by line across parallel workers
+  and resolves rustup `llvm-tools-preview`, `PATH`, or (on macOS with Homebrew
+  `rustc`) Homebrew LLVM automatically.
 - Prefer `"backend": "cupel"`: it keeps its build session in your cache between runs,
   so repeat runs on an unchanged project start in seconds. Clear it with
   `cupel clean --rust-sessions`; it never grows past `sessionCapGB` (10 GB).

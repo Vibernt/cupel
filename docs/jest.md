@@ -22,15 +22,18 @@ uses a custom Node environment to record V8 precise coverage from setup,
 `beforeEach`, body, and `afterEach`. Overlapping concurrent intervals go to
 every active test. The two runs are united and variable lines are marked
 `coverage.unstable`. Requested rechecks use fresh processes and select exact
-IDs, including a single duplicate-name occurrence. Mutants are given to a
-wrapper before the project's transformer inside persistent warm worker processes
-(`readConfigs`, per-worker `HasteMap`, and `TestRunner`, up to `jobs` concurrent
-workers), falling back to cold Jest runs for `globalSetup`/`globalTeardown` or
-worker boot failures. A session-scoped transform cache under `.scratch/` caches
-untouched files while a mutant-aware `getCacheKey` busts the cache for each
-mutated file and run, keeping the load proof intact; mutant specs are passed via
-a scratch file rather than environment variables so large sources never hit OS
-environment limits. Cupel never modifies project source files.
+IDs, including a single duplicate-name occurrence. Mutants are syntax-checked in a persistent worker stream, scheduled from a
+continuous work-stealing queue with per-file baseline deduplication, and given
+to a wrapper before the project's transformer inside persistent warm worker
+processes (`readConfigs`, per-worker `HasteMap`, and `TestRunner`, up to `jobs`
+concurrent workers — 3.3×–4.8× faster), falling back to cold Jest runs for
+`globalSetup`/`globalTeardown`, `CUPEL_JEST_COLD=1`, or worker boot failures. A
+session-scoped transform cache under `.scratch/` caches untouched files while a
+mutant-aware `getCacheKey` busts the cache for each mutated file and run,
+keeping the load proof intact; mutant specs are passed via a scratch file
+(`CUPEL_JEST_MUTANT_FILE`) rather than environment variables so large sources
+never hit OS environment limits. Collection also reduces per-test V8 coverage
+compactly in memory. Cupel never modifies project source files.
 
 For each fault, covering files whose tests caught it in the previous input run
 first. Next come colocated or mirrored `.test`/`.spec` files named for the faulty

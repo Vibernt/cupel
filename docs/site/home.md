@@ -46,11 +46,14 @@ the [support contract](../support.md) for per-runner platform boundaries.
 ## Why it is fast enough
 
 A fault runs only the tests that run its line, the tests that caught it last time go
-first, it stops after two catches (one in a pull-request guard), unchanged answers are
-reused, Vitest 4/5 and Jest 30 reuse warm worker pools across faults (2.9×–5.0× faster),
-Go collects per-test coverage in-process via `runtime/coverage`, Rust streams compact
-LLVM LCOV exports across parallel workers and compiles many faults into one build, and
-Python re-arms `sys.monitoring` only on code objects each test actually ran.
+first, it stops after two catches (one in a pull-request guard or `cupel diff`),
+unchanged answers are reused, Vitest 4/5 and Jest 30 reuse warm worker pools across
+faults (2.9×–5.0× faster), JS/TS syntax checks share one persistent worker and
+continuous work-stealing queues avoid batch stragglers, Go collects per-test coverage
+in-process via `runtime/coverage`, Rust streams compact LLVM LCOV exports across
+parallel workers and compiles many faults into one build, Python re-arms
+`sys.monitoring` only on code objects each test actually ran, and the pure engine
+scales linearly across multi-thousand-test suites.
 [Faster fault testing](../speed.md) explains each step.
 
 ## Honest limits

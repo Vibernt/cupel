@@ -31,9 +31,12 @@ No test may modify the read-only reference repositories.
 
 The full Node suite also exercises native mutation and installed artifacts.
 The restricted Rust path currently requires the fixed Homebrew Rust/Cargo 1.97.1
-and matching LLVM tools on `aarch64-apple-darwin`; it is not an optional portable
-integration. Selective package tests need Node 26.7.0 even when the test host is
-Node 22. Set `CUPEL_PR_NODE` to its absolute executable before those runs.
+and matching LLVM tools on `aarch64-apple-darwin` (Cupel resolves keg-only
+Homebrew LLVM matching `rustc`'s LLVM version automatically); it is not an
+optional portable integration. Selective package tests need Node 26.7.0+ even
+when the test host is Node 22 (`packages/cupel/test/support/node-paths.mjs`
+resolves canonical Node 26/22 binaries dynamically, and `CUPEL_PR_NODE` /
+`CUPEL_TEST_NODE26` / `CUPEL_TEST_NODE22` override them).
 Do not claim a complete full-suite pass on a host missing these requirements.
 
 ## Hosted CI
@@ -86,7 +89,7 @@ POSIX-only by contract today, so its native Windows cases are expected to expose
 that limitation rather than establish Windows mutation acceptance.
 
 For changes that spawn Node or use newer Node APIs, also run Node tests on Node
-22. On the maintainer's machine, with Node 26.7.0 prepared separately:
+22. On the maintainer's machine, with Node 26.7.0+ prepared separately:
 
 ```sh
 CUPEL_PR_NODE=/opt/homebrew/bin/node \
@@ -152,10 +155,14 @@ runner fixture, real-repository and hosted enforcement evidence are distinct.
 
 ```sh
 node --test packages/cupel/test/release-support.test.mjs \
-  packages/cupel/test/release-support-source.test.mjs
+  packages/cupel/test/release-support-source.test.mjs \
+  scripts/site/build.test.mjs
+node scripts/site/build.mjs
 ```
 
 These check support tiers, accepted evidence, current source/licence guidance,
-local documentation links and CLI/MCP scope wording. Package smoke tests cover
-the documented local install path. Documentation checks do not establish a
-new real-repository runner acceptance or live GitHub enforcement.
+local documentation links, CLI/MCP scope wording, and a byte-identical build of
+all 25 static documentation pages (`docs/site/nav.json`) with zero broken links
+or missing anchors. Package smoke tests cover the documented local install path.
+Documentation checks do not establish a new real-repository runner acceptance or
+live GitHub enforcement.

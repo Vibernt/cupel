@@ -18,8 +18,8 @@ none of your saved settings.
 ## Coverage by instrumentation
 
 The Dart VM's own coverage does not meet SPEC K1: it reports only lines that hold a call or an operator, so lines
-such as `return lo;` or `var total = 0;` never appear, and its per-line numbers count positions, not runs (Dart spike
-S27). Cupel therefore instruments a **scratch copy** of the package (under
+such as `return lo;` or `var total = 0;` never appear, and its per-line numbers count positions, not runs.
+Cupel therefore instruments a **scratch copy** of the package (under
 `.scratch/`, deleted after the run; the project is never written):
 
 - one probe per block (after `{`), per statement in a block (before it), per lone branch (wrapped as
