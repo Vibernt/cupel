@@ -1,5 +1,5 @@
 // `cupel collect-dart`: per-test coverage for Dart (`dart test`) and Flutter (`flutter test`) packages
-// (plans/DART.md, bounded preview).
+// (docs/dart.md, bounded preview).
 //
 // The Dart VM's own coverage leaves out statement lines (spike S27), so the collector instruments a scratch copy:
 // one probe per block, statement and expression body, placed by Cupel's Dart helper on the real parser. One process

@@ -1,7 +1,7 @@
 # Roadmap
 
-**Current (2026-11-24): version 0.4.0.** For the present state, what 0.2–0.4 added, the
-decisions behind them and the open items, see [HANDOFF.md](HANDOFF.md). The sections
+**Current (2026-12-04): version 0.9.0.** For the present state, what 0.2–0.9 added, the
+decisions behind them and the open items, see [HANDOFF.md](HANDOFF.md) and [CHANGELOG.md](../CHANGELOG.md). The sections
 below are the historical first-release roadmap.
 
 ## Frozen first-release scope (2026-10-26)
@@ -18,12 +18,11 @@ visibility condition. npm and PyPI remain unpublished; their private publishing
 guards stay enabled. Registry uploads, publishing tags/releases and social
 posting still require separate explicit owner approval.
 
-The [versioned candidate record](results/2026-10-26-private-candidate.md) preserves
-its private artifact acceptance: **630 Node tests on each of Node 26 and Node 22**,
+The [0.1.0 release checklist](FIRST-RELEASE-CHECKLIST.md) and [CHANGELOG.md](../CHANGELOG.md#010---2026-10-27) preserve
+its private artifact acceptance (**630 Node tests on each of Node 26 and Node 22**,
 **45 Python tests**, **35 Ruby tests / 148 assertions**, all without skips, plus
-fresh real-Jest CLI/MCP positive and negative controls. Its local handoff is
-`.scratch/private-candidate/release-0.1.0/handoff.json`. The stable local install
-and its rollback are recorded there. Historical 0.0.0 handoffs are preserved.
+fresh real-Jest CLI/MCP positive and negative controls). Its local handoff is
+`.scratch/private-candidate/release-0.1.0/handoff.json`. Historical 0.0.0 handoffs are preserved.
 
 Next best action: verify the authorized public GitHub source and documented
 source-install workflow, then review the launch copy. Source visibility does not
@@ -34,8 +33,8 @@ promote experimental support or approve package uploads.
 The table below retains the milestone definitions. Implemented code and completed
 acceptance are distinct:
 
-- M0–M3: engine, CLI, schemas and 78 conformance cases exist; current full gates
-  are recorded in `RELEASE-READINESS.md` after integration.
+- M0–M3: engine, CLI, schemas and 78 conformance cases exist; consolidated 0.1.0 gates
+  are recorded in [FIRST-RELEASE-CHECKLIST.md](FIRST-RELEASE-CHECKLIST.md).
 - M4: MCP and D15 review pack implemented; S13 reviewed three real candidates and
   retained them. No review → edit → guard cleanup saving is claimed.
 - M5: Action wrapper and local real-CLI negative tests implemented. Hosted

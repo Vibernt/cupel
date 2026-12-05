@@ -1,4 +1,4 @@
-// Mutation for Node (M3, DESIGN-M3.md "Mutation"; SPEC 3.5, K5 to K7; decisions D5 and D6).
+// Mutation for Node (plans/ARCHITECTURE.md; SPEC 3.5, K5 to K7; decisions D5 and D6).
 //
 //   mutateNode({ root, config, input, scope, log }) -> Promise<mutation>
 //   confirmSurvivors({ root, input, mutation, ids }) -> Promise<mutation>
@@ -110,7 +110,7 @@ function* each(intervals) {
   for (const [s, e] of intervals) for (let n = s; n <= e; n++) yield n;
 }
 
-/** The lines to mutate per source, from the scope (DESIGN-M3): critical sources, changed lines, targeted units. */
+/** The lines to mutate per source, from the scope: critical sources, changed lines, targeted units. */
 function scopeLines({ input, cfg, model, scope, scratch = false }) {
   const out = new Map();
   const add = (source, intervals) => {

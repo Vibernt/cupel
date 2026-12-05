@@ -3,8 +3,8 @@
 Each spike answers one risky question before the build commits to it. Run them read-only against real suites; never change those repositories. Record results in `plans/spikes/<id>.md` (numbers, method, verdict).
 
 Source suites (local checkouts, read-only):
-- Vibernt Assay: `~/cri-ci` (origin/main). ~4,300 Node tests in 421 files, 163 workerd, 677 Python. Node 22+, `node --test tests/*.test.mjs`; run with `PATH=/opt/homebrew/bin:$PATH` (system python 3.9 breaks ~40 tests); `npm run -s test:quiet` prints only failures.
-- CodeCrystal: `~/codecrystal`. 1,587 pytest tests (`.venv/bin/python -m pytest -q -m "not load" --ignore-glob='tests/test_ai_cv_*'`), hub-ts Vitest ~2,000, web Vitest ~230.
+- Vibernt Assay: `/Users/vid/vibernt/assay` (`origin/main`). ~4,300 Node tests in 421 files, 163 workerd, 677 Python. Node 22+, `node --test tests/*.test.mjs`; run with `PATH=/opt/homebrew/bin:$PATH` (system python 3.9 breaks ~40 tests); `npm run -s test:quiet` prints only failures.
+- CodeCrystal: `/Users/vid/vibernt/codecrystal` (compat symlink `~/codecrystal`). 1,587 pytest tests (`.venv/bin/python -m pytest -q -m "not load" --ignore-glob='tests/test_ai_cv_*'`), hub-ts Vitest ~2,000, web Vitest ~230.
 - Benchmark forks (owner's GitHub `vidhatanand/mastra`, `vidhatanand/better-auth`): clone locally into a scratch folder; keep the forks' GitHub Actions off.
 
 | Id | Question | How | Done when | Box |

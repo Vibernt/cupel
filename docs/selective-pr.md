@@ -106,4 +106,4 @@ MCP exposes equivalent strict tools: `cupel_pr_producer`, `cupel_pr_prepare` and
 `cupel_pr`. Their schemas require the profile, exact base, independent pins and
 external output paths. They return the same distinct scoped data without report
 paging or cached execution. Source, installed-package and real-workload
-acceptance are tracked separately in [release readiness](../plans/RELEASE-READINESS.md).
+acceptance are tracked separately in [the release checklist](../plans/FIRST-RELEASE-CHECKLIST.md).

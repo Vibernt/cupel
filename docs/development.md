@@ -25,7 +25,7 @@ also runs it. GitHub Actions runs the larger hosted matrix below.
 `test:py` uses `python3 -m unittest` on POSIX and `python -m unittest` on Windows.
 Actual pytest fixtures additionally need
 Python 3.12+ and pytest; some tests currently use the maintainer's read-only
-CodeCrystal Python environment. `test:ruby` requires Minitest when Ruby is
+CodeCrystal Python environment (`/Users/vid/vibernt/codecrystal`, compat symlink `~/codecrystal`). `test:ruby` requires Minitest when Ruby is
 available; it explicitly skips if Ruby is missing. Inspect output for skips.
 No test may modify the read-only reference repositories.
 
@@ -72,7 +72,7 @@ The workflow exports `CUPEL_TEST_NODE22`, `CUPEL_TEST_NODE26` and
 `CUPEL_TEST_PYTHON`, `CUPEL_PACKAGE_PYTHON`, `CUPEL_PACKAGE_WHEELS`,
 `CUPEL_JEST_MODULES`, and
 `CUPEL_TEST_VITEST4_MODULES` / `CUPEL_TEST_VITEST5_MODULES`. The Vitest
-variables replace the maintainer-only CodeCrystal dependency paths in CI; when
+variables replace the maintainer-only CodeCrystal dependency paths (`/Users/vid/vibernt/codecrystal`, compat symlink `~/codecrystal`) in CI; when
 unset, those read-only paths remain the local defaults.
 
 The restricted `backend: "cupel-rust"` integration is the only host-profile
@@ -102,8 +102,8 @@ does not enable selective execution on Node 22.
 | Tooling | Ordinary run behavior | Required acceptance |
 | --- | --- | --- |
 | Jest fixture | Actual-runtime cases skip when its dependencies are absent. | Prepare the lockfile with `npm ci --prefix spec/conformance/adapters/jest`, then run `CUPEL_REQUIRE_JEST=1 node --test packages/cupel/test/jest-runtime.test.mjs`. This explicit dependency preparation may use the npm registry; Cupel does not perform it. |
-| Vitest fixtures | Cases skip if the exact local Vitest/TypeScript dependencies are missing. They use `CUPEL_TEST_VITEST4_MODULES` and `CUPEL_TEST_VITEST5_MODULES`, defaulting to the maintainer's read-only CodeCrystal `node_modules`. | Both tested versions, 4.1.11 and 5.0.1 must execute. Hosted CI prepares and points at both trees; there is no single required-fixture flag, so inspect outcomes and do not count skips as acceptance. |
-| Python fixtures | Static tests run; actual-runtime tests use `CUPEL_TEST_PYTHON`, defaulting to the maintainer's read-only CodeCrystal Python. | Require the actual fixture cases to run with Python 3.12+; hosted CI prepares Python 3.14 / pytest 9.1.1 and points the tests at it. |
+| Vitest fixtures | Cases skip if the exact local Vitest/TypeScript dependencies are missing. They use `CUPEL_TEST_VITEST4_MODULES` and `CUPEL_TEST_VITEST5_MODULES`, defaulting to the maintainer's read-only CodeCrystal `node_modules` (`~/codecrystal` -> `/Users/vid/vibernt/codecrystal`). | Both tested versions, 4.1.11 and 5.0.1 must execute. Hosted CI prepares and points at both trees; there is no single required-fixture flag, so inspect outcomes and do not count skips as acceptance. |
+| Python fixtures | Static tests run; actual-runtime tests use `CUPEL_TEST_PYTHON`, defaulting to the maintainer's read-only CodeCrystal Python (`~/codecrystal` -> `/Users/vid/vibernt/codecrystal`). | Require the actual fixture cases to run with Python 3.12+; hosted CI prepares Python 3.14 / pytest 9.1.1 and points the tests at it. |
 | Go/Ruby mutation | Some native CLI cases skip without exact Go 1.27.1 or MRI 4.0.7 / Minitest 6.0.0. | `CUPEL_REQUIRE_NATIVE_MUTATION=1` makes those CLI prerequisite checks fail. |
 | Rust mutation | Portable rustup coverage and cargo-mutants cases use the prepared tools. The restricted backend skips with its exact missing-profile reason. | The exact Homebrew host/toolchain profile in [Rust limits](rust.md), with `CUPEL_REQUIRE_RESTRICTED_RUST=1`, is required for restricted-backend acceptance. |
 

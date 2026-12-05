@@ -70,11 +70,10 @@ authorized. Registry uploads, publishing tags/releases and social posting still
 require separate explicit owner approval. npm stays `private: true`; Python
 keeps `Private :: Do Not Upload`; npm and PyPI remain unpublished.
 
-[Release checklist](../plans/FIRST-RELEASE-CHECKLIST.md) tracks the remaining
-source, artifact and commit-review gates, plus the distinct source and registry
-publication decisions. Historical runtime counts and artifact
-hashes in [release readiness](../plans/RELEASE-READINESS.md) describe their named
-handoffs; they do not certify later source changes.
+[Release checklist](../plans/FIRST-RELEASE-CHECKLIST.md) tracks the
+`0.1.0` source, artifact and commit-review gates, runner capability matrix,
+historical runtime counts/artifact hashes for named handoffs (which do not certify later source changes), plus the distinct source and registry
+publication decisions.
 
 Narrow Jest real-repository acceptance used the original jest-junit commit
 `f33e1f2c5bfb80e300cb5ed5734503d5d17f8ef0`: **51 original tests / 4 files**, all
@@ -101,18 +100,10 @@ corresponding handoff before using the maintainer's stable local path.
 
 The current source release uses version **0.9.0** of the npm package (`@vibernt/cupel`; 0.1.1 added collect-once CI collection, 0.1.2 makes `check`'s C3 leave out unstable lines, 0.2.0 adds `cupel audit`, Rust coverage on any OS with cargo-mutants, and Worker code in workerd; 0.3.0 makes fault testing faster: reuse of earlier results, Python stops once two units caught a fault, Rust skips lines no test runs, tests only the packages that run the code and honours `maxMutants`; 0.4.0 adds Cupel's own Rust fault runner (`backend: "cupel"`) and fault-test slices for CI; 0.5.0 keeps Rust builds between runs and shares one prepared build between CI slices, tries each fault's most likely catching tests first in every language, and brings Go and Ruby fault testing up to the other runners, with one shared build for Go; 0.5.1 combines the results of runners that test the same sources; 0.6.0 measures JSX and TypeScript that node:test runs through a project loader, mapped through its source maps, fixes faults in `.ts` under a loader being reported caught when they were not, lists sources a runner cannot measure apart in reports instead of dropping them, and leaves TypeScript declaration files out of coverage; from 0.6.0 the hosted CI passes on Linux, macOS and Windows; 0.7.0 adds Dart and Flutter as a bounded preview; 0.8.0 fixes Vitest 5 fault testing, assesses a package of a monorepo in place (`--root`), measures code tests run through `vm` with a filename and adds `scope.unmeasured`, names what broke reuse, and tidies Cupel's working folders; 0.9.0 accelerates execution across every layer — linear-time engine audit/review, streaming reuse hashing, persistent JS syntax validation, continuous work-stealing mutation queues, warm Vitest 4/5 and Jest 30 worker pools with mutant-aware transform caching, Go in-process `runtime/coverage` collection, Rust streaming LCOV exports with parallel workers — and adds daily-use tools: `cupel init`, `cupel doctor`, fast changed-lines `cupel diff` (`wholeGuardPass: false`), SARIF 2.1.0 output (`--format sarif`), readable surviving-mutant code-snippet descriptions, and MCP progress/cancellation/`cupel_diff`/`cupel_doctor`) and the first-party [MIT licence](../LICENSE). The Python collector package `vibernt-cupel` is 0.5.0 (0.1.1 added the `no-assertion` and `tautology` findings; 0.2.0 stops early and reuses results; 0.3.0 plans and runs slices and records each fault's time; 0.4.0 tries each fault's earlier catching tests and its own test files first; 0.4.1 collects and tests faults on Windows; 0.4.2 says what pytest printed when an unmutated run fails; 0.5.0 uses local `sys.monitoring` code-object re-arming, `O(1)` hook indexing, continuous work-stealing mutation scheduling, and readable mutant descriptions).
 See [local installation](install.md) and [artifact provenance](private-use.md#artifact-provenance).
-The [versioned candidate record](../plans/results/2026-10-26-private-candidate.md)
-records fresh 0.1.0 verification and artifact identities. The
-[0.9.0 release record](../plans/results/2026-12-04-0.9.0-release.md), the
-[0.8.0 release record](../plans/results/2026-12-01-0.8.0-release.md), the
-[0.7.0 release record](../plans/results/2026-11-29-0.7.0-release.md), the
-[0.6.0 release record](../plans/results/2026-11-27-0.6.0-release.md), the
-[0.5.1 release record](../plans/results/2026-11-26-0.5.1-release.md), the
-[0.5.0 release record](../plans/results/2026-11-25-0.5.0-release.md), the
-[0.4.0 release record](../plans/results/2026-11-23-0.4.0-release.md), the
-[0.3.0 release record](../plans/results/2026-11-23-0.3.0-release.md) and the
-[0.2.0 record](../plans/results/2026-11-23-0.2.0-candidate.md) list
-what each adds, its evidence and what is not verified (Linux and Windows before 0.6.0, a
+The [release checklist](../plans/FIRST-RELEASE-CHECKLIST.md)
+records fresh 0.1.0 verification and artifact identities, the
+[0.9.0 release record](../plans/results/2026-12-04-0.9.0-release.md) holds current verification evidence and digests, and the
+[changelog](../CHANGELOG.md) summarizes what each earlier release (`0.1.0`–`0.8.0`) added alongside what remains unverified (Linux and Windows before 0.6.0, a
 full cargo-mutants run on a real workspace, `crossRunner` end to end). Registry uploads,
 publishing tags/releases and social posting remain separate approval decisions.
 Historical candidate records continue to describe their named private artifacts.

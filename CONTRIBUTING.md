@@ -54,7 +54,7 @@ Report what changed, test counts and failures, decisions made, any owner decisio
 needed, and what remains unverified. Record spike methods, numbers and verdicts
 in `plans/spikes/S<n>.md`. Inspect the exact staged files before committing;
 keep secrets, scratch output and unrelated personal material out of Git.
-Do not modify `~/cri-ci` or `~/codecrystal`; those repositories
+Do not modify `/Users/vid/vibernt/assay` or `/Users/vid/vibernt/codecrystal`; those repositories
 are read-only references. Use an ignored `.scratch/` copy for experiments.
 
 The owner authorized public GitHub source publication for `Vibernt/cupel` on

@@ -3,7 +3,7 @@ import { writeAssertions } from '../assertions/sidecar.mjs';
 //
 //   collectNode({ root, config, files, runs = 2, recheck = [], log }) -> Promise<input>
 //
-// See packages/cupel/DESIGN-M3.md ("Collector") and spec/SPEC.md sections 3, 14 (K1-K12) and 15.
+// See plans/ARCHITECTURE.md ("Collectors") and spec/SPEC.md sections 3, 14 (K1-K12) and 15.
 //
 //  1. Sources (K1, K2): JavaScript and erasable TypeScript files minus test directories, dependency
 //     directories and dot-directories, narrowed by config `scope`. Each gets its coverable lines (the line

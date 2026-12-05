@@ -60,7 +60,7 @@ const cache = new Map();
  * - `*` matches any run of characters except `/`; `?` one character except `/`.
  * - `**` inside a segment (such as `a**b`) is not a whole segment: with `loose` it matches any
  *   run including `/`, otherwise it behaves as `*`. Critical globs are loose and minor globs
- *   strict, so the ambiguous form always errs towards protecting tests (ENGINE-NOTES).
+ *   strict, so the ambiguous form always errs towards protecting tests (SPEC section 5).
  */
 export function globToRegExp(glob, loose) {
   const key = `${loose ? 1 : 0}\u0000${glob}`;

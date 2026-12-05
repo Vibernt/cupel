@@ -4,13 +4,7 @@ The documentation is also published at **[vibernt.github.io/cupel](https://viber
 Start with the [README](../README.md) for what Cupel does and a first run. The
 [support matrix](support.md) is the contract: core JS/TS/Python ordinary full guard,
 bounded Go, Ruby, Rust and [Dart and Flutter](dart.md) previews, the workerd preview, and experimental selection
-outside the supported first release. See the [changelog](../CHANGELOG.md) and release records, newest first: [0.9.0](../plans/results/2026-12-04-0.9.0-release.md),
-[0.8.0](../plans/results/2026-12-01-0.8.0-release.md),
-[0.7.0](../plans/results/2026-11-29-0.7.0-release.md),
-[0.6.0](../plans/results/2026-11-27-0.6.0-release.md), [0.5.1](../plans/results/2026-11-26-0.5.1-release.md),
-[0.5.0](../plans/results/2026-11-25-0.5.0-release.md),
-[0.4.0](../plans/results/2026-11-23-0.4.0-release.md), [0.3.0](../plans/results/2026-11-23-0.3.0-release.md),
-[0.2.0](../plans/results/2026-11-23-0.2.0-candidate.md).
+outside the supported first release. See the [changelog](../CHANGELOG.md) for all releases (`0.1.0`–`0.9.0`) and the [0.9.0 release record](../plans/results/2026-12-04-0.9.0-release.md).
 
 ## Getting started
 
@@ -43,8 +37,7 @@ outside the supported first release. See the [changelog](../CHANGELOG.md) and re
 
 - [Contributing](../CONTRIBUTING.md) and [development checks](development.md): targeted tests, required tools, optional fixture skips and artifact gates.
 - [Spec](../spec/SPEC.md) and [locked decisions](../plans/DECISIONS.md): normative behavior and constraints.
-- [First-release checklist](../plans/FIRST-RELEASE-CHECKLIST.md) and [release readiness](../plans/RELEASE-READINESS.md): source/artifact gates, named handoffs and pending work.
-- [Runner completion](../plans/RUNNER-COMPLETION.md): capability and evidence detail.
+- [First-release checklist](../plans/FIRST-RELEASE-CHECKLIST.md): `0.1.0` source/artifact gates, runner capability matrix, named handoffs and pending work.
 - [Jest real-repository acceptance](../plans/results/2026-10-26-jest-acceptance.md): complete 51-test lane, mutants and negative guard control.
 - [Audited benchmark](../bench/BENCHMARK.md): historical measurements and their limitations.
 

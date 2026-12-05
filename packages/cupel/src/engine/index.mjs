@@ -1,5 +1,5 @@
 // The Cupel engine (cupel-spec/1): a pure function from command, inputs, config and arguments to
-// a report and an exit code. No I/O, no clock, no randomness. See spec/SPEC.md and ENGINE-NOTES.md.
+// a report and an exit code. No I/O, no clock, no randomness. See spec/SPEC.md.
 
 import { cmp } from './order.mjs';
 import { effectiveConfig } from './config.mjs';

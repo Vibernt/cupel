@@ -1,4 +1,4 @@
-// Dart and Flutter fault testing (plans/DART.md, bounded preview).
+// Dart and Flutter fault testing (docs/dart.md, bounded preview).
 //
 // Faults are typed by Cupel's helper on the resolved program and rendered into a scratch copy, never the project.
 // One switched build holds every fault behind a constant switch (`__cupel_f.on(N)`); the helper's resolved analysis

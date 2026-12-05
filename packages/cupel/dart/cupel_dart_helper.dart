@@ -4,7 +4,7 @@
 //   dart --packages=<package_config.json> cupel_dart_helper.dart <request.json> <response.json>
 //
 // The request lists files. For each source file the response holds the probes the collector inserts (SPEC K1 by
-// instrumentation, plans/DART.md), the lines each probe owns, and the fault sites; for each test file, the test and
+// instrumentation, docs/dart.md), the lines each probe owns, and the fault sites; for each test file, the test and
 // group calls with their titles as written and their literal tags, and where `main` starts. Offsets are UTF-16 code
 // units of the file's text, the same units as JavaScript string indexes. Only insertions are planned: no line moves.
 import 'dart:convert';
@@ -351,7 +351,7 @@ const _cmpFlip = {'==': '!=', '!=': '==', '<': '>=', '>=': '<', '>': '<=', '<=':
 const _boundary = {'<': '<=', '<=': '<', '>': '>=', '>=': '>'};
 
 /// Fault sites, in source order. Each has the span it replaces and how the faulty text is built from its parts, so
-/// nested sites can be rendered together in one switched build (plans/DART.md).
+/// nested sites can be rendered together in one switched build (docs/dart.md).
 class _Sites extends RecursiveAstVisitor<void> {
   _Sites(this.file);
   final SourceFile file;

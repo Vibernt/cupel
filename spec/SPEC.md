@@ -4,7 +4,7 @@ This is the normative definition of Cupel. Every implementation, in any language
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Rule identifiers such as **T3** are stable. Every engine rule (prefixes I, T, S, A, P, C, G, L, R, E) has at least one positive and one negative conformance case. Collector rules (prefix K) are proved by the adapter conformance kit. A reference such as "spike S6" points to [`plans/spikes/`](../plans/spikes/), never to a rule.
 
-The clarifications in this spec record the readings an independent implementation needed (see `packages/cupel/ENGINE-NOTES.md`). Where the spec once allowed two readings, it now names the one that protects tests or fails the guard.
+The clarifications in this spec record the readings an independent implementation needed: where the spec once allowed two readings, it names the one that protects tests or fails the guard.
 
 The evidence behind each rule is in [`plans/spikes/`](../plans/spikes/), and the decisions in [`plans/DECISIONS.md`](../plans/DECISIONS.md).
 
@@ -115,7 +115,7 @@ A mutant is **detected** when its status is `killed` or `timeout`.
 ## 4. Input integrity
 
 - **I1** The input MUST validate against `input.schema.json`, and every config against `config.schema.json`. Otherwise the engine reports the diagnostic `invalid-input` (or `invalid-config`) with the JSON path, and exits 2.
-- **I2** Every test id referenced in `coverage`, `mutation.mutants[].killedBy`, `brittleness`, and argument `tests` MUST exist in `tests`, and every key of a mutant's `killKinds` MUST be in its `killedBy` (`kill-kind-not-killer`). Every unit id in `coverage.rechecked`, `mutation.targeted` and `shapes` MUST be a unit. Rows of a unit MUST share `file`, and test ids MUST be unique. When `runtimes` is present, every test MUST name a `runner` listed there, and runners MUST be unique in `runtimes`. Otherwise the diagnostic is `unknown-test`, `unknown-unit`, `unit-spans-files`, `duplicate-test` or `unknown-runner`, and the exit code is 2.
+- **I2** Every test id referenced in `coverage`, `mutation.mutants[].killedBy`, `brittleness`, and argument `tests` MUST exist in `tests`, and every key of a mutant's `killKinds` MUST be in its `killedBy` (`kill-kind-not-killer`). Keys of `coverage.byFile` and `coverage.setup` are not diagnosed against `tests`; `byFile` keys with no tests still count as other files in file-level uniqueness and appear in `files`. Every unit id in `coverage.rechecked`, `mutation.targeted` and `shapes` MUST be a unit. Rows of a unit MUST share `file`, and test ids MUST be unique. When `runtimes` is present, every test MUST name a `runner` listed there, and runners MUST be unique in `runtimes`. Otherwise the diagnostic is `unknown-test`, `unknown-unit`, `unit-spans-files`, `duplicate-test` or `unknown-runner`, and the exit code is 2.
 - **I3** Every line in a coverage or mutation entry MUST be a coverable line of a source in `sources`, and every range (in `sources`, coverage, mutation and argument `changed`) MUST have start ≤ end. A source with `unmeasured` MUST have no coverable lines (`unmeasured-coverable`). Otherwise the diagnostic is `line-not-coverable`, `unknown-source`, `bad-range` or `unmeasured-coverable`, and the exit code is 2.
 - **I4** Review's `units` must resolve to at least one unit, row or test file for each name; unknown names produce `unknown-unit`. The optional assertion sidecar must match the input identity and have structurally valid recordings; otherwise `invalid-assertions` exits 2. Optional function sites must match their mutants and source ranges; otherwise `invalid-function-site` exits 2.
 - **I5** A collection shard's index MUST NOT exceed its total, and an input MUST NOT contain both `collection.shard` and `collection.subset`. Violations are `invalid-input` with exit 2. Guard, report and review MUST refuse a subset input with `subset-input` (severity error, path `/collection/subset`, exit 2); with two inputs the message names `base:` or `head:`. Check, plan and label MAY use subsets, because they judge only named units or the available inventory. A subset head cannot be used for whole-suite guard: it would count unselected tests' lines as lost.
@@ -125,16 +125,17 @@ A mutant is **detected** when its status is `killed` or `timeout`.
 - There is one diagnostic per problem, with `path` as a JSON pointer into the document when there is one.
 - Diagnostics are sorted by code, then path, then test, then message, with exact duplicates dropped.
 - When a command has two inputs, `message` starts with `base:` or `head:`.
-- Schema problems (I1) stop the run before I2 and I3 are checked.
+- Schema problems (I1) stop the run before I2 and I3 are checked; I2 and I3 are collected together across every input.
 - Mutant ids MUST be unique within an input (`duplicate-mutant`).
 - A tier word with no tokens would match every path, so it is an invalid config (`invalid-config`).
-- Invalid arguments are `invalid-arguments`; `check` without tests is `missing-argument`; a command without its input or inputs is `missing-input`. Approvals need a non-empty `by`.
+- Invalid arguments are `invalid-arguments`; `check` without tests is `missing-argument`; a command without its input or inputs is `missing-input`. Approvals require `action` `"remove"` or `"downgrade"` with non-empty `id` and `by`. An unknown `tests` entry in `check` emits `unknown-test` with `test` set to that string, its index in `message`, and no `path`. `check` ignores `changed` after checking its shape if supplied.
+- `validate` runs I1 to I3 only and exits 0 when valid; unknown commands are caller errors (`TypeError`).
 - Each of these exits 2.
 
 ## 5. Tiers
 
 **Matching rules.**
-- **Tokens.** A path or title is split into **tokens** at every character that is not a letter or digit, and at every lowercase-to-uppercase boundary. Tokens are lowercased.
+- **Tokens.** A path or title is split into **tokens** at every character that is not a Unicode letter (`\p{L}`) or decimal digit (`\p{Nd}`), and at every lowercase-to-uppercase boundary (`\p{Ll}` followed by `\p{Lu}`); combining marks split tokens. Tokens are lowercased.
 - **Words.** A word (for example `sign-in`) is split the same way. It **matches** when its tokens appear consecutively in the text's tokens: each must equal the corresponding token, except the last, which only needs to be a prefix (so `migrat` matches `migrations`).
 - **Globs.**
   - `**` matches zero or more whole path segments.
@@ -142,7 +143,7 @@ A mutant is **detected** when its status is `killed` or `timeout`.
   - `?` matches one character except `/`.
   - Every other character matches itself.
   - A glob must match the whole path, and `a/**` also matches `a`. `[` and `]` are literal.
-  - A `**` that is not a whole path segment (as in `src/**.ts`) crosses `/` in critical globs and acts as `*` in minor globs, so an unclear glob always errs towards protection.
+  - A `**` that is not a whole path segment (as in `src/**.ts`) crosses `/` in critical globs and acts as `*` in minor globs, so an unclear glob always errs towards protection. A run of three or more `*` characters counts as `**`.
 - Letters and digits are Unicode letters and decimal digits; strings compare by code point everywhere in this spec.
 
 **Critical sources.** A source is **critical** when its path matches a `tiers.critical` glob, or when its path matches a path word.
@@ -214,7 +215,7 @@ Each unit gets exactly one `advice`: `keep`, `consolidate`, `rewrite`, `move-to-
 - it is listed in `coverage.rechecked`;
 - and either:
   - the **mutation path:** it is listed in `mutation.targeted` and `uniqueKills` = 0; or
-  - the **duplicate path:** another passed unit `v` exists with `shape(u, v)` ≥ `advice.duplicateShape` and `own(v)` ⊇ `own(u)`. `duplicateOf` is the smallest such `v` id.
+  - the **duplicate path:** another passed unit `v` exists with `shape(u, v)` ≥ `advice.duplicateShape` and `own(v)` ⊇ `own(u)`. `duplicateOf` is the smallest such `v` id (even when the mutation path also qualifies).
 
 Missing mutation data is never "no kill". Each candidate is judged on its own: two candidates that cover each other's lines are both candidates, because neither is advice to remove.
 
@@ -239,11 +240,11 @@ Failed and skipped units are planned like any other. A test file counts as chang
 
 ## 9. Check
 
-`check` answers, for each unit named in argument `tests` (a test id names its unit):
+`check` answers, for each unit named in argument `tests` (a test id names its unit; if a string is both a test id of one unit and the unit id of another, both units are selected):
 
 - **C1** `adds-value` when the unit is critical, or has `uniqueLines` ≥ 1, or `uniqueKills` ≥ 1.
 - **C2** `no-unique-evidence` otherwise. It is informational, never "adds nothing" (D14; spike S8 found 23 of 24 such tests asserted something new). `extend` names the other unit (of any status) with the largest overlap of own lines (ties: smallest id), or is `null` when nothing overlaps. At `file` granularity only critical units add value; the others get `no-unique-evidence`.
-- **C3** `weakens` when a `base` input is given, the unit exists in both, and its own lines at head do not include its own lines at base, leaving out lines in `coverage.unstable` at base or at head as G4 does, or a mutant it detected at base (present at head by id) is not detected by it at head. `lost` lists the lost lines (line sets per source) and mutant ids. A head mutant counts as detected by the unit when it is detected and its `killedBy` names a head row of the unit. When head has no `mutation` data, every mutant the unit detected at base counts as lost, as in G6. The exclusion only covers what was observed: with a one-run base and a one-run head there are no unstable lines, so a line that moved to another test of the same file between collections (first touch of a lazily initialised path) is reported as lost; and a real loss of an unstable line is not reported.
+- **C3** `weakens` when a `base` input is given, the unit exists in both, and its own lines at head do not include its own lines at base, leaving out lines in `coverage.unstable` at base or at head as G4 does, or a mutant it detected at base (present at head by id) is not detected by it at head. `lost` lists the lost lines (line sets per source) and mutant ids; both `lost.lines` and `lost.mutants` are always present when the verdict is `weakens`, even if one is empty. A head mutant counts as detected by the unit when it is detected and its `killedBy` names a head row of the unit. When head has no `mutation` data, every mutant the unit detected at base counts as lost, as in G6. The exclusion only covers what was observed: with a one-run base and a one-run head there are no unstable lines, so a line that moved to another test of the same file between collections (first touch of a lazily initialised path) is reported as lost; and a real loss of an unstable line is not reported.
 - **C4** `fails` when the unit is failed, and `not-run` when it is skipped. These take precedence over C1 to C3, which take precedence in the order C3, C1, C2.
 
 Verdicts are listed once per unit, in ascending unit id order. Each entry lists `brittle` kinds; `extend` appears only with `no-unique-evidence`, and `lost` only with `weakens`. `check` exits 1 when any verdict is `weakens`, `fails` or `not-run`, and 0 otherwise.
@@ -257,10 +258,10 @@ Verdicts are listed once per unit, in ascending unit id order. Each entry lists 
 - **G3** **No new failures.** The check `head-passes` fails when a unit is failed at head and was not failed at base (a unit new at head counts as not failed at base). `units` lists those new failures, sorted. Units failed at both base and head are listed as `preexisting`, sorted: the change did not cause them, so they don't fail the guard (found in the benchmark, where repositories carry environment-dependent failures).
 - **G4** **Coverage never falls.** Covered lines are every line in any row's coverage (failed rows included), any file's coverage, and every setup line. Lines in `coverage.unstable` at base or at head are left out of both checks below, from covered and from coverable alike (found in the benchmark: the same 26 timing-dependent lines were reported lost in two unrelated commits). A source measured at base that head lists with `unmeasured` has no coverable lines at head: with an unchanged hash its covered base lines count as lost, and the warning `source-unmeasured` names it with head's reason.
   - Check `coverage-lines`: for each source present in both inputs with equal, present `hash`, the head's covered lines must include the base's. `lost` lists the missing lines.
-  - Check `coverage-ratio`: covered over coverable, summed over all sources, must not be lower at head than at base. It is compared as exact fractions, and the check reports both ratios as `base` and `head`.
+  - Check `coverage-ratio`: covered over coverable, summed over all sources, must not be lower at head than at base. It is compared as exact fractions, and the check reports both ratios as `base` and `head`. When base has no coverable lines, the check passes; when head has no coverable lines, it fails if base covered anything.
 - **G5** **Critical coverage.** The check `critical-coverage` covers every critical source present in both inputs:
   - With `guard.criticalCoverage` `"ratchet"` (default), each critical source's covered-over-coverable at head must not be lower than at base, **and** the same must hold for all those sources together.
-  - With a number N, each of them and their aggregate must also be at least N percent at head, compared as exact fractions.
+  - With a number N, each of them and their aggregate must also be at least N percent at head, compared as exact fractions (not floored `pct`).
   - A ratio with nothing coverable at base passes; with nothing coverable at head it fails if base covered anything. A floor is met when nothing is coverable.
   - A critical source deleted at head, or a mutant whose id changed, is not compared: code that changed is judged by G4's ratio and by the mutants that still exist.
   - `sources` lists the critical sources that fail, sorted.
@@ -278,7 +279,7 @@ Optional fields in checks: `coverage-lines` always has `lost.lines` (`{}` when i
 
 ## 11. Label
 
-- **L1** `label` reports, for each unit, `tier`, `tierReason` and `protected`. It exits 1 when any `unknown-tag` diagnostic exists (T2), and 0 otherwise.
+- **L1** `label` reports, for each unit, `tier`, `tierReason` and `protected` (and emits full unit objects because the units item schema requires every field). It exits 1 when any `unknown-tag` diagnostic exists (T2), and 0 otherwise.
 
 ## 11a. Review
 
@@ -306,7 +307,7 @@ Optional fields in checks: `coverage-lines` always has `lost.lines` (`{}` when i
   - The same command, inputs, config and arguments MUST give byte-identical JSON.
   - Arrays are sorted as this spec says, and `units` by id.
   - Object keys appear in the order the report schema lists them.
-  - `generatedAt` appears only when passed as an argument, and never after exit 2 or 3.
+  - `generatedAt` appears only when passed as an argument, and never after exit 2 or 3 (on exit 2 or 3, only `spec`, `kind`, `command` and `diagnostics` are present).
   - Report `spec` is always `cupel-spec/1`, whatever minor version the input names.
   - **Sections per command:** `report`, `label`, `plan` and `check` emit `runtime`, `suite`, `units` and `groups` (plus `files` at file granularity), then their own section. `review` emits `runtime` and `review` only. `guard` emits `runtime` and `guard`; `guard.renamed` is always present. With two inputs, `runtime` is the head's. When the input lists `runtimes`, the report lists them too, after `runtime`.
   - Every list whose order this spec does not state (rows, `skipped`, map keys such as `lost.lines`) is sorted by code point.

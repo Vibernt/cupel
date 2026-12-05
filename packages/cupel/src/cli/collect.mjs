@@ -1,6 +1,6 @@
 // Collection and mutation for the CLI: loads the node:test collector (src/collect/node/) and the
 // mutation module (src/mutate/) on demand, collects the working tree or a git ref unpacked to a
-// temporary directory, and runs mutation per config (DESIGN-M3.md).
+// temporary directory, and runs mutation per config (plans/ARCHITECTURE.md).
 //
 // Test seam: when NODE_ENV=test, CUPEL_TEST_COLLECTOR and CUPEL_TEST_MUTATOR may name module paths
 // that replace the real modules. A path that does not exist means "not available". Outside

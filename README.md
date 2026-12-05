@@ -174,7 +174,7 @@ Measured on one machine (Apple silicon, macOS); your times depend on your tests:
 
 Method and raw numbers: the
 [0.9.0 release record](plans/results/2026-12-04-0.9.0-release.md) and
-[0.5.0 release record](plans/results/2026-11-25-0.5.0-release.md).
+[CHANGELOG.md](CHANGELOG.md#050---2026-11-25).
 
 ## Languages
 

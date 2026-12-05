@@ -119,7 +119,7 @@ test('C3 negatives: no base, unit new at head, or a mutant gone at head', () => 
   gone.mutation.mutants = [];
   // m1 is not present at head, so it is not compared (C3); killer has no unique evidence left.
   assert.equal(check(['killer'], { base: checkDoc(), head: gone }).report.check.verdicts[0].verdict, 'no-unique-evidence');
-  // With no mutation data at head at all, the mutants detected at base count as lost (ENGINE-NOTES).
+  // With no mutation data at head at all, the mutants detected at base count as lost (SPEC C3).
   const noData = checkDoc();
   delete noData.mutation;
   noData.brittleness = checkDoc().brittleness;

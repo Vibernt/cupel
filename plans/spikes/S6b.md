@@ -11,11 +11,11 @@ S6 judged the coverage-only rule (right 1 time in 20). Is the strict rule credib
 
 ## Data and method
 
-- **Run:** the M3 end-to-end run on Vibernt Assay ([results](../results/M3-assay-end-to-end.md)).
+- **Run:** the M3 end-to-end run on Vibernt Assay.
   - 1,465 retire candidates were re-checked.
   - 102 got complete targeted mutation, with whole units taken smallest first, 882 mutants in all.
   - **48 were advised `retire`**, all by the mutation path.
-- **Judges:** two independent judges from different model families judged all 48. Each read the test, its three most-overlapping tests and the code, from the same brief ([`s6b/brief.md`](s6b/brief.md)).
+- **Judges:** two independent judges from different model families judged all 48. Each read the test, its three most-overlapping tests and the code, from the same brief.
   - Judge A: Codex `gpt-6-astra`.
   - Judge B: Claude Sonnet.
   - Neither saw the other's answers.
@@ -44,7 +44,7 @@ S6 judged the coverage-only rule (right 1 time in 20). Is the strict rule credib
 | critical-missed | 2 | 0 |
 | other | 0 | 1 |
 
-Full judgements: [`s6b/judge-codex.json`](s6b/judge-codex.json) and [`s6b/judge-claude.json`](s6b/judge-claude.json).
+Full judgements were recorded in `s6b/judge-codex.json` and `s6b/judge-claude.json` (pruned).
 
 ## Why the strict rule still fails
 

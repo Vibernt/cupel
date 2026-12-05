@@ -3,7 +3,7 @@
 **Bounded preview**, within the [support matrix](support.md): Dart **3.14.1** (`dart test`, package:test
 **1.33.0**) and Flutter **3.50.1** with its Dart 3.14.0 (`flutter test`), on macOS and Linux (it refuses on Windows). One runner, `dart`, covers both:
 a package whose `pubspec.yaml` depends on `flutter: sdk: flutter` runs `flutter test`, any other runs `dart test`.
-The design and its reasons are in [plans/DART.md](../plans/DART.md).
+Design and status notes live in [HANDOFF.md](../plans/HANDOFF.md#open-items).
 
 ```sh
 cupel report            # detected from pubspec.yaml and test/**/*_test.dart
@@ -18,8 +18,8 @@ none of your saved settings.
 ## Coverage by instrumentation
 
 The Dart VM's own coverage does not meet SPEC K1: it reports only lines that hold a call or an operator, so lines
-such as `return lo;` or `var total = 0;` never appear, and its per-line numbers count positions, not runs (spike
-[S27](../plans/spikes/s27-dart/README.md)). Cupel therefore instruments a **scratch copy** of the package (under
+such as `return lo;` or `var total = 0;` never appear, and its per-line numbers count positions, not runs (Dart spike
+S27). Cupel therefore instruments a **scratch copy** of the package (under
 `.scratch/`, deleted after the run; the project is never written):
 
 - one probe per block (after `{`), per statement in a block (before it), per lone branch (wrapped as
@@ -106,4 +106,5 @@ run like other tests: their pixel comparisons are platform-dependent pins, not m
 
 The fixtures in `spec/conformance/adapters/dart` and `spec/conformance/adapters/flutter` and
 `packages/cupel/test/collect-dart.test.mjs` (they skip without a toolchain, or fail with `CUPEL_REQUIRE_DART=1`).
-Real repositories: [plans/results/2026-11-29-dart-real-repos.md](../plans/results/2026-11-29-dart-real-repos.md).
+Real repositories ([0.7.0](https://github.com/Vibernt/cupel/releases/tag/v0.7.0) / [changelog](../CHANGELOG.md#070---2026-11-30)):
+`petitparser/dart-petitparser` (`0b798c8`, 18 files, 1,890 tests: ~10 s collection, 200/298 faults run in 4 min 11 s with 92% score) and `wger-project/flutter` (`6fc0158`, 197 files, 2,200 tests: 4 min collection, 58/128 faults run in 15 min at ~10 s/process).

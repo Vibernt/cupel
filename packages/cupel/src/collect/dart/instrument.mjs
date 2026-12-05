@@ -1,4 +1,4 @@
-// Coverage by instrumentation (plans/DART.md): probes inserted into a scratch copy, never the project. Every
+// Coverage by instrumentation (docs/dart.md): probes inserted into a scratch copy, never the project. Every
 // insertion stays on its line, so line numbers in the copy equal the project's.
 //
 // A probe records that its region ran: `__cupel.h(F, P);` after a block's `{` or before a statement, a lone branch

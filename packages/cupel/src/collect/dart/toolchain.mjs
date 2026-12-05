@@ -1,4 +1,4 @@
-// The Dart or Flutter toolchain a project runs on, and Cupel's Dart helper (plans/DART.md).
+// The Dart or Flutter toolchain a project runs on, and Cupel's Dart helper (docs/dart.md).
 //
 // A package whose pubspec depends on `flutter: sdk: flutter` runs `flutter test`; any other runs `dart test`.
 // `CUPEL_DART` / `CUPEL_FLUTTER` name the executables (default: `dart` / `flutter` on PATH). The helper parses with

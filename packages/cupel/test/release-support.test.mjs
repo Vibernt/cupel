@@ -13,8 +13,7 @@ const entrypoints = [
   'README.md', 'docs/README.md', 'docs/private-use.md', 'docs/cli.md',
   'docs/mcp.md', 'docs/install.md', 'docs/jest.md', 'docs/go.md',
   'docs/ruby.md', 'docs/rust.md', 'docs/selective-pr.md',
-  'plans/FIRST-RELEASE-CHECKLIST.md', 'plans/RELEASE-READINESS.md',
-  'plans/RUNNER-COMPLETION.md', 'plans/ROADMAP.md', 'plans/DECISIONS.md',
+  'plans/FIRST-RELEASE-CHECKLIST.md', 'plans/ROADMAP.md', 'plans/DECISIONS.md',
 ];
 const normalized = (text) => text.replace(/\s+/g, ' ');
 const rows = support.split('\n').filter((line) => line.startsWith('| **'));

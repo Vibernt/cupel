@@ -110,7 +110,7 @@ export function buildModel(input, cfg, label) {
     u.e2e = u.rowTests.some((t) => t.kind === 'e2e');
     u.spawnsInterpreter = u.rowTests.some((t) => t.spawnsInterpreter === true);
 
-    // S1. At file granularity the file's coverage stands in for each of its units (ENGINE-NOTES).
+    // S1. At file granularity the file's coverage stands in for each of its units (SPEC S1).
     const rowsCov = mapUnionAll(u.rows.map((r) => byTest.get(r) ?? new Map()));
     const raw = fileLevel ? mapUnion(rowsCov, byFile.get(u.file) ?? new Map()) : rowsCov;
     u.own = mapDiff(raw, setup.get(u.file) ?? new Map());

@@ -2,7 +2,7 @@
 
 All notable changes to Cupel (`@vibernt/cupel` CLI/engine and `vibernt-cupel` Python collector) are documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and detailed verification evidence and asset checksums live in [`plans/results/`](plans/results/).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Detailed verification evidence and asset checksums for the latest release live in [`plans/results/2026-12-04-0.9.0-release.md`](plans/results/2026-12-04-0.9.0-release.md); earlier release digests are attached to their GitHub release tags.
 
 ## [0.9.0] - 2026-12-04
 
@@ -31,7 +31,7 @@ CLI `@vibernt/cupel` **0.9.0**, Python collector `vibernt-cupel` **0.5.0**. Rele
 
 ## [0.8.0] - 2026-12-02
 
-CLI `@vibernt/cupel` **0.8.0**, Python collector `vibernt-cupel` **0.4.2**. Release record: [`plans/results/2026-12-01-0.8.0-release.md`](plans/results/2026-12-01-0.8.0-release.md).
+CLI `@vibernt/cupel` **0.8.0**, Python collector `vibernt-cupel` **0.4.2**. Release: [v0.8.0][0.8.0].
 
 ### Added
 - **Monorepo package roots (#15)**: `report`, `review`, `audit`, `check`, `guard`, `plan`, and `label` accept `--root` and default to the nearest folder with `cupel.json` up to the git root.
@@ -50,14 +50,14 @@ CLI `@vibernt/cupel` **0.8.0**, Python collector `vibernt-cupel` **0.4.2**. Rele
 
 ## [0.7.0] - 2026-11-30
 
-CLI `@vibernt/cupel` **0.7.0**, Python collector `vibernt-cupel` **0.4.1**. Release record: [`plans/results/2026-11-29-0.7.0-release.md`](plans/results/2026-11-29-0.7.0-release.md).
+CLI `@vibernt/cupel` **0.7.0**, Python collector `vibernt-cupel` **0.4.1**. Release: [v0.7.0][0.7.0].
 
 ### Added
 - **Dart and Flutter bounded preview (D29)**: per-test instrumented coverage in one process, one switched fault build checked by resolved `package:analyzer` 14.x, auto-detected from `pubspec.yaml`, `cupel collect-dart`, Linux and macOS support (refuses on Windows).
 
 ## [0.6.0] - 2026-11-29
 
-CLI `@vibernt/cupel` **0.6.0**, Python collector `vibernt-cupel` **0.4.1**. Release record: [`plans/results/2026-11-27-0.6.0-release.md`](plans/results/2026-11-27-0.6.0-release.md).
+CLI `@vibernt/cupel` **0.6.0**, Python collector `vibernt-cupel` **0.4.1**. Release: [v0.6.0][0.6.0].
 
 ### Added
 - **node:test loaders & JSX/TSX**: measures loader-transformed `.ts`/`.jsx`/`.tsx` via inline source maps and verifies fault execution with a run proof; `.d.ts` files excluded from sources; unmeasurable sources listed apart instead of dropped.
@@ -65,14 +65,14 @@ CLI `@vibernt/cupel` **0.6.0**, Python collector `vibernt-cupel` **0.4.1**. Rele
 
 ## [0.5.1] - 2026-11-26
 
-CLI `@vibernt/cupel` **0.5.1**, Python collector `vibernt-cupel` **0.4.0**. Release record: [`plans/results/2026-11-26-0.5.1-release.md`](plans/results/2026-11-26-0.5.1-release.md).
+CLI `@vibernt/cupel` **0.5.1**, Python collector `vibernt-cupel` **0.4.0**. Release: [v0.5.1][0.5.1].
 
 ### Fixed
 - Runners sharing the same source files combine their mutant rows accurately (K14, issue #7); hosted CI setup fixes.
 
 ## [0.5.0] - 2026-11-25
 
-CLI `@vibernt/cupel` **0.5.0**, Python collector `vibernt-cupel` **0.4.0**. Release record: [`plans/results/2026-11-25-0.5.0-release.md`](plans/results/2026-11-25-0.5.0-release.md).
+CLI `@vibernt/cupel` **0.5.0**, Python collector `vibernt-cupel` **0.4.0**. Release: [v0.5.0][0.5.0].
 
 ### Added
 - **Persistent Rust build sessions (D24–D26)**: `backend: "cupel"` retains its build session in the per-user cache between runs (`cupel clean --rust-sessions`), supports opt-in whole-function `bodyVariants`, and shares one prepared build across CI slices (`mutate --prepare`, `sessionEnvIgnore`).
@@ -81,7 +81,7 @@ CLI `@vibernt/cupel` **0.5.0**, Python collector `vibernt-cupel` **0.4.0**. Rele
 
 ## [0.4.0] - 2026-11-23
 
-CLI `@vibernt/cupel` **0.4.0**, Python collector `vibernt-cupel` **0.3.0**. Release record: [`plans/results/2026-11-23-0.4.0-release.md`](plans/results/2026-11-23-0.4.0-release.md).
+CLI `@vibernt/cupel` **0.4.0**, Python collector `vibernt-cupel` **0.3.0**. Release: [v0.4.0][0.4.0].
 
 ### Added
 - **Cupel's own Rust fault runner (`backend: "cupel"`, D21)**: covering targets/tests only, switchable faults in one build with per-target trust, stop after two.
@@ -90,7 +90,7 @@ CLI `@vibernt/cupel` **0.4.0**, Python collector `vibernt-cupel` **0.3.0**. Rele
 
 ## [0.3.0] - 2026-11-23
 
-CLI `@vibernt/cupel` **0.3.0**, Python collector `vibernt-cupel` **0.2.0**. Release record: [`plans/results/2026-11-23-0.3.0-release.md`](plans/results/2026-11-23-0.3.0-release.md).
+CLI `@vibernt/cupel` **0.3.0**, Python collector `vibernt-cupel` **0.2.0**. Release: [v0.3.0][0.3.0].
 
 ### Added
 - **Fault result reuse (K15, D20)**: cryptographic basis fingerprint per fault copies unchanged answers from prior inputs (`--reuse`, `--no-reuse`).
@@ -99,7 +99,7 @@ CLI `@vibernt/cupel` **0.3.0**, Python collector `vibernt-cupel` **0.2.0**. Rele
 
 ## [0.2.0] - 2026-11-23
 
-CLI `@vibernt/cupel` **0.2.0**, Python collector `vibernt-cupel` **0.1.1**. Release record: [`plans/results/2026-11-23-0.2.0-candidate.md`](plans/results/2026-11-23-0.2.0-candidate.md).
+CLI `@vibernt/cupel` **0.2.0**, Python collector `vibernt-cupel` **0.1.1**. Release: [v0.2.0][0.2.0].
 
 ### Added
 - **`cupel audit` & `cupel_audit`** (six-question read-only suite audit, SPEC U1–U7).
@@ -120,7 +120,7 @@ CLI `@vibernt/cupel` **0.2.0**, Python collector `vibernt-cupel` **0.1.1**. Rele
 
 ## [0.1.0] - 2026-10-27
 
-CLI `@vibernt/cupel` **0.1.0**, Python collector `vibernt-cupel` **0.1.0**. Release record: [`plans/results/2026-10-26-private-candidate.md`](plans/results/2026-10-26-private-candidate.md).
+CLI `@vibernt/cupel` **0.1.0**, Python collector `vibernt-cupel` **0.1.0**. Release: [v0.1.0][0.1.0] (digests & candidate gates in [`plans/FIRST-RELEASE-CHECKLIST.md`](plans/FIRST-RELEASE-CHECKLIST.md)).
 
 ### Added
 - Initial public MIT source release: pure deterministic `cupel-spec/1` engine, `report`, `review`, `check`, `guard`, `plan`, `label`, `import`, `validate`, `conformance`, local stdio MCP server (`cupel mcp`), core `node:test`, Vitest, Jest 30.2.0, and Python/pytest runners, and bounded Go/Ruby/Rust previews.

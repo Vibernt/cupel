@@ -81,8 +81,8 @@ still exists. See [installation](install.md) and [Python limits](python.md).
 The current source version is **0.9.0**. The 0.1.0 verified handoff is
 `.scratch/private-candidate/release-0.1.0/handoff.json`; the stable executable
 above contains 0.1.0, with the prior installation retained for rollback.
-See [the candidate record](../plans/results/2026-10-26-private-candidate.md) for
-archive hashes and fresh checks.
+See [the release checklist](../plans/FIRST-RELEASE-CHECKLIST.md) and [changelog](../CHANGELOG.md#010---2026-10-27) for
+`0.1.0` archive hashes and fresh checks.
 
 The current source version is **0.9.0**. A source version and the tests of an
 older artifact do not certify a newly packed archive. Use its actual handoff and

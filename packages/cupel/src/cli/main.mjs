@@ -1,5 +1,5 @@
 import { assertionsCommand } from './assertions.mjs';
-// The cupel command line (DESIGN-M3.md, "CLI"). Parses arguments with node:util parseArgs, reads or
+// The cupel command line (plans/ARCHITECTURE.md). Parses arguments with node:util parseArgs, reads or
 // collects inputs, runs the pure engine and prints its report. No network, no dependencies.
 
 import { parseArgs } from 'node:util';
