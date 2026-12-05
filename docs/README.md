@@ -4,7 +4,7 @@ The documentation is also published at **[vibernt.github.io/cupel](https://viber
 Start with the [README](../README.md) for what Cupel does and a first run. The
 [support matrix](support.md) is the contract: core JS/TS/Python ordinary full guard,
 bounded Go, Ruby, Rust and [Dart and Flutter](dart.md) previews, the workerd preview, and experimental selection
-outside the supported first release. See the [changelog](../CHANGELOG.md) for all releases (`0.1.0`–`0.9.0`) and [HANDOFF.md](../plans/HANDOFF.md) for current state.
+outside the supported first release. See the [changelog](../CHANGELOG.md) for all releases (`0.1.0`–`0.9.1`) and [HANDOFF.md](../plans/HANDOFF.md) for current state.
 
 ## Getting started
 

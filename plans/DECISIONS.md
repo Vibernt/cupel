@@ -271,3 +271,12 @@ output). The owner approved updating all CLI/MCP documentation, README, and docu
 package to **0.9.0** and the Python collector to **0.5.0**, pushing the branch so hosted GitHub CI runs the full
 Linux/macOS/Windows matrix, and upon green CI merging to `main`, tagging **v0.9.0**, and publishing the GitHub release
 with reproducible tarball and Python wheel assets. npm and PyPI publishing remain unapproved (L6).
+
+## Owner v0.9.1 release approval (2026-12-06)
+
+Following documentation consolidation (`plans/` reduced to `ARCHITECTURE.md`, `DECISIONS.md`, `HANDOFF.md`; root
+`CHANGELOG.md`; all 25 docs pages updated for `0.9.0`), Homebrew/sysroot Rust LLVM auto-discovery, and Node `26.7.0+`
+unpinning for experimental selective-PR checks, the owner approved cutting **v0.9.1** (`@vibernt/cupel` **0.9.1**,
+Python collector `vibernt-cupel` unchanged at **0.5.0**): bumping versions, tagging **v0.9.1** on `main`, building
+reproducible tarball and wheel assets via `scripts/release-assets.mjs` (`setuptools 80.9.0`), and publishing the GitHub
+release with verified SHA-256 digests. npm and PyPI publishing remain unapproved (L6).

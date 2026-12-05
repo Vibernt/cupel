@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  MIT · version <code>0.9.0</code> · zero dependencies · JavaScript & TypeScript · Python · Rust · Go · Ruby · Dart & Flutter · Cloudflare Workers
+  MIT · version <code>0.9.1</code> · zero dependencies · JavaScript & TypeScript · Python · Rust · Go · Ruby · Dart & Flutter · Cloudflare Workers
 </p>
 
 <p align="center">
@@ -73,11 +73,11 @@ guard failed                                              # exit code 1
 
 You need Node **22+** and Git, with the project's own dependencies installed (pytest
 projects also need Python **3.12+** and the Python collector). Download
-`vibernt-cupel-0.9.0.tgz` from the [v0.9.0 release](https://github.com/Vibernt/cupel/releases/tag/v0.9.0)
+`vibernt-cupel-0.9.1.tgz` from the [v0.9.1 release](https://github.com/Vibernt/cupel/releases/tag/v0.9.1)
 and install it offline:
 
 ```sh
-npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.9.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.9.1.tgz
 alias cupel=~/.cupel/node_modules/.bin/cupel
 ```
 

@@ -12,7 +12,7 @@ is the whole-suite protection path. No generic CI speedup is claimed.
 
 ## Choose an executable
 
-Build/install the current **0.9.0 source release** using [the local installation
+Build/install the current **0.9.1 source release** using [the local installation
 guide](install.md). Its examples set an absolute `CUPEL` executable in
 `.scratch/local-install`. To use the maintainer's retained accepted installation:
 
@@ -89,8 +89,9 @@ still exists. See [installation](install.md) and [Python limits](python.md).
 
 ## Artifact provenance
 
-The current source version is **0.9.0** (Python collector **0.5.0**); see the
-[changelog](../CHANGELOG.md#090---2026-12-04) for verified `0.9.0` and
+The current source version is **0.9.1** (Python collector **0.5.0**); see the
+[changelog](../CHANGELOG.md#091---2026-12-06) for verified `0.9.1`,
+[0.9.0](../CHANGELOG.md#090---2026-12-04), and
 [0.1.0](../CHANGELOG.md#010---2026-10-27) release archive SHA-256 digests and CI
 runs. The 0.1.0 verified handoff is
 `.scratch/private-candidate/release-0.1.0/handoff.json`; the stable executable

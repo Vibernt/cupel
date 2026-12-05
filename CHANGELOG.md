@@ -4,6 +4,21 @@ All notable changes to Cupel (`@vibernt/cupel` CLI/engine and `vibernt-cupel` Py
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Release digests and verification evidence are recorded per tag on GitHub Releases and summarized below.
 
+## [0.9.1] - 2026-12-06
+
+CLI `@vibernt/cupel` **0.9.1**, Python collector `vibernt-cupel` **0.5.0** (unchanged). Release: [v0.9.1][0.9.1].
+
+### Added
+- **Root `CHANGELOG.md`**: Keep a Changelog history (`0.1.0` through `0.9.1`) with verified release digests and summaries.
+
+### Changed
+- **Documentation & repository hygiene**: Consolidated `plans/` down to its core three files (`ARCHITECTURE.md`, `DECISIONS.md`, `HANDOFF.md`), moved kept `s12` and `jest-acceptance` test fixtures under `packages/cupel/test/fixtures/`, synced `NOTICE` across root and packages, and refreshed all 25 documentation pages (`docs/`) and `README.md` for `0.9.0` optimizations and toolchain improvements.
+
+### Fixed
+- **Rust LLVM tool discovery (`src/collect/cargo/index.mjs`, `src/cli/doctor.mjs`)**: Automatically resolves `llvm-profdata` and `llvm-cov` matching `rustc`'s LLVM major version from the `rust-objcopy` symlink target directory and keg-only macOS Homebrew LLVM (`llvm@<major>/bin`, `llvm/bin`) in addition to the rustup sysroot and `PATH`.
+- **Experimental selective-PR Node 26 runtime support (`src/pr/`, `test/support/node-paths.mjs`)**: Accepts Node `26.7.0+` (requiring baseline and request to match the exact Node 26 runtime version) and resolves canonical Node 26/22 binaries dynamically instead of hardcoding a single Homebrew patch path.
+- **Go in-process benchmark stability (`test/collect-go-inprocess.test.mjs`)**: Widened the 100-test benchmark from `runs: 2` to `runs: 5` so subprocess launches reliably outnumber parallel CPU contention jitter under `npm test`.
+
 ## [0.9.0] - 2026-12-04
 
 CLI `@vibernt/cupel` **0.9.0**, Python collector `vibernt-cupel` **0.5.0**. Release: [v0.9.0][0.9.0] (CI run `47210008124`, all 6 jobs green; `vibernt-cupel-0.9.0.tgz` sha256 `d95637e71d88de5aefb82b1666ee4fcd18eb0c678ad1db0041ee857bd7ddc3fb`; `vibernt_cupel-0.5.0-py3-none-any.whl` sha256 `57d027855a22835929066bc15d65b4bb7c7e8107c4f0b6f466232d5ea`).
@@ -125,6 +140,7 @@ CLI `@vibernt/cupel` **0.1.0**, Python collector `vibernt-cupel` **0.1.0**. Rele
 ### Added
 - Initial public MIT source release: pure deterministic `cupel-spec/1` engine, `report`, `review`, `check`, `guard`, `plan`, `label`, `import`, `validate`, `conformance`, local stdio MCP server (`cupel mcp`), core `node:test`, Vitest, Jest 30.2.0, and Python/pytest runners, and bounded Go/Ruby/Rust previews.
 
+[0.9.1]: https://github.com/Vibernt/cupel/releases/tag/v0.9.1
 [0.9.0]: https://github.com/Vibernt/cupel/releases/tag/v0.9.0
 [0.8.0]: https://github.com/Vibernt/cupel/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Vibernt/cupel/releases/tag/v0.7.0
