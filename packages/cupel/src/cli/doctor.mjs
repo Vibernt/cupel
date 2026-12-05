@@ -10,6 +10,7 @@ import { run } from '../engine/index.mjs';
 import { resolveTestFiles } from '../collect/node/index.mjs';
 import { resolveVitest } from '../collect/vitest/index.mjs';
 import { resolveJest } from '../collect/jest/process.mjs';
+import { llvmCandidateDirs } from '../collect/cargo/index.mjs';
 import { EXIT_FAILED, EXIT_OK } from './errors.mjs';
 import { gitRoot } from './git.mjs';
 import { painter } from './human.mjs';
@@ -76,9 +77,15 @@ function checkCargoRunner(root, env) {
   const version = /^release: (.+)$/m.exec(rustc.stdout)?.[1] ?? 'unknown';
   const host = /^host: (.+)$/m.exec(rustc.stdout)?.[1] ?? '';
   const sysroot = probe('rustc', ['--print', 'sysroot'], { cwd: root, env }).stdout;
+  const major = /^LLVM version: (\d+)/m.exec(rustc.stdout)?.[1] ?? '';
   const binDir = host && sysroot ? join(sysroot, 'lib', 'rustlib', host, 'bin') : '';
   const exe = process.platform === 'win32' ? '.exe' : '';
-  const hasLlvm = (binDir && existsSync(join(binDir, `llvm-cov${exe}`))) || probe('llvm-cov', ['--version'], { cwd: root, env }).ok;
+  const hasLlvm = llvmCandidateDirs(binDir, env, rustc.stdout).some((dir) => {
+    const cov = join(dir, `llvm-cov${exe}`);
+    if (!existsSync(cov)) return false;
+    const ver = probe(cov, ['--version'], { cwd: root, env });
+    return ver.ok && (!major || new RegExp(`\\bversion ${major}(?:\\.|\\b)`).test(ver.stdout));
+  });
   const hasMutants = Boolean(env.CUPEL_CARGO_MUTANTS && existsSync(env.CUPEL_CARGO_MUTANTS)) || probe('cargo', ['mutants', '--version'], { cwd: root, env }).ok;
   if (!hasLlvm) return { id: 'runner:cargo', status: 'fail', message: `Rust ${version}: llvm-cov / llvm-tools-preview missing`, remedy: 'Run: rustup component add llvm-tools-preview' };
   if (!hasMutants) return { id: 'runner:cargo', status: 'warn', message: `Rust ${version} coverage ready; cargo-mutants not found (needed for fault testing)`, remedy: 'Install cargo-mutants or set CUPEL_CARGO_MUTANTS.' };

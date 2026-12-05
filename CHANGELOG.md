@@ -2,11 +2,11 @@
 
 All notable changes to Cupel (`@vibernt/cupel` CLI/engine and `vibernt-cupel` Python collector) are documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Detailed verification evidence and asset checksums for the latest release live in [`plans/results/2026-12-04-0.9.0-release.md`](plans/results/2026-12-04-0.9.0-release.md); earlier release digests are attached to their GitHub release tags.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Release digests and verification evidence are recorded per tag on GitHub Releases and summarized below.
 
 ## [0.9.0] - 2026-12-04
 
-CLI `@vibernt/cupel` **0.9.0**, Python collector `vibernt-cupel` **0.5.0**. Release record: [`plans/results/2026-12-04-0.9.0-release.md`](plans/results/2026-12-04-0.9.0-release.md).
+CLI `@vibernt/cupel` **0.9.0**, Python collector `vibernt-cupel` **0.5.0**. Release: [v0.9.0][0.9.0] (CI run `47210008124`, all 6 jobs green; `vibernt-cupel-0.9.0.tgz` sha256 `d95637e71d88de5aefb82b1666ee4fcd18eb0c678ad1db0041ee857bd7ddc3fb`; `vibernt_cupel-0.5.0-py3-none-any.whl` sha256 `57d027855a22835929066bc15d65b4bb7c7e8107c4f0b6f466232d5ea`).
 
 ### Added
 - **`cupel init`**: read-only single- and multi-language project discovery proposing a minimal, schema-valid `cupel.json` (writes only with `--write`; never overwrites without `--force`).
@@ -120,7 +120,7 @@ CLI `@vibernt/cupel` **0.2.0**, Python collector `vibernt-cupel` **0.1.1**. Rele
 
 ## [0.1.0] - 2026-10-27
 
-CLI `@vibernt/cupel` **0.1.0**, Python collector `vibernt-cupel` **0.1.0**. Release: [v0.1.0][0.1.0] (digests & candidate gates in [`plans/FIRST-RELEASE-CHECKLIST.md`](plans/FIRST-RELEASE-CHECKLIST.md)).
+CLI `@vibernt/cupel` **0.1.0**, Python collector `vibernt-cupel` **0.1.0**. Release: [v0.1.0][0.1.0] (`vibernt-cupel-0.1.0.tgz` sha256 `ed2361a2c0dc6f0c9faaac317ad8cf480906aacd725febcd0d1cde4461ab14a4`; `vibernt_cupel-0.1.0-py3-none-any.whl` sha256 `cf91eeb46dcdbbe1f498ad2ee5292f00b519b3fd8f1ffa994682bb450dbed917`).
 
 ### Added
 - Initial public MIT source release: pure deterministic `cupel-spec/1` engine, `report`, `review`, `check`, `guard`, `plan`, `label`, `import`, `validate`, `conformance`, local stdio MCP server (`cupel mcp`), core `node:test`, Vitest, Jest 30.2.0, and Python/pytest runners, and bounded Go/Ruby/Rust previews.

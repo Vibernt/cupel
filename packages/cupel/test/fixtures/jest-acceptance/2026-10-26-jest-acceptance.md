@@ -157,7 +157,7 @@ required explicit subject/tool pins with wrong-artifact rejection. Identity orde
 guardrail checks pass. The real project, dependencies, network/setup ledger,
 raw process logs, patch, controls and **190 evidence files** remain ignored under
 `.scratch/jest-real-acceptance/`. Machine-readable tracked results are in
-`plans/results/2026-10-26-jest-acceptance.json`; the raw evidence manifest SHA-256
+`packages/cupel/test/fixtures/jest-acceptance/2026-10-26-jest-acceptance.json`; the raw evidence manifest SHA-256
 is `77d8e145b84918324e71ff1565439e94f642deead7cdc04ca399713c8252ba6a`.
 
 This proves the narrow ordinary Jest lane on this pinned real project and

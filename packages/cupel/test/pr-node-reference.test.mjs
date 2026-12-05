@@ -9,7 +9,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {auditNodeReference, verifyReferenceProcessProof} from '../src/pr/profiles/node/reference.mjs';
 import {referenceRows} from '../src/pr/profiles/node/reference-results.mjs';
-import {profileRequestSnapshot} from '../src/pr/profiles/node/snapshot.mjs';
+import {profileRequestSnapshot, runtimeVersion} from '../src/pr/profiles/node/snapshot.mjs';
 import {nodeProfileProducerProof} from '../src/pr/producer.mjs';
 import { NODE26, NODE22 } from './support/node-paths.mjs';
 
@@ -23,9 +23,10 @@ function fixture(sources) {
   for (const [file,source] of Object.entries(sources)) writeFileSync(join(root,file),source);
   const extension = files.every(file => file.endsWith('.test.cjs')) ? 'cjs' : 'mjs';
   const config = {runners:{node:{tests:`tests/**/*.test.${extension}`}}};
+  const version = runtimeVersion(nodePath);
   const args = () => ({root,files,out:join(parent,`out-${Date.now()}-${Math.random()}`),
     config,nodePath,expectedProducerHash:nodeProfileProducerProof().producerHash,
-    expectedIdentity:profileRequestSnapshot({root,files,version:'26.7.0'}).identity});
+    expectedIdentity:profileRequestSnapshot({root,files,version}).identity});
   return {parent,root,files,args,close:()=>rmSync(parent,{recursive:true,force:true})};
 }
 const normal = "import {test} from 'node:test'; test('works [critical]',()=>{});\n";
@@ -49,7 +50,7 @@ test('reference uses two complete Node 26 default-isolation runs and canonical r
       assert.notEqual(proof.childPids[0],proof.childPids[1]);
       assert.deepEqual(proof.denials,[]);
     }
-    assert.equal(result.identity.runtimeVersion,'26.7.0');
+    assert.equal(result.identity.runtimeVersion, runtimeVersion(nodePath));
     assert.equal(result.costs.executionMs.length,2);
   } finally {f.close();}
 });

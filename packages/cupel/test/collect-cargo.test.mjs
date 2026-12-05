@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { UNMEASURED, artifacts, collectCargo, definesFunctions, listedTests, llvmTools, programs, runnerRecords, selectsTargets, targetEnvironment, testResult, withVariables } from '../src/collect/cargo/index.mjs';
+import { UNMEASURED, artifacts, collectCargo, definesFunctions, listedTests, llvmCandidateDirs, llvmTools, programs, runnerRecords, selectsTargets, targetEnvironment, testResult, withVariables } from '../src/collect/cargo/index.mjs';
 import { MARKER, runnerRecord } from '../src/collect/cargo/runner-shim.mjs';
 import nodePath from 'node:path';
 import { covered, exportLines, lineSet, combineRuns, inSourceScope, repoPath } from '../src/collect/cargo/coverage.mjs';
@@ -29,8 +29,7 @@ const llvmMajor = /^LLVM version: (\d+)/m.exec(rust.stdout)?.[1];
 const component = rust.status === 0 ? spawnSync('rustc', ['--print', 'sysroot'], { encoding: 'utf8' }).stdout.trim() : '';
 const host = /^host: (.+)$/m.exec(rust.stdout)?.[1];
 const componentDir = component && host ? join(component, 'lib', 'rustlib', host, 'bin') : '';
-const pathDirs = (process.env.PATH ?? process.env.Path ?? '').split(delimiter).filter(Boolean);
-const hasLlvm = !!llvmMajor && [componentDir, ...pathDirs].some((dir) => dir &&
+const hasLlvm = !!llvmMajor && llvmCandidateDirs(componentDir, process.env, rust.stdout).some((dir) => dir &&
   ['llvm-cov', 'llvm-profdata'].every((name) => {
     const result = spawnSync(join(dir, process.platform === 'win32' ? `${name}.exe` : name), ['--version'], { encoding: 'utf8' });
     return result.status === 0 && new RegExp(`\\bversion ${llvmMajor}\\.`).test(result.stdout);

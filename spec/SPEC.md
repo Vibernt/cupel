@@ -2,11 +2,11 @@
 
 This is the normative definition of Cupel. Every implementation, in any language, must produce the reports this spec defines, and must pass every case in [`conformance/`](conformance/).
 
-The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Rule identifiers such as **T3** are stable. Every engine rule (prefixes I, T, S, A, P, C, G, L, R, E) has at least one positive and one negative conformance case. Collector rules (prefix K) are proved by the adapter conformance kit. A reference such as "spike S6" points to [`plans/spikes/`](../plans/spikes/), never to a rule.
+The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Rule identifiers such as **T3** are stable. Every engine rule (prefixes I, T, S, A, P, C, G, L, R, E) has at least one positive and one negative conformance case. Collector rules (prefix K) are proved by the adapter conformance kit. A reference such as "spike S6" points to historical research spikes, never to a rule.
 
 The clarifications in this spec record the readings an independent implementation needed: where the spec once allowed two readings, it names the one that protects tests or fails the guard.
 
-The evidence behind each rule is in [`plans/spikes/`](../plans/spikes/), and the decisions in [`plans/DECISIONS.md`](../plans/DECISIONS.md).
+The decisions behind each rule are in [`plans/DECISIONS.md`](../plans/DECISIONS.md).
 
 ## 1. Versioning
 

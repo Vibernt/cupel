@@ -4,7 +4,7 @@ The documentation is also published at **[vibernt.github.io/cupel](https://viber
 Start with the [README](../README.md) for what Cupel does and a first run. The
 [support matrix](support.md) is the contract: core JS/TS/Python ordinary full guard,
 bounded Go, Ruby, Rust and [Dart and Flutter](dart.md) previews, the workerd preview, and experimental selection
-outside the supported first release. See the [changelog](../CHANGELOG.md) for all releases (`0.1.0`–`0.9.0`) and the [0.9.0 release record](../plans/results/2026-12-04-0.9.0-release.md).
+outside the supported first release. See the [changelog](../CHANGELOG.md) for all releases (`0.1.0`–`0.9.0`) and [HANDOFF.md](../plans/HANDOFF.md) for current state.
 
 ## Getting started
 
@@ -36,11 +36,9 @@ outside the supported first release. See the [changelog](../CHANGELOG.md) for al
 ## Developer evidence
 
 - [Contributing](../CONTRIBUTING.md) and [development checks](development.md): targeted tests, required tools, optional fixture skips and artifact gates.
-- [Spec](../spec/SPEC.md) and [locked decisions](../plans/DECISIONS.md): normative behavior and constraints.
-- [First-release checklist](../plans/FIRST-RELEASE-CHECKLIST.md): `0.1.0` source/artifact gates, runner capability matrix, named handoffs and pending work.
-- [Jest real-repository acceptance](../plans/results/2026-10-26-jest-acceptance.md): complete 51-test lane, mutants and negative guard control.
+- [Spec](../spec/SPEC.md), [architecture](../plans/ARCHITECTURE.md), and [locked decisions](../plans/DECISIONS.md): normative behavior, structure, and constraints.
+- [Handoff and open items](../plans/HANDOFF.md): current state, testing, releasing, and open work.
+- [Jest real-repository acceptance](../packages/cupel/test/fixtures/jest-acceptance/2026-10-26-jest-acceptance.md): complete 51-test lane, mutants and negative guard control.
 - [Audited benchmark](../bench/BENCHMARK.md): historical measurements and their limitations.
 
-Plans and spike records remain in their original locations so their provenance
-and existing links are preserved. New support claims belong in the support
-matrix and must link their evidence.
+New support claims belong in the support matrix and must link their evidence.

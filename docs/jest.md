@@ -2,7 +2,7 @@
 
 **Core full guard**, within the [support matrix](support.md). Actual-runtime
 fixtures, installed CLI/MCP and **real-repository ordinary Jest acceptance
-passed**. The [pinned jest-junit evidence](../plans/results/2026-10-26-jest-acceptance.md)
+passed**. The [pinned jest-junit evidence](../packages/cupel/test/fixtures/jest-acceptance/2026-10-26-jest-acceptance.md)
 retains all 51 original tests / 4 files, original one-project Node config with
 `transform:{}`, and documented `NODE_OPTIONS=--experimental-vm-modules` for its
 dependency setup. Both fresh live Git guard controls have exact installed

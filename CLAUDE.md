@@ -2,7 +2,7 @@
 
 ## Code map
 
-- `plans/`: product, architecture, spikes (`plans/spikes/`), roadmap, decisions. Read before changing scope.
+- `plans/`: architecture (`ARCHITECTURE.md`), decisions (`DECISIONS.md`), and handoff (`HANDOFF.md`). Read before changing scope.
 - `spec/`: `cupel-spec/1`, plus conformance cases in `spec/conformance/`.
 - `packages/cupel/`: the JS implementation (Node 22+, ESM, no dependencies). The CLI is in `bin/cupel.mjs`, the library in `src/`, the Dart helper in `dart/`, and the tests in `test/`.
 - `packages/cupel-py/`: the pytest collector (stdlib only). The code is in `src/vibernt_cupel/`.

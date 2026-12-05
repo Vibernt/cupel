@@ -3,6 +3,7 @@ import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { nodeProfileProducerProof } from './producer.mjs';
 import { nodeProfileRuntimeIdentity } from './runtime.mjs';
 import { run as engineRun } from '../engine/index.mjs';
+import { isSupportedSelectiveNode26 } from './profiles/node/snapshot.mjs';
 import policies from './profiles/node/input-policy.cjs';
 
 const sha = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
@@ -18,7 +19,7 @@ function validate(artifact, { expectedProducerHash, baseCommit }) {
       artifact.baseCommit !== baseCommit ||
       ![policies.STRICT, policies.EXPRESS].includes(artifact.privacyPolicy) ||
       artifact.producer?.producerHash !== expectedProducerHash ||
-      artifact.runtime?.version !== '26.7.0' ||
+      !isSupportedSelectiveNode26(artifact.runtime?.version) ||
       !same(nodeProfileRuntimeIdentity(artifact.runtime.path), artifact.runtime) ||
       nodeProfileProducerProof().producerHash !== expectedProducerHash)
     throw new Error('Node PR baseline identity, privacy or producer differs');
@@ -37,7 +38,7 @@ function validate(artifact, { expectedProducerHash, baseCommit }) {
       !Array.isArray(collection.runRows) || collection.runRows.length !== 2 ||
       !collection.observations ||
       !collection.input || collection.input.runtime?.name !== 'node' ||
-      collection.input.runtime.version !== '26.7.0' ||
+      collection.input.runtime.version !== artifact.runtime.version ||
       collection.input.coverage?.granularity !== 'test' ||
       !Array.isArray(collection.input.tests) ||
       collection.input.tests.some(test => test.status === 'failed') ||
@@ -53,7 +54,7 @@ function validate(artifact, { expectedProducerHash, baseCommit }) {
       reference.identity?.producerHash !== expectedProducerHash ||
       reference.identity.inputManifestHash !== collection.identity.inputManifestHash ||
       reference.identity.dependencyLockHash !== collection.identity.dependencyLockHash ||
-      reference.identity.runtimeVersion !== '26.7.0' ||
+      reference.identity.runtimeVersion !== artifact.runtime.version ||
       !PIN.test(reference.identity.policyHash ?? '') ||
       !Array.isArray(reference.runRows) || reference.runRows.length !== 2 ||
       !Array.isArray(reference.processProofs) || reference.processProofs.length !== 2 ||

@@ -44,7 +44,7 @@ test('Node 22 v2 attempt refuses before subject execution', () => {
   try {
     assert.throws(() => runNodeProfileAttempt({ root: f.root, file: 'tests/math.test.cjs',
       out: join(f.out, 'node22-refusal'), nodePath: NODE22 }),
-    /requires verified Node 26\.7\.0; got 22\.23\.3/);
+    /requires verified Node 26\.7\.0\+?; got 22\./);
   } finally { f.close(); }
 });
 

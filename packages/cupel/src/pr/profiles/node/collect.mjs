@@ -3,7 +3,7 @@ import { resolve, sep, join } from 'node:path';
 import { cmp } from '../../../engine/order.mjs';
 import { globMatches } from '../../../engine/match.mjs';
 import { runNodeProfileAttempt } from './attempt.mjs';
-import { profileRequestSnapshot, runtimeVersion } from './snapshot.mjs';
+import { assertSelectiveNode26, profileRequestSnapshot, runtimeVersion } from './snapshot.mjs';
 import { nodeProfileProducerProof } from '../../producer.mjs';
 import { profileSources, profileCoverage, sourceRows } from './input-lines.mjs';
 import { profileTestRows } from './input-rows.mjs';
@@ -44,9 +44,7 @@ export function collectNodeProfile({ root, files, out, config = {}, runs = 2, re
       file.split('/').some(part => part === '..' || !part) ||
       !globMatches(runner.tests ?? 'tests/**/*.test.mjs', file)))
     throw new Error('Node PR test file selection differs from locked runner configuration');
-  const version = runtimeVersion(nodePath);
-  if (version !== '26.7.0')
-    throw new Error(`Node v2 selective profile requires verified Node 26.7.0; got ${version}`);
+  const version = assertSelectiveNode26(runtimeVersion(nodePath), 'Node v2 selective profile');
   if (!/^sha256:[0-9a-f]{64}$/.test(expectedProducerHash ?? '') ||
       nodeProfileProducerProof().producerHash !== expectedProducerHash)
     throw new Error('Node PR collection requires a matching independently trusted producer pin');

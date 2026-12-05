@@ -1,8 +1,8 @@
 # Handoff: where Cupel stands and how to resume
 
-Updated 2026-12-04. Read this first when picking the work up again; then
-`AGENTS.md` (rules), `plans/DECISIONS.md` (why) and the release records in
-`plans/results/` (evidence).
+Updated 2026-12-05. Read this first when picking the work up again; then
+`AGENTS.md` (rules), `plans/DECISIONS.md` (why), `plans/ARCHITECTURE.md` (structure),
+the [support matrix](../docs/support.md) (contract), and [CHANGELOG.md](../CHANGELOG.md) (release history & asset digests).
 
 ## Current state
 
@@ -30,7 +30,7 @@ Updated 2026-12-04. Read this first when picking the work up again; then
 | 0.6.0 | node:test measures JSX and TypeScript a project loader runs (source maps) and tests their faults through the loader with a run proof; `.ts` faults under a loader no longer falsely caught; sources a runner cannot measure listed apart and counted in reports; `.d.ts` files are not sources (issue 9, K1, K2, K6, K14, R3); hosted CI green on Linux, macOS and Windows; Python collector 0.4.1 | [CHANGELOG](../CHANGELOG.md#060---2026-11-29) |
 | 0.7.0 | Dart and Flutter runner, bounded preview (D29): coverage by instrumenting a scratch copy, per test in one process; fault testing in one switched build checked by resolved analysis, covering tests only, parallel workers; detected from `pubspec.yaml`; `cupel collect-dart` | [CHANGELOG](../CHANGELOG.md#070---2026-11-30) |
 | 0.8.0 | Fixes for issues 15–22: Vitest 5's on-disk module cache no longer hides every fault; a monorepo package is the project (`--root`, nearest `cupel.json`); code run through `vm` with a filename is measured and `scope.unmeasured` lists what no runner sees; reuse names the changed files; stale `.scratch/cupel-*` folders are removed and `.scratch/`/`.cupel/` kept out of git status; pytest honours `tests`; `x! / y` lexes; `mutate --input` keeps Vitest/Jest | [CHANGELOG](../CHANGELOG.md#080---2026-12-02) |
-| 0.9.0 | End-to-end execution speed, memory and daily workflow release: linear-time engine audit/review (102×–246× at 1.5k–4k tests), Python `sys.monitoring` local code-object re-arming (4.3×), streaming reuse hashing (45×), persistent JS syntax validity worker (33×), continuous work-stealing mutation queues, warm Vitest 4/5 and Jest 30 worker pools with mutant-aware transform caching (2.9×–5.0×), Go in-process `runtime/coverage` collection (1.55×–2.09×, ~21× marginal per test), Rust streaming LCOV exports (7.5×) with parallel workers; daily CLI/MCP tools: `cupel init`, `cupel doctor`, fast changed-lines `cupel diff` (`wholeGuardPass: false`), SARIF 2.1.0 output (`--format sarif`), readable surviving-mutant descriptions, and MCP progress/cancellation/`cupel_diff`/`cupel_doctor`; Python collector 0.5.0 | [0.9.0](results/2026-12-04-0.9.0-release.md) |
+| 0.9.0 | End-to-end execution speed, memory and daily workflow release: linear-time engine audit/review (102×–246× at 1.5k–4k tests), Python `sys.monitoring` local code-object re-arming (4.3×), streaming reuse hashing (45×), persistent JS syntax validity worker (33×), continuous work-stealing mutation queues, warm Vitest 4/5 and Jest 30 worker pools with mutant-aware transform caching (2.9×–5.0×), Go in-process `runtime/coverage` collection (1.55×–2.09×, ~21× marginal per test), Rust streaming LCOV exports (7.5×) with parallel workers; daily CLI/MCP tools: `cupel init`, `cupel doctor`, fast changed-lines `cupel diff` (`wholeGuardPass: false`), SARIF 2.1.0 output (`--format sarif`), readable surviving-mutant descriptions, and MCP progress/cancellation/`cupel_diff`/`cupel_doctor`; Python collector 0.5.0 | [CHANGELOG](../CHANGELOG.md#090---2026-12-04) |
 | README | Rewritten for 0.4.0; diagrams are code (Fire components) rendered by `scripts/render-readme-art.mjs` | [docs/assets/README.md](../docs/assets/README.md) |
 
 ## Decisions to know (details in DECISIONS.md)
@@ -65,13 +65,9 @@ Updated 2026-12-04. Read this first when picking the work up again; then
 ## How to test
 
 - Quick: `node scripts/check.mjs`, then the test files you touched (`node --test packages/cupel/test/<file>.test.mjs`).
-- Full: `node --test "packages/cupel/test/**/*.test.mjs" "scripts/**/*.test.mjs" "bench/**/*.test.mjs"` and the Python
-  tests in `packages/cupel-py/tests`. Live Rust and workerd tests run when these are set:
+- Full: `npm run verify` (`check`, Node suite across `packages/cupel/test`, `scripts`, `bench`, plus `test:py` and `test:ruby`). Live Rust and workerd tests run when these are set:
   `CUPEL_CARGO_MUTANTS` (a cargo-mutants binary), `CUPEL_TEST_MINIFLARE` (a `package.json` with Miniflare installed),
-  `CUPEL_TEST_NODE26` (a Node 26.7.0 binary), and LLVM tools on `PATH`.
-- On a machine without Node 22.23.3, Go 1.27.1, Ruby 4.0.7 with Minitest 6, the Vitest fixtures' packages and Homebrew
-  Rust 1.97.1, the same 31 tests fail; compare failing test names with that list instead of expecting zero. The
-  pre-push hook (`npm run verify`) then fails too: pushing with `--no-verify` needs the owner's say-so each time.
+  `CUPEL_TEST_NODE26` (a Node 26.7.0+ binary, defaulting to the host Homebrew Node 26), and `llvm-tools-preview` installed in `rustup`.
 - Go 1.27.1 (go.dev archive, checked against its published SHA-256) and Ruby 4.0.7 (built from the ruby-lang.org
   tarball, which bundles Minitest 6.0.0) can live under `.scratch/tools/` (ignored by git); put their `bin` first on
   `PATH` with `CUPEL_REQUIRE_NATIVE_MUTATION=1` to run the live Go and Ruby tests instead of skipping them.
@@ -87,7 +83,7 @@ Updated 2026-12-04. Read this first when picking the work up again; then
    `README.md`, `docs/install.md` (tarball and wheel names), `docs/private-use.md`, `docs/support.md`, `CONTRIBUTING.md`,
    and the expectations in `packages/cupel/test/release-support.test.mjs`, `scripts/package-smoke.test.mjs` and
    `scripts/package-metadata.test.mjs`.
-2. Write `plans/results/<date>-<version>-release.md` (what is new, evidence, not verified) and add the owner's
+2. Update [CHANGELOG.md](../CHANGELOG.md) (what is new, verification evidence, asset SHA-256 digests, not verified) and add the owner's
    approval paragraph to `plans/DECISIONS.md`.
 3. Merge to `main`, tag `vX.Y.Z` on the merge commit, then run
    `node scripts/release-assets.mjs vX.Y.Z --python <python with setuptools 80.9.0>`: it builds the npm tarball and

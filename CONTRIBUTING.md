@@ -51,8 +51,8 @@ Cupel does not load third-party extension code into its process.
 ## Review and publication
 
 Report what changed, test counts and failures, decisions made, any owner decision
-needed, and what remains unverified. Record spike methods, numbers and verdicts
-in `plans/spikes/S<n>.md`. Inspect the exact staged files before committing;
+needed, and what remains unverified. Record key architectural decisions in
+`plans/DECISIONS.md`. Inspect the exact staged files before committing;
 keep secrets, scratch output and unrelated personal material out of Git.
 Do not modify `/Users/vid/vibernt/assay` or `/Users/vid/vibernt/codecrystal`; those repositories
 are read-only references. Use an ignored `.scratch/` copy for experiments.

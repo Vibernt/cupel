@@ -172,9 +172,8 @@ Measured on one machine (Apple silicon, macOS); your times depend on your tests:
 | Private Rust workspace, one critical file, 89 faults, pull-request guard (0.5.0) | 27 min (Cupel 0.4.0) | 21 min with the build kept; setup 527 s → 5 s when nothing changed; fault tests 1,272 s → 584 s |
 | Second Rust workspace (sqlx, tokio), 56 faults (0.5.0) | 138 s (cargo-mutants) | 42 s cold, 26 s warm, identical results |
 
-Method and raw numbers: the
-[0.9.0 release record](plans/results/2026-12-04-0.9.0-release.md) and
-[CHANGELOG.md](CHANGELOG.md#050---2026-11-25).
+Method and raw numbers: [CHANGELOG.md](CHANGELOG.md#090---2026-12-04) and
+[CHANGELOG.md (0.5.0)](CHANGELOG.md#050---2026-11-25).
 
 ## Languages
 
@@ -223,8 +222,7 @@ Point Claude Code, Cursor or Codex at that command. Agents read `cupel_review` a
 The full documentation is at **[vibernt.github.io/cupel](https://vibernt.github.io/cupel/)**
 and in [`docs/`](docs/README.md): installation, guides, CI recipes, every runner, the CLI
 and config reference, and the extension contracts. See [CHANGELOG.md](CHANGELOG.md)
-and the [release records](plans/results/2026-12-04-0.9.0-release.md) for what each
-version adds and what was verified; design decisions are in [`plans/DECISIONS.md`](plans/DECISIONS.md).
+for what each version adds and what was verified; design decisions are in [`plans/DECISIONS.md`](plans/DECISIONS.md).
 
 ## Contributing
 

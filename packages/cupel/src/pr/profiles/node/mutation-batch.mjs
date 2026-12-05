@@ -6,7 +6,7 @@ import { nodeProfileProducerProof } from '../../producer.mjs';
 import { runNodeProfileAttempt } from './attempt.mjs';
 import { mutationPipeSpec } from './mutation-host.mjs';
 import { profileMutationFiles } from './selection.mjs';
-import { profileRequestSnapshot, runtimeVersion } from './snapshot.mjs';
+import { assertSelectiveNode26, isSupportedSelectiveNode26, profileRequestSnapshot, runtimeVersion } from './snapshot.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = rows => [...rows].sort((a, b) => cmp(a, b));
@@ -28,20 +28,21 @@ export function runNodeProfileMutationBatch({ root, input, selectedMutants, out,
   nodePath = process.execPath, inputPolicy = 'strict-v1', expectedProducerHash,
   expectedIdentity, expectedDependencies, maxSeconds = 300 }) {
   if (!root || !out || !input || input.runtime?.name !== 'node' ||
-      input.runtime.version !== '26.7.0' || !Array.isArray(selectedMutants) ||
+      !isSupportedSelectiveNode26(input.runtime.version) || !Array.isArray(selectedMutants) ||
       !selectedMutants.length || !expectedIdentity ||
       !expectedDependencies || typeof expectedDependencies !== 'object' ||
       !Number.isFinite(maxSeconds) || maxSeconds <= 0)
     throw new Error('Node PR mutation requires pinned input, explicit mutants, dependencies and a finite budget');
-  if (runtimeVersion(nodePath) !== '26.7.0')
-    throw new Error('Node v2 selective mutation requires verified Node 26.7.0');
+  const version = assertSelectiveNode26(runtimeVersion(nodePath), 'Node v2 selective mutation');
+  if (version !== input.runtime.version)
+    throw new Error(`Node v2 selective mutation version mismatch: ${version} !== ${input.runtime.version}`);
   if (!/^sha256:[0-9a-f]{64}$/.test(expectedProducerHash ?? '') ||
       nodeProfileProducerProof().producerHash !== expectedProducerHash)
     throw new Error('Node PR mutation producer differs from trusted pin');
   root = resolve(root); out = resolve(out);
   if (out === root || out.startsWith(`${root}${sep}`)) throw new Error('private output must be outside subject root');
   const files = sorted(new Set(input.tests.map(row => row.file)));
-  const initial = profileRequestSnapshot({ root, files, version: '26.7.0', inputPolicy });
+  const initial = profileRequestSnapshot({ root, files, version, inputPolicy });
   if (!same(initial.identity, expectedIdentity))
     throw new Error('Node PR mutation input or environment differs from collected identity');
   const deadline = performance.now() + maxSeconds * 1000;
@@ -106,7 +107,7 @@ export function runNodeProfileMutationBatch({ root, input, selectedMutants, out,
       operator: mutant.operator, status, confirmations,
       ...(killedBy.size ? { killedBy: sorted(killedBy) } : {}) });
   }
-  const final = profileRequestSnapshot({ root, files, version: '26.7.0', inputPolicy });
+  const final = profileRequestSnapshot({ root, files, version, inputPolicy });
   if (!same(final.identity, expectedIdentity) ||
       nodeProfileProducerProof().producerHash !== expectedProducerHash)
     throw new Error('Node PR input or producer changed during mutation batch');

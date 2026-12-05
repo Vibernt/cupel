@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { run as engineRun } from '../../../packages/cupel/src/engine/index.mjs';
+import { run as engineRun } from '../../../src/engine/index.mjs';
 
 const schemas = Object.fromEntries(['input', 'config', 'report'].map((name) => [name,
-  JSON.parse(readFileSync(new URL(`../../../spec/schemas/${name}.schema.json`, import.meta.url), 'utf8'))]));
+  JSON.parse(readFileSync(new URL(`../../../../../spec/schemas/${name}.schema.json`, import.meta.url), 'utf8'))]));
 
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const ignored = new Set(['.git', '.scratch', 'node_modules', '__pycache__', '.pytest_cache']);

@@ -8,6 +8,6 @@ This is the single source of truth for every Cupel implementation. It covers:
 - the guardrails
 - the report and config formats, as JSON Schemas
 
-It is written in milestone M2, after the M1 spikes. See [plans/ARCHITECTURE.md](../plans/ARCHITECTURE.md) and [plans/ROADMAP.md](../plans/ROADMAP.md).
+It is written in milestone M2, after the M1 spikes. See [plans/ARCHITECTURE.md](../plans/ARCHITECTURE.md) and [plans/HANDOFF.md](../plans/HANDOFF.md).
 
 `conformance/` holds the input fixtures and the exact expected reports. Every implementation must pass every case.

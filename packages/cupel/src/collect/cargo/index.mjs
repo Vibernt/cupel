@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { basename, delimiter, dirname, join, relative, resolve, sep } from 'node:path';
@@ -106,14 +106,35 @@ export function testResult(output, name, status) {
   throw new Error(`Rust test ${name} has inconsistent harness result (exit ${status}): ${line}`);
 }
 
+/** Candidate directories to search for matching LLVM tools (rustup component, symlinked Homebrew LLVM, PATH). */
+export function llvmCandidateDirs(component, env = process.env, rustInfo = '') {
+  const dirs = [];
+  if (component) {
+    dirs.push(component);
+    const objcopy = join(component, exe('rust-objcopy'));
+    if (existsSync(objcopy)) {
+      try { dirs.push(dirname(realpathSync(objcopy))); } catch { /* ignore unreadable symlink */ }
+    }
+  }
+  const path = env.PATH ?? env.Path ?? '';
+  dirs.push(...path.split(delimiter).filter(Boolean));
+  if (process.platform === 'darwin' && /Homebrew/.test(rustInfo)) {
+    const major = /^LLVM version: (\d+)/m.exec(rustInfo)?.[1];
+    for (const prefix of ['/opt/homebrew/opt', '/usr/local/opt']) {
+      if (major) dirs.push(`${prefix}/llvm@${major}/bin`);
+      dirs.push(`${prefix}/llvm/bin`);
+    }
+  }
+  return [...new Set(dirs.filter(Boolean))];
+}
+
 export async function llvmTools(root, env, rustInfo) {
   const host = /^host: (.+)$/m.exec(rustInfo)?.[1];
   const major = /^LLVM version: (\d+)/m.exec(rustInfo)?.[1];
   if (!host || !major) throw new Error('could not read rustc host and LLVM version');
   const sysroot = (await execute('rustc', ['--print', 'sysroot'], { root, env })).stdout.trim();
   const component = join(sysroot, 'lib', 'rustlib', host, 'bin');
-  const path = env.PATH ?? env.Path ?? '';
-  const dirs = [component, ...path.split(delimiter).filter(Boolean)];
+  const dirs = llvmCandidateDirs(component, env, rustInfo);
   for (const dir of dirs) {
     const profdata = join(dir, exe('llvm-profdata')); const cov = join(dir, exe('llvm-cov'));
     if (!existsSync(profdata) || !existsSync(cov)) continue;

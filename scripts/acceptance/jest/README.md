@@ -19,7 +19,7 @@ node --test scripts/acceptance/jest/*.test.mjs
 
 The actual 2026-10-26 real-project method, immutable project/tool pins, policy,
 whole-lane counts and acceptance verdict are recorded in
-`plans/results/2026-10-26-jest-acceptance.md`. Raw public subject content,
+`packages/cupel/test/fixtures/jest-acceptance/2026-10-26-jest-acceptance.md`. Raw public subject content,
 dependencies, invocation logs and supplemental control copies stay in ignored
 scratch. Supplemental source-pin tests must remain distinct from the original
 upstream suite.

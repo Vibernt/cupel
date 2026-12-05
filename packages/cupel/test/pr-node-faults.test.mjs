@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fixedEnv, profileRequestSnapshot } from '../src/pr/profiles/node/snapshot.mjs';
+import { fixedEnv, profileRequestSnapshot, runtimeVersion } from '../src/pr/profiles/node/snapshot.mjs';
 import { verifyCoverageProof } from '../src/pr/profiles/node/coverage-proof.mjs';
 import { NODE26 } from './support/node-paths.mjs';
 
@@ -24,7 +24,7 @@ function faultRun(fault) {
   try {
     mkdirSync(join(root, 'tests'));
     writeFileSync(join(root, file), "const {test}=require('node:test');test('a',()=>{});\n");
-    const pre = profileRequestSnapshot({ root, files: [file], version: '26.7.0' });
+    const pre = profileRequestSnapshot({ root, files: [file], version: runtimeVersion(nodePath) });
     writeFileSync(join(out, 'events.jsonl'), '');
     const prelude = join(out, 'fault.cjs');
     writeFileSync(prelude, `const fault=${JSON.stringify(fault)};\nconst fs=require('node:fs');\nconst inspector=require('node:inspector');\nif(fault==='serialize'){const write=fs.writeFileSync;fs.writeFileSync=function(path,...rest){if(String(path).endsWith('/coverage.json'))throw Error('injected serialization failure');return write.call(this,path,...rest)}}\nelse if(fault==='connect'){inspector.Session.prototype.connect=function(){throw Error('injected connect failure')}}\nelse {const post=inspector.Session.prototype.post;inspector.Session.prototype.post=function(method,...rest){if(method===({start:'Profiler.startPreciseCoverage',take:'Profiler.takePreciseCoverage',stop:'Profiler.stopPreciseCoverage'})[fault])throw Error('injected '+fault+' failure');return post.call(this,method,...rest)}}\n`);

@@ -1,6 +1,6 @@
 # Worker code in workerd
 
-**Preview** (spike [S30](../plans/spikes/S30.md), decision D18). When node:test
+**Preview** (spike S30, decision D18). When node:test
 tests start workerd (through Miniflare, wrangler or the workerd package), Cupel's
 node:test collector also measures, per test, which lines of the Worker's own
 source files ran inside workerd. Your tests, harness and files stay as they are.

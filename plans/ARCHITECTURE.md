@@ -173,5 +173,5 @@ packages/cupel/       the JS engine, collectors, CLI and MCP server (published a
 packages/cupel-py/    the pytest collector (published as vibernt-cupel), later the Python engine
 action/               the GitHub Action
 docs/                 user docs
-plans/                these plans
+plans/                architecture, decisions and handoff
 ```

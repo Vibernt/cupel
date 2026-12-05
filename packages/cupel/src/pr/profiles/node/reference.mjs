@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {performance} from 'node:perf_hooks';
 import {cmp} from '../../../engine/order.mjs';
 import {globMatches} from '../../../engine/match.mjs';
-import {profileRequestSnapshot, runtimeVersion, fixedEnv} from './snapshot.mjs';
+import {assertSelectiveNode26, profileRequestSnapshot, runtimeVersion, fixedEnv} from './snapshot.mjs';
 import {nodeProfileProducerProof} from '../../producer.mjs';
 import {referenceRows} from './reference-results.mjs';
 
@@ -84,9 +84,7 @@ export function auditNodeReference({root, files, out, config = {}, nodePath = pr
   if (selected.length !== files.length || selected.some(file =>
       !safeFile(file) || !globMatches(runner.tests ?? 'tests/**/*.test.mjs',file)))
     throw new Error('reference files differ from locked runner configuration');
-  const version = runtimeVersion(nodePath);
-  if (version !== '26.7.0')
-    throw new Error(`reference requires verified Node 26.7.0; got ${version}`);
+  const version = assertSelectiveNode26(runtimeVersion(nodePath), 'reference');
   if (!/^sha256:[0-9a-f]{64}$/.test(expectedProducerHash ?? '') ||
       nodeProfileProducerProof().producerHash !== expectedProducerHash)
     throw new Error('reference producer differs from independently trusted pin');

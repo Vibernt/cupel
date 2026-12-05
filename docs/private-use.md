@@ -81,8 +81,7 @@ still exists. See [installation](install.md) and [Python limits](python.md).
 The current source version is **0.9.0**. The 0.1.0 verified handoff is
 `.scratch/private-candidate/release-0.1.0/handoff.json`; the stable executable
 above contains 0.1.0, with the prior installation retained for rollback.
-See [the release checklist](../plans/FIRST-RELEASE-CHECKLIST.md) and [changelog](../CHANGELOG.md#010---2026-10-27) for
-`0.1.0` archive hashes and fresh checks.
+See [changelog](../CHANGELOG.md#010---2026-10-27) for `0.1.0` archive hashes.
 
 The current source version is **0.9.0**. A source version and the tests of an
 older artifact do not certify a newly packed archive. Use its actual handoff and
@@ -96,9 +95,9 @@ no skips**, and **35 Ruby tests / 148 assertions**. Its predecessor is retained
 in that handoff's `previous-install/`; the preceding grid handoff is
 `.scratch/private-candidate/handoff-grid-IGHL17/handoff.json`.
 These records remain historical after the source version/licence changes.
-Current source and artifact gates belong in the [release checklist](../plans/FIRST-RELEASE-CHECKLIST.md).
+Current source and artifact gates belong in [the support contract](support.md) and [HANDOFF.md](../plans/HANDOFF.md).
 
-The [real-repository ordinary Jest acceptance](../plans/results/2026-10-26-jest-acceptance.md)
+The [real-repository ordinary Jest acceptance](../packages/cupel/test/fixtures/jest-acceptance/2026-10-26-jest-acceptance.md)
 passed on the complete original **51 tests / 4 files**, with **11 valid unsampled
 critical mutants killed**, a weakened-assertion negative control and exact live
 CLI/MCP parity. Native preview fixture acceptance does not establish native

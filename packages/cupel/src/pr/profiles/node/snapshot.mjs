@@ -21,6 +21,31 @@ const runtimeFiles=['bootstrap.cjs','policy.cjs','modules.cjs','coverage.cjs','c
 const runtimeHash=()=>digest(JSON.stringify(runtimeFiles.map(file=>[file,digest(readFileSync(join(here,file)))])));
 export const fixedEnv=Object.freeze({CI:'1',NO_COLOR:'1',TZ:'UTC',LANG:'C'});
 
+function parseVersion(version) {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  return match ? match.slice(1).map(Number) : null;
+}
+
+/** Whether a Node semver string is a validated Node 26.7.0+ selective-PR runtime. */
+export function isSupportedSelectiveNode26(version) {
+  const parts = parseVersion(version);
+  return parts !== null && parts[0] === 26 && parts[1] >= 7;
+}
+
+/** Whether a Node semver string is a validated Node 22.23.3+ runtime (no hook bugs). */
+export function isSupportedNode22(version) {
+  const parts = parseVersion(version);
+  return parts !== null && parts[0] === 22 && (parts[1] > 23 || (parts[1] === 23 && parts[2] >= 3));
+}
+
+/** Assert a probed runtime version meets the Node 26.7.0+ selective-PR requirement. */
+export function assertSelectiveNode26(version, label = 'Node v2 selective profile', verb = 'requires') {
+  if (!isSupportedSelectiveNode26(version)) {
+    throw new Error(`${label} ${verb} verified Node 26.7.0+; got ${version}`);
+  }
+  return version;
+}
+
 export function runtimeVersion(nodePath) {
   const output=nodePath===process.execPath ? process.version : (()=>{
     const result=spawnSync(nodePath,['--version'],{encoding:'utf8',timeout:30000});
@@ -30,7 +55,8 @@ export function runtimeVersion(nodePath) {
   })();
   if (!/^v\d+\.\d+\.\d+$/.test(output)) throw new Error(`malformed Node runtime version: ${output}`);
   const version=output.slice(1);
-  if (!['22.23.3','26.7.0'].includes(version)) throw new Error(`unvalidated Node runtime: ${version}`);
+  if (!isSupportedNode22(version) && !isSupportedSelectiveNode26(version))
+    throw new Error(`unvalidated Node runtime: ${version}`);
   return version;
 }
 

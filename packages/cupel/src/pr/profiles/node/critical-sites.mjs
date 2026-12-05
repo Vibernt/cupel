@@ -9,7 +9,7 @@ import { cmp } from '../../../engine/order.mjs';
 import { sourceMutants } from '../../../mutate/sites.mjs';
 import { applyMutant } from '../../../mutate/operators.mjs';
 import { profileCandidateValidity } from './validity.mjs';
-import { runtimeVersion } from './snapshot.mjs';
+import { assertSelectiveNode26, runtimeVersion } from './snapshot.mjs';
 
 const configSchema = JSON.parse(readFileSync(new URL('../../../../schemas/config.schema.json', import.meta.url)));
 const sha = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
@@ -43,8 +43,7 @@ function jsMode(root, manifest, source) {
 /** Enumerate every syntactically valid critical site; refuse cap exhaustion. */
 export function criticalProfileSites({ root, input, manifest, config = {},
   nodePath, changed = null }) {
-  if (runtimeVersion(nodePath) !== '26.7.0')
-    throw new Error('Node v2 critical sites require verified Node 26.7.0');
+  assertSelectiveNode26(runtimeVersion(nodePath), 'Node v2 critical sites', 'require');
   if (!input?.sources || !input?.tests || !manifest ||
       input.tests.some(row => row.status === 'failed'))
     throw new Error('Node PR critical sites require a passing, pinned profile input');

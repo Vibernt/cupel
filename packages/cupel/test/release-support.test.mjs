@@ -13,7 +13,7 @@ const entrypoints = [
   'README.md', 'docs/README.md', 'docs/private-use.md', 'docs/cli.md',
   'docs/mcp.md', 'docs/install.md', 'docs/jest.md', 'docs/go.md',
   'docs/ruby.md', 'docs/rust.md', 'docs/selective-pr.md',
-  'plans/FIRST-RELEASE-CHECKLIST.md', 'plans/ROADMAP.md', 'plans/DECISIONS.md',
+  'plans/DECISIONS.md', 'plans/HANDOFF.md',
 ];
 const normalized = (text) => text.replace(/\s+/g, ' ');
 const rows = support.split('\n').filter((line) => line.startsWith('| **'));
@@ -45,7 +45,7 @@ test('core full-guard matrix names every first-release runner and exact tested v
   const jest = core.find((row) => /Jest/.test(row));
   assert.match(jest, /Real-repository.*passed/);
   assert.match(jest, /2026-10-26-jest-acceptance\.md/);
-  const acceptance = JSON.parse(read('plans/results/2026-10-26-jest-acceptance.json'));
+  const acceptance = JSON.parse(read('packages/cupel/test/fixtures/jest-acceptance/2026-10-26-jest-acceptance.json'));
   assert.equal(acceptance.status, 'passed');
   assert.equal(acceptance.subject.commit, 'f33e1f2c5bfb80e300cb5ed5734503d5d17f8ef0');
   assert.equal(acceptance.originalLane.tests, 51);

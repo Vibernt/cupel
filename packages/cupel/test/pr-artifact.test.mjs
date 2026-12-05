@@ -18,12 +18,13 @@ const commit = 'a'.repeat(40);
 
 function artifact() {
   const producer = nodeProfileProducerProof();
+  const runtime = nodeProfileRuntimeIdentity(NODE26);
   const file = 'tests/a.test.cjs', source = 'src/auth.cjs', id = 'mutant:1';
   const parityRows = [{ id: `${file}::a`, file, name: 'a', status: 'passed', tags: [] }];
   const inputManifest = { [source]: sha('source'), [file]: sha('test') };
   return { version: 'cupel-pr-baseline/1', profile: 'node-readonly-files-v2',
     baseCommit: commit, privacyPolicy: 'strict-v1', producer,
-    runtime: nodeProfileRuntimeIdentity(NODE26),
+    runtime,
     git: { commit, inputManifest, opaqueRootNpmrc: 'absent', opaqueGit: null }, config: {},
     collection: { mode: 'full', inputPolicy: 'strict-v1', fullFiles: [file],
       runRows: [parityRows, parityRows],
@@ -31,7 +32,7 @@ function artifact() {
         directories: [], writes: [], filesystemEvents: [] } },
       identity: { inputManifestHash: sha(JSON.stringify(inputManifest)),
         producerHash: producer.producerHash, dependencyLockHash: null },
-      input: { spec: 'cupel-spec/1', kind: 'input', runtime: { name: 'node', version: '26.7.0' },
+      input: { spec: 'cupel-spec/1', kind: 'input', runtime: { name: 'node', version: runtime.version },
         sources: { [source]: { hash: inputManifest[source], coverable: '1' } },
         tests: [{ id: `${file}::a`, file, name: 'a', status: 'passed' }],
         coverage: { granularity: 'test', byTest: { [`${file}::a`]: { [source]: '1' } }, setup: {} } } },
@@ -40,7 +41,7 @@ function artifact() {
       fullFiles: [file], runRows: [parityRows, parityRows],
       identity: { producerHash: producer.producerHash,
         inputManifestHash: sha(JSON.stringify(inputManifest)),
-        dependencyLockHash: null, runtimeVersion: '26.7.0', policyHash: sha('policy') },
+        dependencyLockHash: null, runtimeVersion: runtime.version, policyHash: sha('policy') },
       processProofs: [0, 1].map(run => ({ run, complete: true,
         expectedFiles: [file], seenFiles: [file], denials: [],
         parentPid: 100 + run, childPids: [200 + run] })) },

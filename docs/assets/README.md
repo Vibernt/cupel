@@ -1,7 +1,7 @@
 # Cupel README artwork
 
 - `cupel-logo.png`: assay cup / code-bracket mark with an amber fault marker. The opaque ivory tile works on light and dark backgrounds; the outside is transparent. Created with the built-in imagegen tool (prompt below).
-- `protection.png`, `protection-dark.png`: the README hero, "Green tests can hide lost protection", with the measured numbers of the [real-repository Jest acceptance](../../plans/results/2026-10-26-jest-acceptance.md) (51 tests, coverage 92.75% unchanged, critical faults caught 11 → 10, guard fails). The wording of the weakened assertion is illustrative.
+- `protection.png`, `protection-dark.png`: the README hero, "Green tests can hide lost protection", with the measured numbers of the [real-repository Jest acceptance](../../packages/cupel/test/fixtures/jest-acceptance/2026-10-26-jest-acceptance.md) (51 tests, coverage 92.75% unchanged, critical faults caught 11 → 10, guard fails). The wording of the weakened assertion is illustrative.
 - `how-it-works.png`, `how-it-works-dark.png`: Cupel's four stages (collect, plant faults, decide, scale in CI), updated for `0.9.0` (`node:test · Vitest · Jest`, `pytest`, `Rust · Cargo`, `Workers in workerd`, and `Go · Ruby · Dart`).
 
 ## The diagrams are code

@@ -349,18 +349,19 @@ test('Go in-process achieves major speedup with 100% parity on a 100-test Go pac
     await withEnv({ CUPEL_GO_INPROCESS: '0' }, () => collectGo({ root, runs: 1 }));
     await withEnv({ CUPEL_GO_INPROCESS: undefined }, () => collectGo({ root, runs: 1 }));
 
+    const RUNS = 5;
     const t0Fast = performance.now();
-    const fast = await withEnv({ CUPEL_GO_INPROCESS: undefined }, () => collectGo({ root, runs: 2 }));
+    const fast = await withEnv({ CUPEL_GO_INPROCESS: undefined }, () => collectGo({ root, runs: RUNS }));
     const fastMs = performance.now() - t0Fast;
 
     const t0Slow = performance.now();
-    const slow = await withEnv({ CUPEL_GO_INPROCESS: '0' }, () => collectGo({ root, runs: 2 }));
+    const slow = await withEnv({ CUPEL_GO_INPROCESS: '0' }, () => collectGo({ root, runs: RUNS }));
     const slowMs = performance.now() - t0Slow;
 
     assert.equal(fast.tests.length, N);
     assert.deepEqual(stripDurations(fast), stripDurations(slow));
     const speedup = slowMs / fastMs;
-    console.log(`Go ${N}-test benchmark (runs=2): inprocess=${fastMs.toFixed(1)}ms subprocess=${slowMs.toFixed(1)}ms speedup=${speedup.toFixed(2)}x`);
+    console.log(`Go ${N}-test benchmark (runs=${RUNS}): inprocess=${fastMs.toFixed(1)}ms subprocess=${slowMs.toFixed(1)}ms speedup=${speedup.toFixed(2)}x`);
     assert.ok(fastMs < slowMs, `expected in-process (${fastMs.toFixed(1)}ms) to be faster than subprocess (${slowMs.toFixed(1)}ms)`);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

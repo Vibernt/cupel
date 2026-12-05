@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { observedDependencyEvidence, loadLockedDependencies } from './dependencies.mjs';
 import { resultRows } from './events.mjs';
-import { fixedEnv, profileRequestSnapshot, runtimeVersion } from './snapshot.mjs';
+import { assertSelectiveNode26, fixedEnv, profileRequestSnapshot, runtimeVersion } from './snapshot.mjs';
 import { readOnlyInputSnapshot } from './inputs.mjs';
 import { mutationPipeSpec } from './mutation-host.mjs';
 import { verifyCoverageProof } from './coverage-proof.mjs';
@@ -25,8 +25,7 @@ export function runNodeProfileAttempt({ root, file, out, nodePath = process.exec
   if (existsSync(out)) throw new Error('profile attempt requires a fresh private output directory');
   mkdirSync(out);
   if (realpathSync(root) !== root || realpathSync(out) !== out) throw new Error('profile root or output is symlinked');
-  const version = runtimeVersion(nodePath);
-  if (version !== '26.7.0') throw new Error(`Node v2 selective profile requires verified Node 26.7.0; got ${version}`);
+  const version = assertSelectiveNode26(runtimeVersion(nodePath), 'Node v2 selective profile');
   if (!/^sha256:[0-9a-f]{64}$/.test(expectedProducerHash ?? ''))
     throw new Error('Node PR producer requires an independently trusted SHA-256 pin');
   const producer = nodeProfileProducerProof();
