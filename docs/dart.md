@@ -1,110 +1,59 @@
-# Dart and Flutter
+# Dart & Flutter
 
-**Bounded preview**, within the [support matrix](support.md): Dart **3.14.1** (`dart test`, package:test
-**1.33.0**) and Flutter **3.50.1** with its Dart 3.14.0 (`flutter test`), on macOS and Linux (it refuses on Windows). One runner, `dart`, covers both:
-a package whose `pubspec.yaml` depends on `flutter: sdk: flutter` runs `flutter test`, any other runs `dart test`.
-Design and status notes live in [HANDOFF.md](../plans/HANDOFF.md#open-items).
+<p class="lead">Bounded preview runner for Dart 3.14.1 and Flutter 3.50.1 on macOS and Linux: per-test instrumented coverage in one process and resolved single-build fault testing.</p>
+
+<div class="meta-bar">
+  <span class="badge badge-preview">Bounded preview</span>
+  <span class="badge">Dart 3.14.1 · Flutter 3.50.1</span>
+  <span class="badge">package:analyzer 14.x</span>
+  <span class="badge">Linux · macOS (refuses Windows)</span>
+</div>
+
+**Bounded preview**, within the [support matrix](support.md): one runner (`dart`) handles both plain Dart (`dart test`, `package:test` **1.33.0**) and Flutter (`flutter test`, detected when `pubspec.yaml` depends on `flutter: sdk: flutter`). Design status and open work live in [HANDOFF.md](../plans/HANDOFF.md#open-items).
+
+## Quick start
+
+Prepare dependencies offline first (`dart pub get` or `flutter pub get`; Cupel never downloads packages). Every invocation passes `--suppress-analytics` (and `--no-version-check` for Flutter):
 
 ```sh
-cupel report            # detected from pubspec.yaml and test/**/*_test.dart
+cupel report                                                # auto-detected from pubspec.yaml + test/**/*_test.dart
 cupel collect-dart --root . --runs 2 --out .cupel/input.json
 ```
 
-`CUPEL_DART` and `CUPEL_FLUTTER` name the executables (default `dart` and `flutter` on PATH). Cupel never runs
-`pub get` and never downloads: run `dart pub get` / `flutter pub get` first. Every `dart` and `flutter` call gets
-`--suppress-analytics` (and `--no-version-check` for Flutter), so a run makes no network call of its own and changes
-none of your saved settings.
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `CUPEL_DART` / `CUPEL_FLUTTER` | `dart` / `flutter` on `PATH` | Explicit SDK executables. |
+| `CUPEL_DART_CONCURRENCY` | half the CPU cores | Parallel test suites during collection. |
+| `CUPEL_DART_FAULT_WORKERS` | half cores (Dart) / quarter cores (Flutter) | Parallel fault processes during mutation. |
 
 ## Coverage by instrumentation
 
-The Dart VM's own coverage does not meet SPEC K1: it reports only lines that hold a call or an operator, so lines
-such as `return lo;` or `var total = 0;` never appear, and its per-line numbers count positions, not runs.
-Cupel therefore instruments a **scratch copy** of the package (under
-`.scratch/`, deleted after the run; the project is never written):
+Because the Dart VM's built-in coverage omits non-call statements (`return lo;`, `var total = 0;`) and counts positions rather than runs, Cupel instruments a **scratch copy** of your package under `.scratch/` (deleted after the run; your project is never modified):
 
-- one probe per block (after `{`), per statement in a block (before it), per lone branch (wrapped as
-  `{probe; statement}`), and per expression body, top-level or field initializer and switch-expression arm
-  (as `(probe ? (e) : throw 0)`, which keeps `e`'s type and allows a `void` `e`);
-- nothing in constant code (const constructors and their classes, enums, `const` collections, annotations, default
-  values, patterns), which cannot run a call;
-- every insertion stays on its line, so line numbers in the copy are the project's.
-
-The probes come from Cupel's Dart helper (`dart/cupel_dart_helper.dart` in the package), which parses with the real
-Dart parser, `package:analyzer` **14.x**, from the project's `.dart_tool/package_config.json` (plain Dart packages
-get it through `test_core`) or the Flutter SDK's own tools. Another analyzer major is refused, naming what was found.
-
-**Line rule.** A line is coverable when a probe owns a code character on it (string text counts, comments and
-whitespace do not), and covered when such a probe ran. A block's braces belong to the block, so a `}` is covered when
-its block was entered. Declarations that run no statement (a field without initializer, an `@override` line, a
-constructor without a body) are not coverable. Checked on PetitParser: every line the VM reports as hit is covered
-here (0 of 2,715 missed); the VM's other 616 hit lines are such declarations.
-
-**Per test, in one process.** `install()` is inserted first in each test file's `main`: a root `setUp` that moves
-what ran since the last test to setup, and a root `tearDown` that writes what the test, its `setUp` and its
-`tearDown` ran (K3). What runs outside any test (`main` itself, `setUpAll`, `tearDownAll`) is that file's `setup`.
-All test files run in one `dart test` / `flutter test` process (half the cores, or `CUPEL_DART_CONCURRENCY`). A file
-that calls another test file's `main` inside a group (PetitParser does) keeps its own hooks: only the suite's own
-`main` installs them, and those tests belong to the suite that runs them.
-
-**Ids and units (K10).** `test/x_test.dart::group > test`. Tests from one definition (a loop) share a unit titled as
-written in source (`clamp > keeps $x in range`). Tags come from literal `tags:` on the test and its groups and from
-`@Tags([...])`. `--recheck UNIT` runs that unit's tests alone and lists it in `rechecked`. `--runs N` repeats the run
-and reports `unstable` lines (K13). A test that starts `dart` or `flutter` (`Process.run('dart', ...)`) is marked
-`spawnsInterpreter`.
-
-**Flutter.** Widget tests run in `flutter_tester`; `testWidgets` reports flutter_test's helper as its location, so
-the caller's location (`root_url`) is used. Platform folders (`android/`, `ios/`, ...) are copied, since tests may read them. Golden tests
-run like other tests: their pixel comparisons are platform-dependent pins, not marked apart in this release.
+- **Resolved AST probes:** `dart/cupel_dart_helper.dart` parses with `package:analyzer` **14.x** from `.dart_tool/package_config.json` or Flutter SDK tools (other analyzer majors are refused). Inserts same-line probes per block, statement, branch, expression body, initializer, and switch arm (never in `const` code, annotations, defaults, or patterns), preserving original line numbers.
+- **Line rule:** a line is coverable when a probe owns a code character on it (checked on PetitParser: 0 of 2,715 VM-hit lines missed). Declarations without statements (bodyless constructors, `@override`, uninitialized fields) are not coverable.
+- **Single-process per-test boundaries:** injects root `setUp`/`tearDown` hooks into each suite's `main()` so file-level hooks (`setUpAll`/`tearDownAll`) land in `coverage.setup` and per-test execution lands in `coverage.byTest`. Runs all files in one `dart test` / `flutter test` process.
+- **IDs, tags & Flutter:** IDs are `test/x_test.dart::group > test` (loop rows share a source-title unit). Tags read literal `tags:` and `@Tags([...])`. `--recheck UNIT` isolates one unit; `--runs N` records `coverage.unstable`; `Process.run('dart'|'flutter', …)` sets `spawnsInterpreter`. For Flutter, `testWidgets` uses caller `root_url`, copies platform folders (`android/`, `ios/`, …), and runs golden tests normally.
 
 ## Fault testing
 
-- **Faults** are typed on the resolved program, with the JavaScript runner's operators where Dart has them:
-  `cmp-flip`, `boundary` and `arith` only on numbers (and `*` / `~/` for ints, since `/` makes a double),
-  `logical`, `bool-literal`, `negate-cond`, `remove-not`, `return-value` (a bool's negation, a number's zero, an empty
-  string) and `remove-call` (a call statement whose type is not `Never`; never a logging call such as `print`,
-  `debugPrint` or `_logger.info`, which no test should pin). Faults on code that narrows a type (an `is` test,
-  `== null`, or a local `bool` that may carry one, as in `final ok = x is T; if (!ok) return;`) are not made: changing
-  or switching it breaks the narrowing the following code relies on. A condition that already gets `cmp-flip` or
-  `remove-not` gets no `negate-cond`, which would behave the same.
-- **One switched build.** In a scratch copy every fault becomes `(__cupel_f.on(N) ? (faulty) : (original))`; the
-  helper's resolved analysis checks it, and a fault whose own text holds an error is compile-invalid. A source with an
-  error no fault explains gives each of its faults their own build. Each test file's baseline runs once, with every
-  switch off, the first time a fault needs it; a test that passed when collected and fails there credits no catch.
-- **Running a fault:** only the passed tests whose coverage holds its line (a setup line selects the whole file), file
-  by file: last run's catchers first, then `foo_test.dart` for `foo.dart`, then most covering tests. It stops after
-  two catching files (one for a first-catch guard head; never for a targeted unit). A kill needs a reported failure of
-  a test that passed unmutated (`assertion` for a failed expectation, `panic` for an exception); survivors run twice
-  more (K7). Faults of the switched build run side by side (half the cores for Dart, a quarter for Flutter, or
-  `CUPEL_DART_FAULT_WORKERS`); the switch is read at run time (Dart: the environment of `dart test`; Flutter:
-  `--dart-define`); Flutter workers each get their own scratch copy, since `flutter test` writes build files into the
-  project.
-- **Cost.** Each fault is one test process per covering file. `dart test` takes about 1 s per process here, so
-  PetitParser runs Cupel's default 200 faults in about 4 minutes; `flutter test` takes about 10 s per process on the
-  wger app, so a Flutter app fits far fewer faults in the default 300 s: raise `mutation.maxSeconds`, narrow the
-  critical paths, or use `--changed`. Running several faults in one process is not built yet.
-- Reuse (K15) works as for other runners: `pubspec.lock` and `.dart_tool/package_config.json` are project files in
-  the basis. Dart counts as compiled, as Go and Rust do: constant code runs no probe and is folded into the code that
-  uses it, so every Dart source is in the basis and any `.dart` edit answers its faults afresh. `DART_VM_OPTIONS`,
-  `FLUTTER_ROOT` and `PUB_CACHE` are part of the environment basis.
+- **Typed operators:** `cmp-flip`, `boundary`, `arith` (`*`/`~/` on `int`), `logical`, `bool-literal`, `negate-cond`, `remove-not`, `return-value`, and `remove-call` (excluding `Never` and logging calls like `print`/`debugPrint`/`_logger.info`). Skips type-narrowing checks (`is`, `== null`, narrowing locals) and duplicate `negate-cond` where `cmp-flip`/`remove-not` applies.
+- **One switched build:** rewrites faults into `(__cupel_f.on(N) ? (faulty) : (original))` in a scratch copy and validates with resolved analysis (faults with own errors are compile-invalid; unexplained file errors fall back to per-fault builds). Switched via `CUPEL_FAULT` env (Dart) or `--dart-define` (Flutter, per-worker scratch copy).
+- **Fast selection & reuse:** runs only passed covering tests file by file—prior catchers first, then `foo_test.dart`, then most covering tests—stopping after two catching files (one on `guard` heads; all for targeted units). Survivors rerun twice (K7). K15 reuse treats Dart as compiled (`pubspec.lock`, `package_config.json`, all `.dart` sources, `DART_VM_OPTIONS`, `FLUTTER_ROOT`, `PUB_CACHE`).
+- **Time budget tip:** `dart test` takes ~1 s/process (~4 min for 200 faults on PetitParser), while `flutter test` takes ~10 s/process (wger app). For Flutter apps, raise `mutation.maxSeconds`, narrow `tiers.critical`, or use `--changed`.
 
 ## Not supported in this release
 
-- Pub workspaces (`resolution: workspace`, such as flutter/samples): the package config sits at the workspace root.
-- `integration_test/` on a device, `flutter test --platform chrome`, and Dart web tests: only the VM.
-- Code generation: generated files (`*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, files marked `GENERATED CODE`) are
-  not sources, and Cupel does not run `build_runner`; commit generated files or generate them before running.
-- Faults in constant code, in a constructor's initializer list, or in code that narrows a type.
-- Config `scope` narrows the faults, not the coverage figure: the collector runs as a command and lists every source
-  under `lib/` and `bin/` (wger's generated `lib/l10n/generated` counts in its coverage).
-- A test title that itself holds ` > `: a fault run selects tests by full name, which joins titles with spaces.
-- Windows: the runner refuses. On Windows `flutter` is a `.bat` that runs only through cmd.exe, whose quoting breaks
-  the test-name patterns fault runs pass, so faults would read as survived. The hosted CI runs the Dart and Flutter
-  tests and the installed-package smoke on Linux and macOS.
-- Analyzer majors other than 14.
+| Unsupported area | Details |
+| --- | --- |
+| **Windows** | Runner refuses on Windows (`flutter.bat` through `cmd.exe` breaks test-name pattern quoting). Hosted CI runs Dart/Flutter on Linux and macOS. |
+| **Pub workspaces & web/device tests** | `resolution: workspace`, `integration_test/`, `flutter test --platform chrome`, and Dart web tests are unsupported (VM only). |
+| **Code generation & const code** | `*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, and `GENERATED CODE` files are excluded; no `build_runner` execution; no faults in `const` code or initializer lists. |
+| **Config `scope` & titles** | `scope` narrows faults, not the collector's `lib/`/`bin/` coverage denominator; test titles containing literal ` > ` are unsupported. |
+| **Analyzer majors ≠ 14** | Only `package:analyzer` 14.x is admitted. |
 
 ## Evidence
 
-The fixtures in `spec/conformance/adapters/dart` and `spec/conformance/adapters/flutter` and
-`packages/cupel/test/collect-dart.test.mjs` (they skip without a toolchain, or fail with `CUPEL_REQUIRE_DART=1`).
-Real repositories ([0.7.0](https://github.com/Vibernt/cupel/releases/tag/v0.7.0) / [changelog](../CHANGELOG.md#070---2026-11-30)):
-`petitparser/dart-petitparser` (`0b798c8`, 18 files, 1,890 tests: ~10 s collection, 200/298 faults run in 4 min 11 s with 92% score) and `wger-project/flutter` (`6fc0158`, 197 files, 2,200 tests: 4 min collection, 58/128 faults run in 15 min at ~10 s/process).
+Fixtures in `spec/conformance/adapters/dart` and `spec/conformance/adapters/flutter` verified by `packages/cupel/test/collect-dart.test.mjs` (`CUPEL_REQUIRE_DART=1`). Real-repository runs ([v0.7.0](https://github.com/Vibernt/cupel/releases/tag/v0.7.0) / [CHANGELOG.md](../CHANGELOG.md#070---2026-11-30)):
+- **`petitparser/dart-petitparser`** (`0b798c8`, 18 files, 1,890 tests): ~10 s collection, 200/298 faults in 4 min 11 s (92% score).
+- **`wger-project/flutter`** (`6fc0158`, 197 files, 2,200 tests): 4 min collection, 58/128 faults in 15 min (~10 s/process).

@@ -1,6 +1,14 @@
-# External collector commands
+# External collectors
 
-Configure a command in `cupel.json`:
+<p class="lead">Wire any external test runner into <code>cupel report</code>, <code>audit</code>, <code>check</code>, and <code>guard</code> by pointing <code>runners.&lt;name&gt;.collector</code> at a local executable.</p>
+
+<div class="meta-bar">
+  <span class="badge">Developer track</span>
+  <span class="badge">Out-of-process CLI</span>
+  <span class="badge">Exit 3 on failure</span>
+</div>
+
+## Configuration
 
 ```json
 {
@@ -8,25 +16,41 @@ Configure a command in `cupel.json`:
   "runners": {
     "myrunner": {
       "collector": "node ./tools/cupel-myrunner.mjs",
-      "prepare": "node ./tools/build-tests.mjs"
+      "prepare": "node ./tools/build-tests.mjs",
+      "env": { "MY_RUNNER_FLAG": "1" }
     }
   }
 }
 ```
 
-The [executable demo](demo/) is deliberately status-only: its [collector](demo/collector.mjs) actually runs one `node:test` fixture and writes the result, but reports no source or per-test coverage. From the repository root run:
+## Try the runnable demo
+
+The [executable demo](demo/) ([collector.mjs](demo/collector.mjs)) runs a tiny test and emits honest status-only input with absent coverage:
 
 ```sh
-node packages/cupel/bin/cupel.mjs report --config docs/extending/demo/cupel.json --no-mutation --runs 1 --out .scratch/extending-demo-input.json
+node packages/cupel/bin/cupel.mjs report \
+  --config docs/extending/demo/cupel.json --no-mutation --runs 1 \
+  --out .scratch/extending-demo-input.json
 node packages/cupel/bin/cupel.mjs validate .scratch/extending-demo-input.json
 ```
 
-This demonstrates command wiring and honest missing evidence. It is not a guard-capable framework adapter; implement the [four adapter operations](adapter-template.md) before claiming per-test coverage or exact selection.
+To build a full guard-capable framework adapter with per-test coverage and exact selection, follow the [Framework adapter template](adapter-template.md).
 
-`cupel report` executes the named collector in the project root, outside Cupel's process. It appends `--root <path> --runs <positive integer> --out <temporary JSON path>` and zero or more `--recheck <unit id>` arguments. The command must run the selected suite, write a complete `cupel-spec/1` input to `--out`, and exit nonzero with a clear error when it cannot collect. Standard output is not the input channel for this command. Cupel reports a failed command, invalid JSON or a missing `--out` file as an environment error (exit 3). It does not recover by selecting a different collector.
+## Invocation contract
 
-Parse options as arguments in your command. Use `--root` for source paths and runner cwd, `--runs` for repeated measurements, and `--recheck` only after running that unit alone in a separate process and replacing its shared-process coverage. If the runner cannot select a unit exactly, fail the command; do not list it as rechecked. For a named runner, set `tests` in config only if that runner's collector supports it; Cupel currently forwards `--tests` to the Go, Cargo, Minitest and Dart external collectors, not every custom command. A `prepare` command runs before collection; its failures stop collection. `runners.<name>.env` supplies additional runner environment variables.
+When Cupel invokes your collector from the project root, it appends these arguments:
 
-Use [the input guide](input.md) to map results, covered lines, setup and optional mutation data. `cupel validate <written-file>` checks structure and integrity. Then run the [conformance fixture](adapter-template.md#conformance) and a real project. When guard compares a base commit, it extracts and collects that tree separately with the same effective config. Commands that need dependencies in the extracted tree must have them available without network installation.
+| Argument | Responsibility |
+| --- | --- |
+| `--root <path>` | Target repository root for source paths and runner working directory. |
+| `--runs <N>` | Number of measured collection passes for durations and instability. |
+| `--out <path>` | Temporary JSON output path where your collector **must** write valid `cupel-spec/1` input (stdout is not the input channel). |
+| `--recheck <unit>` *(0 or more)* | Re-run the unit alone in a separate process, replace its shared-process coverage, and record it in `coverage.rechecked` (exit nonzero if exact selection is unsupported). |
+| `--tests <glob>` *(built-in external collectors only)* | Forwarded today to Go, Cargo, Minitest, and Dart external collectors—not arbitrary custom commands. |
 
-The runner command is local code with the same trust level as the repository's tests. Keep guard policy and any approvals in trusted CI scope; see the [Action](../../action/README.md). Cupel itself performs no network call, installation or upload.
+### Error handling & trust boundary
+
+- **Strict failure:** a nonzero exit code, invalid JSON, or missing `--out` file stops Cupel with exit `3` (environment error); Cupel never falls back silently to another collector.
+- **Preparation & clean baselines:** `prepare` runs before collection (failures abort collection). During `guard --base`, Cupel extracts a clean Git archive and runs the same config—ensure dependencies are available offline.
+- **Trust:** collector commands execute locally at the same trust level as repository tests. Keep guard policy and approvals in trusted CI scope (see [Action](../../action/README.md)); Cupel itself makes no network calls or installations.
+- Validate outputs with `cupel validate <file>` and test against [conformance](adapter-template.md#conformance). See [Public input format](input.md) for JSON field contracts.

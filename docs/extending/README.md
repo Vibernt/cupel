@@ -1,31 +1,35 @@
 # Extend Cupel
 
-Cupel accepts extensions as files and commands outside its process. It never imports third-party extension code. The normative contract is [SPEC.md](../../spec/SPEC.md), especially sections 3, 4, 14 and 15; the current schemas are [config](../../spec/schemas/config.schema.json), [input](../../spec/schemas/input.schema.json) and [report](../../spec/schemas/report.schema.json). The package ships copies of those schemas.
+<p class="lead">Extend Cupel using external files, JSON schemas, and out-of-process CLI commands—Cupel never loads or executes third-party plugin code inside its own process.</p>
 
-| Need | Entry point | Guide |
+<div class="meta-bar">
+  <span class="badge">Developer track</span>
+  <span class="badge badge-core">cupel-spec/1</span>
+  <span class="badge">Out-of-process only</span>
+</div>
+
+The normative contract lives in [SPEC.md](../../spec/SPEC.md) (especially sections 3, 4, 14, and 15) and the shipped schemas: [config](../../spec/schemas/config.schema.json), [input](../../spec/schemas/input.schema.json), and [report](../../spec/schemas/report.schema.json).
+
+## Choose an extension point
+
+<div class="cards cards-2">
+  <a class="card" href="config.html"><small class="card-kicker">1 · Data only</small><strong>Configuration (<code>cupel.json</code>)</strong><span>Custom critical paths, title words, brittleness regex rules, and <code>builtInto</code> mappings.</span></a>
+  <a class="card" href="input.html"><small class="card-kicker">2 · Importer</small><strong>Public input format</strong><span>Convert output from an existing test or coverage tool into validated <code>cupel-spec/1</code> JSON.</span></a>
+  <a class="card" href="collectors.html"><small class="card-kicker">3 · CLI hook</small><strong>External collectors</strong><span>Wire another test runner via <code>runners.&lt;name&gt;.collector</code> and optional <code>prepare</code>.</span></a>
+  <a class="card" href="adapter-template.html"><small class="card-kicker">4 · Full adapter</small><strong>Framework adapter template</strong><span>Implement list, exact select, per-test boundaries, and tags for a new framework.</span></a>
+</div>
+
+## Worked examples in this repository
+
+| Example | What it proves | Scope boundary |
 | --- | --- | --- |
-| Tier paths, title words and brittleness rules | `cupel.json` | [Config](config.md) |
-| Results from an existing tool | `cupel-spec/1` JSON and `cupel import` | [Input](input.md) |
-| Run another test tool | `runners.<name>.collector` command | [External collectors](collectors.md) |
-| Per-test coverage in a framework | List, select, boundaries, tags | [Adapter template](adapter-template.md) |
+| [example-input.json](example-input.json) | Schema-valid `cupel-spec/1` input (`cupel validate` + `cupel report --input`). | Illustrative static JSON; not a substitute for running tests. |
+| [External collector demo](demo/) | Runs a tiny test and emits honest status-only input with absent coverage. | Command wiring demo, not a guard-capable adapter. |
+| [unittest example](unittest-example/) | Built by a fresh agent using only public docs/spec: exercises list, select, boundaries, and tags, failing explicitly on unsupported recheck/multi-run. | Documentation acceptance example, not a production collector. |
 
-Start with the [small input example](example-input.json): `cupel validate docs/extending/example-input.json`, then `cupel report --input docs/extending/example-input.json --json`. The file demonstrates a valid input and its limits; it is not a substitute for executing tests.
+## Acceptance levels
 
-The [external collector demo](demo/) actually runs a tiny test and emits status-only input. It makes the absent coverage evidence explicit.
+- **Status-only collector:** proves command wiring and schema-valid input without claiming per-test coverage or guard capability.
+- **Full framework adapter:** implements all four operations in SPEC section 15 (list, select, boundaries, tags), passes `cupel validate` and [conformance](adapter-template.md#conformance), and tests each operation directly on a real repository.
 
-The [unittest example](unittest-example/) was built by a fresh agent using only
-these public documents and their linked specification. Its measured tiny fixture
-exercises list, exact selection, boundaries and tags. Its unsupported recheck and
-multi-run modes fail explicitly; it is a documentation acceptance example, not a
-production unittest collector.
-
-A **status-only collector** can pass its own fixture-output check while providing
-no per-test coverage, boundaries or tags. That is command/input acceptance, not
-full framework-adapter certification. A **framework adapter** must implement all
-four operations in SPEC section 15 and test their behavior. The current
-`cupel conformance` command checks the emitted input; it does not independently
-certify the other operations. Name the supported capability in every result.
-
-An adapter must produce measured data from the runner, including failures and setup coverage. Validate its output, run the [adapter conformance command](adapter-template.md#conformance), then exercise it on a real repository. A schema-valid report alone does not prove the collector's coverage or selection behavior.
-
-Versions and compatibility are in [Stability](stability.md). The spec and schemas take precedence when these examples lag a rule change.
+See [Version & compatibility](stability.md) for schema stability rules. The spec and schemas always take precedence over examples.

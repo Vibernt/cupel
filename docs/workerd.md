@@ -1,51 +1,41 @@
-# Worker code in workerd
+# Cloudflare workerd
 
-**Preview** (decision D18). When node:test
-tests start workerd (through Miniflare, wrangler or the workerd package), Cupel's
-node:test collector also measures, per test, which lines of the Worker's own
-source files ran inside workerd. Your tests, harness and files stay as they are.
+<p class="lead">Preview support for measuring and fault-testing Cloudflare Worker source files executed inside <code>workerd</code> by your <code>node:test</code> suite—zero config, zero changes to your harness.</p>
 
-Nothing to configure: collect node:test as usual (`collect-node`, or
-`runners.node` in `cupel.json`). When a measured test starts `workerd serve`,
-Cupel:
+<div class="meta-bar">
+  <span class="badge badge-preview">Preview</span>
+  <span class="badge">node:test + Miniflare 5 / wrangler / workerd</span>
+  <span class="badge">Loopback 127.0.0.1 only</span>
+</div>
 
-- adds `--inspector-addr=127.0.0.1:<free port>` to that one workerd command and
-  talks to it over 127.0.0.1 only (D18: the only connection Cupel ever makes);
-- waits until it is attached before workerd reports ready, so no request is missed;
-- measures a script only when its text is byte-for-byte a repository file
-  (Miniflare's appended `//# sourceURL=` line is allowed). Bundled or transformed
-  scripts are left out;
-- takes each test's lines at the test's end and just before the harness stops workerd.
+**Preview** (decision D18), within the [support matrix](support.md). When `node:test` tests launch `workerd` (through Miniflare, `wrangler`, or the `workerd` package), Cupel's `node:test` collector automatically attributes per-test coverage to the Worker's own source files.
 
-**How it measures.** workerd keeps `Profiler.enable` for its own CPU profiler,
-so V8's precise coverage cannot run there. Cupel instead sets never-pausing
-breakpoints at every location V8 can stop at and rebuilds V8-style block coverage
-from the hits. On Cupel's engine this matched V8's own block coverage on 965 of
-965 lines in the permanent test when it was written, and on 1,265 of 1,270 lines in
-a larger run. Since 0.5.0 the engine holds one
-statement where they differ by two lines, and there the rebuild is right: V8
-counts the tail of a never-run statement after `continue` that holds a `?:` as run
-(see [node:test](node.md)); the permanent test names that statement. Module
-top-level code runs when workerd starts and is counted then, as module loading is
-in Node.
+## How it works (zero config)
 
-**Results are never changed by measuring.** Breakpoints slow code, which can
-break a test's own time budget. After the measured runs, Cupel runs every test
-file that started workerd once more without breakpoints, and takes those tests'
-statuses and durations from that plain run; coverage comes from the measured runs.
-The collector log says how many tests changed status only while measured, and how
-many workerd processes or scripts could not be measured (bundled or transformed
-scripts, scripts outside the measured sources).
+Run `cupel report` or `cupel collect-node` as usual. Whenever a measured test starts `workerd serve`, Cupel:
 
-**Fault testing.** Sources measured in workerd are marked `measuredIn: "workerd"`.
-Their mutants are planted in a scratch copy of the project, which the test harness
-loads into workerd, one at a time; only the tests that cover the mutated line run,
-after an unmutated baseline. The project itself is never written. Tests that read
-source text get no credit.
+1. Appends `--inspector-addr=127.0.0.1:<free port>` to that `workerd` process and connects strictly over local loopback `127.0.0.1` (D18: the only socket connection Cupel ever makes).
+2. Waits until the inspector attaches before `workerd` reports ready, so zero requests are missed.
+3. Measures scripts whose text matches a repository file byte for byte (allowing Miniflare's appended `//# sourceURL=` line); bundled or transformed scripts report as unmeasured.
+4. Snapshots hit lines at each test's end and just before the harness stops `workerd`.
 
-**Cost.** Code with breakpoints runs unoptimised: light tests add about 0.6 s
-each, and request-heavy tests can take 10–100 times longer; on one private Workers codebase the 7 measured files took 71 minutes. The plain rerun adds the suite's ordinary time. Collect the full suite
-nightly and select changed tests per change.
+### Breakpoint coverage & plain reruns
 
-**Not measured.** Code compiled to WebAssembly (V8 reports no Wasm lines): Cupel records which tests loaded each repository `.wasm` file, `builtInto` in [config](extending/config.md#code-that-another-languages-tests-run) labels the sources built into it, and `crossRunner` can re-test their Rust faults with those tests. Also not measured: module top-level code is counted when the module loads, including any top-level branch that did not run; and
-tests that run inside workerd themselves (`@cloudflare/vitest-pool-workers`).
+Because `workerd` reserves `Profiler.enable` for its own CPU profiler, V8 precise coverage cannot run inside it. Cupel sets never-pausing breakpoints at every V8 stoppable location and rebuilds V8-style block coverage from hits (matching V8 block coverage on 965/965 lines in the permanent test originally, and 1,265/1,270 in a larger run; since 0.5.0 the one 2-line difference is a V8 quirk where breakpoint rebuild is right—see [node:test](node.md)).
+
+Because breakpoints run code unoptimised and can affect tight test timeouts, Cupel runs every test file that started `workerd` once more **without breakpoints** and takes test statuses and durations from that plain run while keeping coverage from the measured runs. Collector logs report any status changes or unmeasured scripts.
+
+## Fault testing
+
+Sources measured inside `workerd` carry `measuredIn: "workerd"`. Faults are planted one at a time in a scratch copy of your project loaded by your test harness into `workerd`—your repo is never written. Only covering tests run (after an unmutated baseline), and source-text pin tests receive no kill credit.
+
+## Cost and limits
+
+<div class="callout callout-warn">
+  <strong>Performance &amp; scope limits</strong>
+  <ul>
+    <li><strong>Cost:</strong> unoptimised breakpoint runs add ~0.6 s on light tests and 10×–100× on request-heavy tests (on one private Workers codebase, 7 measured files took 71 min). Collect full suites nightly and use <code>changedLines</code> on pull requests.</li>
+    <li><strong>WebAssembly (<code>.wasm</code>):</strong> V8 reports no lines inside Wasm. Cupel tracks which tests load each repo <code>.wasm</code> file so <a href="extending/config.html#code-that-another-languages-tests-run"><code>builtInto</code></a> labels those Rust sources as <code>unmeasured</code> and <code>crossRunner</code> can re-test their Rust faults with those Worker tests.</li>
+    <li><strong>Not measured:</strong> bundled/compiled scripts, top-level module branches (module top-level counts when loaded), and tests executing inside <code>workerd</code> itself (<code>@cloudflare/vitest-pool-workers</code>).</li>
+  </ul>
+</div>

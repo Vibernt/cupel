@@ -8,21 +8,29 @@ function pageHref(source, base) {
 }
 
 export function flattenNavigation(navigation) {
-  return navigation.sections.flatMap((section) => section.pages.map((page) => ({
-    ...page,
-    source: page.source === "site/home.md" ? "docs/site/home.md" : `docs/${page.source}`,
-    section: section.title,
-  })));
+  let activeGroup = "";
+  return navigation.sections.flatMap((section) => {
+    if (section.group) activeGroup = section.group;
+    return section.pages.map((page) => ({
+      ...page,
+      source: page.source === "site/home.md" ? "docs/site/home.md" : `docs/${page.source}`,
+      section: section.title,
+      group: activeGroup,
+    }));
+  });
 }
 
 export function sidebarHtml(navigation, currentSource, base) {
-  return navigation.sections.map((section) => {
+  return navigation.sections.map((section, sectionIndex) => {
     const links = section.pages.map((page) => {
       const source = page.source === "site/home.md" ? "docs/site/home.md" : `docs/${page.source}`;
       const current = source === currentSource ? ' aria-current="page"' : "";
       return `<li><a href="${escapeHtml(pageHref(source, base))}"${current}>${escapeHtml(page.title)}</a></li>`;
     }).join("");
-    return `<section class="nav-section"><h2>${escapeHtml(section.title)}</h2><ul>${links}</ul></section>`;
+    const groupHeader = section.group
+      ? `<p class="nav-group-label${sectionIndex > 0 ? " nav-group-divider" : ""}">${escapeHtml(section.group)}</p>`
+      : "";
+    return `${groupHeader}<section class="nav-section"><h2>${escapeHtml(section.title)}</h2><ul>${links}</ul></section>`;
   }).join("\n");
 }
 
@@ -60,6 +68,9 @@ export function renderPage({ template, page, pages, index, navigation, version, 
   const outputPath = outputPathForSource(page.source);
   const canonical = new URL(outputPath, SITE_ORIGIN).href;
   const searchJson = JSON.stringify(searchIndex).replace(/<\//g, "<\\/");
+  const eyebrow = page.source === "docs/site/home.md" || !page.section
+    ? ""
+    : `<p class="page-eyebrow">${page.group ? `<span>${escapeHtml(page.group)}</span> · ` : ""}${escapeHtml(page.section)}</p>`;
   return replaceAll(template, {
     BASE: escapeHtml(base),
     TITLE: escapeHtml(title),
@@ -68,6 +79,7 @@ export function renderPage({ template, page, pages, index, navigation, version, 
     OG_IMAGE: `${SITE_ORIGIN}assets/cupel-logo.png`,
     VERSION: escapeHtml(version),
     SIDEBAR: sidebarHtml(navigation, page.source, base),
+    EYEBROW: eyebrow,
     TOC: tocHtml(page.rendered.headings),
     CONTENT: page.rendered.html,
     PAGINATION: paginationHtml(pages, index, base),

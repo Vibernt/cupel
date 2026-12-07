@@ -1,54 +1,75 @@
-# Python and pytest
+# Python & pytest
 
-Cupel's Python adapter is `vibernt-cupel` in `packages/cupel-py`. It uses only the Python standard library and requires Python **3.12+** because collection uses `sys.monitoring`. pytest is supplied by your project and is imported only inside the pytest process. This is core ordinary full guard within the [support matrix](support.md); current installed evidence is Python **3.14.8** / pytest **9.1.1**. The adapter never installs anything or sends data to a network service. Project tests execute normally with their own side effects.
+<p class="lead">Core full-guard runner for Python 3.12+ and pytest via the zero-dependency <code>vibernt-cupel</code> collector (0.5.0), using targeted <code>sys.monitoring</code> line events and work-stealing mutation.</p>
 
-From a Python project root, with `packages/cupel-py/src` on `PYTHONPATH` (or the package installed locally):
+<div class="meta-bar">
+  <span class="badge badge-core">Core runner</span>
+  <span class="badge">Python 3.12+ (tested 3.14.8)</span>
+  <span class="badge">pytest 9.1.1</span>
+  <span class="badge">Collector v0.5.0</span>
+</div>
+
+Cupel's Python adapter (`vibernt-cupel` in `packages/cupel-py`) uses only the Python standard library and requires Python **3.12+** for `sys.monitoring`. `pytest` is supplied by your project and imported only inside the pytest process. Core ordinary full guard follows the [support matrix](support.md); current installed evidence is Python **3.14.8** / pytest **9.1.1**.
+
+## Setup and auto-detection
+
+The npm tarball does not bundle the Python collector: install the offline wheel from the release ([Install guide](install.md#python-collector-wheel-offline)) or put `packages/cupel-py/src` on `PYTHONPATH`.
+
+Cupel CLI auto-detects `test_*.py` and `*_test.py` files (including alongside JS/TS or other runners) and invokes `python3 -m vibernt_cupel collect`. To pin an explicit virtual environment or narrow tests in `cupel.json`:
+
+```json
+{
+  "runners": {
+    "pytest": {
+      "collector": "/path/to/venv/bin/python -m vibernt_cupel collect",
+      "tests": "tests/unit/**/*.py",
+      "env": { "MY_TEST_CACHE": "/tmp/my-cache" }
+    }
+  }
+}
+```
+
+| Setting | Purpose |
+| --- | --- |
+| `runners.pytest.collector` | Explicit Python interpreter command (must resolve both `pytest` and `vibernt_cupel`). |
+| `runners.pytest.tests` | Glob expanded from project root to matching `.py` files passed to pytest (empty match stops with an error). |
+| `runners.pytest.env` | Additional environment variables for pytest collection and mutation runs. |
+
+## Collection and line mapping
+
+- **Targeted `sys.monitoring` (collector 0.5.0):** permanently disables `LINE` events on non-project code objects and re-arms only the project code objects each test actually executed (`set_local_events`, **4.3× faster** than global `restart_events()`), paired with `O(1)` pytest hooks and per-file AST line caching.
+- **Line rule (K1 analogue):** uses Python's `tokenize`—every line with a non-whitespace code token is coverable (comments, blank lines, and standalone docstrings are excluded). Source scope includes repo `*.py` files outside test dirs, venvs, dependency dirs, dot-dirs, `conftest.py`, `test_*.py`, and `*_test.py` (narrowable via `scope.include` / `scope.exclude`).
+- **Hook boundaries & markers:** setup, call, teardown, and function-scoped fixtures go to `coverage.byTest`; imports, collection, and session/module/class fixtures go to `coverage.setup`. Registerable markers `@pytest.mark.cupel_critical`, `cupel_standard`, and `cupel_minor` work with `--strict-markers`. `xfail` records as `skipped`; strict `xpass` records as `failed`. Subprocess / `os.exec*` Python launches set `spawnsInterpreter`.
+- **Shapes & brittleness:** body shapes use 4-token FNV-1a shingles (masking string/number tokens); brittleness applies the strict Python detector plus `cupel.json` patterns matching `python` (or language-agnostic patterns).
+
+<div class="callout callout-info">
+  <strong>Temporary folders &amp; collection time</strong>
+  Cupel runs pytest with isolated <code>TMPDIR</code> and <code>XDG_CACHE_HOME</code> under a private temp directory so runs cannot pollute each other (tests using <code>tmp_path</code> are unaffected; tests expecting a fixed path can read a custom variable from <code>runners.pytest.env</code>). Because line-level monitoring still costs more than plain pytest, collect once and reuse the input (<code>mutate --input</code>, <code>guard --base-input</code>) or narrow suites with <code>runners.pytest.tests</code>.
+</div>
+
+## Fault testing
+
+`cupel report`, `guard`, and `check` run Python mutation automatically using the same interpreter and environment as the collector (`--evidence` targets Python units too):
+
+- **Work-stealing & baseline dedup (0.5.0):** `--jobs` defaults to half the available cores; workers pull faults from a continuous work-stealing `ThreadPoolExecutor` queue and deduplicate unmutated selection baselines per selection key across concurrent workers.
+- **In-memory mutants & readable snippets:** `-p vibernt_cupel.mutant` applies edits in memory in fresh pytest processes (project files are never touched), and surviving mutants include deterministic inline code-snippet descriptions.
+- **Catch-history & early stop:** tries prior catchers first, then `test_<module>.py` / `<module>_test.py`, then collected order (falling back to collected order if a reordered baseline regresses). Stops after **two** distinct catching units (parametrized rows count as one unit), or **one** in first-catch mode (`guard` head / `diff`); targeted review units run every covering test.
+- **Reuse & confirmation:** matching basis rows copy unchanged and still count toward `maxMutants`. Crashes retry and become `error`; timeouts verify against a fresh unmutated run; `confirm` reruns named survivors twice (ignoring ordering history and `reuse`). Set `CUPEL_MUTATION_TIMINGS=1` for development-only wall-time diagnostics on stderr.
+
+## Direct collector CLI
+
+Run the Python collector directly for debugging or custom CI pipelines:
 
 ```sh
+# Collect, list, select, or recheck:
 python3 -m vibernt_cupel collect --root . --runs 2 --out cupel-input.json -- -q
 python3 -m vibernt_cupel list --root .
 python3 -m vibernt_cupel select 'tests/test_math.py::test_add' --root .
 python3 -m vibernt_cupel collect --recheck 'tests/test_math.py::@18' --out checked.json
-```
 
-`collect` and `select` write `cupel-spec/1` JSON to standard output unless `--out` is given. `list` writes a JSON object containing test ids, files, names, units for parametrized rows, and tier tags. Options after `--` go to pytest. `select` resolves Cupel ids, including `Class > method`, to pytest node ids and runs exactly those rows; it does not accept additional pytest selectors. `--recheck` accepts one or more unit ids; each unit runs alone in a separate pytest process, replacing the rows' coverage. `--runs` controls the number of complete suite passes used for durations (default two).
-
-`@pytest.mark.cupel_critical`, `cupel_standard`, and `cupel_minor` map to the corresponding tags; the plugin registers them for `--strict-markers`. `xfail` is skipped and strict `xpass` is failed. A test's setup, call, teardown and function-scoped fixtures belong to `coverage.byTest`. Imports, collection, and session, module and class fixture setup belong to `coverage.setup` for the test file. Python subprocess and `os.exec*` launches of Python executables set `spawnsInterpreter`.
-
-Sources include repository `*.py` files outside test directories, virtual environments, dependency directories and dot-directories. `conftest.py`, `test_*.py` and `*_test.py` are excluded. `cupel.json` `scope.include` and `scope.exclude` narrow this set. The Python K1 mapping uses `tokenize`: every line with a non-whitespace code token is coverable, including string content and uncalled definitions; comments, blank lines and standalone docstrings are excluded. `sys.monitoring` LINE events are intersected with those lines. This is a line-level Python analogue of K1; Python does not provide the JS collector's nested character ranges. Source hashes are SHA-256 of file bytes.
-
-Shapes use the test definition from the `def` line through its end, masking string and number tokens before 4-token FNV-1a shingles. Brittleness findings use the S6 strict Python detector plus `cupel.json` patterns whose language is `python` (or have no language field).
-
-Cupel CLI detects `test_*.py` and `*_test.py` files and can collect Python alongside other detected runners. It runs `python3 -m vibernt_cupel collect`; `python3` must resolve both pytest and the collector. The npm artifact does not bundle the Python package: install the separate local wheel, or expose `packages/cupel-py/src` on `PYTHONPATH` for source development. See [installation](install.md). To choose an explicit interpreter, set a collector command in `cupel.json`:
-
-```json
-{ "runners": { "pytest": { "collector": "/path/to/python -m vibernt_cupel collect" } } }
-```
-
-`runners.pytest.tests` narrows the suite as it does for the JavaScript runners: a glob such as `"tests/unit/**/*.py"`,
-expanded at the project root to the matching `.py` files, which Cupel passes to pytest. A glob that matches nothing
-stops collection with that message.
-
-The JS CLI runs external collectors at the repository root with `--root`, `--runs`, `--out`, and any re-check ids. `cupel report`, `guard`, and `check` also run Python mutation when enabled in `cupel.json`; `report --evidence` uses the mutation result's `targeted` units. It uses the same interpreter and environment as the pytest collector. The resulting input can be validated with `cupel validate cupel-input.json`.
-
-**Temporary and cache folders.** Collection and fault runs start pytest with `TMPDIR` and `XDG_CACHE_HOME` set to a
-temporary folder of Cupel's own, so runs cannot see or leave each other's files. A test that expects its own temporary
-or cache location (a fixed path under the user's cache, say) can fail there although it passes alone; when an
-unmutated run fails, the error gives pytest's exit code, its last output lines and this note. A test that needs its
-own location can read it from a variable of its own, set in the runner's `env` in `cupel.json` (`runners.pytest.env`);
-`TMPDIR` and `XDG_CACHE_HOME` themselves are always Cupel's. Tests that use pytest's `tmp_path` are unaffected.
-
-**Collection time.** Collection records every line each test runs through `sys.monitoring`. From collector **0.5.0**, Cupel disables `LINE` events on non-project code objects permanently and re-arms only the specific project code objects a test actually executed (`set_local_events`) instead of calling global `restart_events()` between every test, cutting monitoring overhead significantly; pytest hooks also index tests in `O(1)` and cache per-file AST line lookups. Collection still costs more than a plain run: collect once and reuse the input (`mutate --input`, `guard --base-input`), or narrow the suite with `runners.pytest.tests` or pytest arguments after `--`.
-
-Run mutation directly with the collected input and a scope file. The scope has `critical` (boolean), `changed` (source path to line set), and `targeted` (unit ids). The command writes the input with `mutation: { mutants, targeted, seed, sampled }` added:
-
-```sh
+# Run mutation and survivor confirmation directly:
 python3 -m vibernt_cupel mutate --root . --input cupel-input.json --scope scope.json --out mutated-input.json --jobs 2
 python3 -m vibernt_cupel confirm --root . --input mutated-input.json --mutation mutated-input.json --ids 'src/math.py:8:10:cmp-flip:12345678' --out confirmed.json
 ```
 
-`--config cupel.json` overrides the default root config. `--jobs` defaults to half the available cores; from collector **0.5.0**, workers pull faults from a continuous work-stealing `ThreadPoolExecutor` queue (avoiding batch stragglers) and deduplicate unmutated selection baselines per selection key across concurrent workers. Surviving mutants include deterministic inline code-snippet descriptions. Mutants are served through `-p vibernt_cupel.mutant` in fresh pytest processes; the plugin applies edits in memory and project source files remain unchanged. A failing test counts as a kill only if the collected input listed it as passed. A crash is retried and becomes `error`; a timeout is checked against a fresh unmutated run. `confirm` reruns each named survivor twice and writes a mutation object. Edit specs and reports live temporarily under `.scratch/`.
-
-A mutant's pytest run tries units that caught the same fault in the previous input first, then units in `test_<module>.py` or `<module>_test.py` (in any directory), then keeps the collected input order. That order is only an optimization: if a selected test that passed in the input fails in the reordered unmutated baseline, Cupel reruns that fault's baseline and mutant in collected input order; if it still fails there, the existing baseline-failure exclusion applies. It stops early once its new failures come from two different units (rows of one parametrized test count as one unit), because more kills cannot change which unit's kills are unique; when any covering test belongs to a `targeted` unit, every covering test runs. The scope may carry `catchers`, mapping mutant ids to earlier catching test ids, and `reuse`, mapping mutant ids to rows from an earlier run. A reused mutant is not run; its row is copied in place and counts toward `maxMutants` and the sample exactly as a run mutant would. `confirm` ignores both ordering history and `reuse`.
-
-For development measurements only, `CUPEL_MUTATION_TIMINGS=1` writes the mutation run's total wall time and the wall time spent establishing unmutated selection baselines to standard error. These measurements are never part of the deterministic result.
+`collect` and `select` write `cupel-spec/1` JSON (validate with `cupel validate cupel-input.json`). Options after `--` go to pytest (`select` rejects extra pytest selectors). Temporary edit specs and reports live under `.scratch/`.

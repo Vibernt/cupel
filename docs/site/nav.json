@@ -1,32 +1,33 @@
 {
   "sections": [
     {
+      "group": "User guide",
       "title": "Get started",
       "pages": [
         { "source": "site/home.md", "title": "Home" },
         { "source": "install.md", "title": "Install" },
-        { "source": "private-use.md", "title": "Review and protect a change" },
-        { "source": "best-practices.md", "title": "Best practices" }
+        { "source": "private-use.md", "title": "Workflow: review & guard" },
+        { "source": "best-practices.md", "title": "Best practices" },
+        { "source": "speed.md", "title": "Speed & CI" }
       ]
     },
     {
-      "title": "Speed and CI",
+      "title": "Core runners",
       "pages": [
-        { "source": "speed.md", "title": "Faster fault testing" }
-      ]
-    },
-    {
-      "title": "Runners",
-      "pages": [
-        { "source": "node.md", "title": "node:test loaders and JSX" },
+        { "source": "node.md", "title": "node:test & JSX" },
         { "source": "vitest.md", "title": "Vitest" },
         { "source": "jest.md", "title": "Jest" },
-        { "source": "python.md", "title": "Python and pytest" },
+        { "source": "python.md", "title": "Python & pytest" }
+      ]
+    },
+    {
+      "title": "Preview runners",
+      "pages": [
         { "source": "rust.md", "title": "Rust" },
         { "source": "go.md", "title": "Go" },
-        { "source": "ruby.md", "title": "Ruby and Minitest" },
-        { "source": "dart.md", "title": "Dart and Flutter" },
-        { "source": "workerd.md", "title": "Worker code in workerd" }
+        { "source": "ruby.md", "title": "Ruby & Minitest" },
+        { "source": "dart.md", "title": "Dart & Flutter" },
+        { "source": "workerd.md", "title": "Cloudflare workerd" }
       ]
     },
     {
@@ -34,25 +35,26 @@
       "pages": [
         { "source": "cli.md", "title": "CLI reference" },
         { "source": "extending/config.md", "title": "Configuration" },
-        { "source": "mcp.md", "title": "Local MCP server" },
-        { "source": "support.md", "title": "Support contract" },
-        { "source": "selective-pr.md", "title": "Selective PR checks" }
+        { "source": "mcp.md", "title": "MCP for coding agents" },
+        { "source": "support.md", "title": "Support contract" }
       ]
     },
     {
-      "title": "Extending",
+      "group": "Extend & contribute",
+      "title": "Extend Cupel",
       "pages": [
-        { "source": "extending/README.md", "title": "Extend Cupel" },
+        { "source": "extending/README.md", "title": "Extension overview" },
         { "source": "extending/input.md", "title": "Public input format" },
         { "source": "extending/collectors.md", "title": "External collectors" },
         { "source": "extending/adapter-template.md", "title": "Framework adapter template" },
-        { "source": "extending/stability.md", "title": "Version and compatibility" }
+        { "source": "extending/stability.md", "title": "Version & compatibility" }
       ]
     },
     {
-      "title": "Project",
+      "title": "Internals & labs",
       "pages": [
-        { "source": "development.md", "title": "Development" }
+        { "source": "selective-pr.md", "title": "Selective PR (experimental)" },
+        { "source": "development.md", "title": "Development & CI" }
       ]
     }
   ]

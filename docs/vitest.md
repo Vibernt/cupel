@@ -1,16 +1,18 @@
-# Vitest collection
+# Vitest
 
-Core ordinary full guard follows the [support matrix](support.md), with tested
-Vitest **4.1.11 / 5.0.1**. Cupel uses the project's installed Vitest; version 3 is
-recognized but has no local runtime acceptance. It detects Vitest from a `vitest` dependency, `vitest.config.*`, a `vite.config.*` with a `test` block, or `runners.vitest` in `cupel.json`. A plain Node project keeps node:test.
+<p class="lead">Core full-guard runner for Vitest 4 and 5, using persistent warm worker pools (2.9×–5.0× faster) and an in-memory Vite plugin that never modifies project files.</p>
 
-`cupel report` runs `vitest run` with the `forks` pool, a setup hook and a reporter. Vitest's own coverage is disabled. The hook uses an in-process inspector session to take precise V8 coverage at test boundaries; the collector maps ranges from Vite's evaluated code through its inline source map to original lines. TypeScript-only lines do not count as coverable. The input holds individual tests, `test.each` rows sharing a unit, tags, durations, source hashes, per-test coverage, setup coverage, brittleness and shapes.
+<div class="meta-bar">
+  <span class="badge badge-core">Core runner</span>
+  <span class="badge">Vitest 4.1.11 · 5.0.1</span>
+  <span class="badge">Linux · macOS · Windows</span>
+</div>
 
-Mutation runs for Vitest projects with the same critical, changed-line, targeted-unit, cap, seed, timeout, and survivor-confirmation settings as node:test. Candidate mutants are syntax-checked in a single persistent worker stream, and workers pull faults from a continuous work-stealing queue with per-file unmutated baseline deduplication. Cupel selects test files from collected coverage and, for Vitest 4 and 5, executes faults in persistent warm worker processes (`createVitest` + `vitest.invalidateFile` + `runTestSpecifications`, up to `jobs` concurrent workers) so Vite's module graph stays warm across faults (2.9×–5.0× faster); Vitest 3, custom `runners.vitest.command`, `CUPEL_VITEST_COLD=1`, or worker boot failures fall back automatically to cold `vitest run --pool=forks`, and any worker that times out or crashes is killed and recycled. Files containing tests that caught the same fault in the previous input run first, followed by colocated or mirrored `.test`/`.spec` files named for the faulty source, then the existing coverage-count and input-duration order. This ordering can change catcher credit before early stop, never the mutant status. A temporary wrapper loads the project's Vitest or Vite config and adds a pre-load plugin that serves each mutant in memory. The plugin records whether the source was loaded; a mutant never loaded by a selected test is an error, and when no fault loads at all across several files the run stops with a setup error instead. Cupel's runs turn off Vitest's on-disk module cache (`fsModuleCache`, on by default in Vitest 5), which would otherwise serve the cached original module and bypass the plugin. A kill requires a test that passed in the input to report failure. `--evidence` also re-checks and targets Vitest units.
+Core ordinary full guard follows the [support matrix](support.md), tested with Vitest **4.1.11** and **5.0.1** (Vitest 3 is version-detected but has no local runtime acceptance). Cupel uses your project's installed Vitest and never downloads it.
 
-For `.ts`, `.mts`, and `.cts`, mutation sites come from the shared lexer after `module.stripTypeScriptTypes`; edits are applied to the original source at the same offsets. For `.tsx` and `.jsx`, Cupel uses `createScanner` from the project's own resolvable `typescript` package for coverable lines and mutation sites. When TypeScript is absent, each JSX/TSX source is listed as not measured (`unmeasured` in the input, with the cause) and logged once; reports count it beside the coverage percentage and never as uncovered. The same holds for a source Cupel cannot read, and for one whose coverage cannot be mapped back through a source map. Declaration files (`.d.ts`, `.d.mts`, `.d.cts`) are not sources. If a resolved package does not expose the scanner API, Cupel reports that error. Cupel has no TypeScript dependency of its own.
+## Auto-detection and configuration
 
-All Vitest cache and generated config files go under the project's `.scratch/` directory and are removed after collection. Cupel does not download Vitest. If it is not resolvable from the project root, collection fails with a cause.
+Cupel auto-detects Vitest from a `vitest` dependency, `vitest.config.*`, a `vite.config.*` containing a `test` block, or `runners.vitest` in `cupel.json`. Plain Node projects keep `node:test`.
 
 Optional `cupel.json` settings:
 
@@ -19,14 +21,48 @@ Optional `cupel.json` settings:
   "runners": {
     "vitest": {
       "tests": "tests/**/*.test.ts",
-      "command": "node ./node_modules/vitest/vitest.mjs"
+      "command": "node ./node_modules/vitest/vitest.mjs",
+      "env": { "NODE_ENV": "test" }
     }
   }
 }
 ```
 
-`tests` narrows test file discovery; `command` replaces the executable portion of the run command. It accepts quoted paths with spaces, then Cupel adds `run`, the generated config, reporter, pool and selected files. `runners.vitest.env` supplies test-run environment variables. Cupel still resolves Vitest from the project root to verify its version and load the matching test APIs.
+| Option | Purpose |
+| --- | --- |
+| `runners.vitest.tests` | Glob narrowing test file discovery. |
+| `runners.vitest.command` | Custom executable prefix (supports quoted paths with spaces); Cupel appends `run`, generated config, reporter, pool, and selected files. |
+| `runners.vitest.env` | Additional environment variables passed to Vitest runs. |
 
-The collector has a programmatic interface: `collectVitest({ root, config, files, runs, recheck, log })`. `recheck` selects a unit with `vitest run <file> -t <full name>` in its own process and replaces its shared-run coverage only when all rows execute with their original status.
+Cupel still resolves Vitest from the project root to verify its version and load matching test APIs. Temporary configs and caches live under `.scratch/` and are cleaned up after each run.
 
-Current limits: Vitest 3 is version-detected but has not been run locally. Re-checks mark tests that spawn Node but do not yet add child-process coverage to their line sets.
+## Collection
+
+`cupel report` runs `vitest run` using the `forks` pool, a setup hook, and a custom reporter (Vitest's own coverage is disabled):
+
+- **Exact per-test boundaries:** an in-process V8 inspector session captures precise coverage at test boundaries and maps Vite's evaluated ranges back to original lines through inline source maps.
+- **Rich evidence:** captures individual tests, `test.each` rows sharing a unit, tags, durations, source hashes, setup coverage, brittleness findings, and body shapes.
+- **TypeScript & JSX:** TypeScript-only lines are excluded from coverable lines. `.ts`/`.mts`/`.cts` use `module.stripTypeScriptTypes` with the shared lexer; `.tsx`/`.jsx` use `createScanner` from your project's resolvable `typescript` package (no Cupel TypeScript dependency). Missing `typescript`, unreadable files, or unmappable source maps list the file under `unmeasured` (never as 0%). Declaration files (`.d.ts`, `.d.mts`, `.d.cts`) are excluded.
+- **Programmatic API:** `collectVitest({ root, config, files, runs, recheck, log })` re-checks individual units via `vitest run <file> -t <full name>` in isolation and replaces shared-run coverage only when all rows match their original status.
+
+## Fault testing
+
+Vitest mutation honours the same `critical`, `changedLines`, `maxMutants`, `maxSeconds`, `seed`, timeout, reuse, and survivor-confirmation settings as `node:test`:
+
+- **Warm worker pools (Vitest 4/5):** runs faults in persistent worker processes (`createVitest` + `vitest.invalidateFile` + `runTestSpecifications`, up to `jobs` workers) so Vite's module graph stays warm (**2.9×–5.0× faster**). Timed-out or crashed workers are killed and recycled.
+- **Automatic cold fallback:** Vitest 3, custom `runners.vitest.command`, `CUPEL_VITEST_COLD=1`, or worker boot failures fall back automatically to cold `vitest run --pool=forks`.
+- **Fast scheduling:** candidate mutants are syntax-checked in one persistent worker stream and pulled from a continuous work-stealing queue with per-file unmutated baseline deduplication.
+- **Catch-history order:** covering files that caught the fault in the prior input run first, then colocated/mirrored `.test`/`.spec` files, then coverage-count and duration order.
+- **In-memory plugin & Vitest 5 cache guard:** a temporary wrapper loads your Vite/Vitest config, adds a pre-load plugin serving each mutant in memory, and disables Vitest 5's `fsModuleCache` (which would otherwise serve stale disk bytecode). Every mutant must prove it loaded; if no fault loads across multiple files, Cupel stops with a setup error.
+- **Credit rule:** a kill requires a test that passed in the collected input to report failure. `--evidence` also re-checks and targets Vitest units.
+
+## Limits
+
+<div class="callout callout-warn">
+  <strong>Current boundaries</strong>
+  <ul>
+    <li>Vitest 3 is recognized by version but has not been runtime-verified locally.</li>
+    <li>Re-checks flag tests that spawn child Node processes but do not yet merge child-process coverage into their line sets.</li>
+    <li>If Vitest is not resolvable from the project root, collection exits 3 with the cause.</li>
+  </ul>
+</div>

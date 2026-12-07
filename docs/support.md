@@ -1,10 +1,21 @@
-# First-release support contract
+# Support contract
+
+<p class="lead">The authoritative support matrix for Cupel 0.9.1 (Python collector 0.5.0): exact tested runtimes, platform boundaries, accepted evidence, and unverified gates.</p>
+
+<div class="meta-bar">
+  <span class="badge badge-core">CLI v0.9.1 · MIT</span>
+  <span class="badge badge-core">Python collector v0.5.0</span>
+  <span class="badge">Public GitHub source</span>
+  <span class="badge">npm &amp; PyPI unpublished</span>
+</div>
 
 Owner direction: **2026-10-26**. This is the authoritative support matrix for
 the first-release scope. It describes supported capabilities and their evidence.
 The **0.9.1** source is MIT-licensed; **public GitHub source publication is
 authorized** by the owner on **2026-10-26** for `Vibernt/cupel`. npm and PyPI
 remain unpublished. Ordinary full guard is the whole-suite protection path.
+
+## Runner support matrix
 
 | Tier | Runner and exact tested boundary | Current evidence and remaining gates |
 | --- | --- | --- |
@@ -19,89 +30,29 @@ remain unpublished. Ordinary full guard is the whole-suite protection path.
 | **Preview — Worker code in workerd** | node:test tests that start workerd (Miniflare 5 evidence), within [workerd limits](workerd.md) | Per-test coverage rebuilt from breakpoints matches V8 block coverage line for line in the permanent test except one named statement where V8 over-reports two lines and the rebuild is right (1,265 of 1,270 in a larger run); statuses and durations come from a plain rerun; fault testing runs in a scratch copy. One private Workers codebase: 17 of 17 tests unchanged. Real-repository acceptance is unrun as a recorded gate. |
 | **Experimental — selective PR** | `node-readonly-files-v2` on Node **26.7.0+** (matching baseline/request runtime; tested on 26.7.0 in CI and 26.13.1 locally), on Linux and macOS (it refuses on Windows), within [selective PR limits](selective-pr.md) | Experimental CLI/MCP commands remain available, with installed fixtures and the derived 65-test Express lane. **Outside the supported first release**. Node 22 selective execution refuses. Jest, Vitest, pytest and native selective profiles are unsupported or blocked. |
 
-The core contract covers the deterministic engine, CLI, local stdio MCP,
-report/review/check/audit and ordinary full guard. A collector's existence does not
-promote its runner to core support. `collect-node` is a node:test-only CI test step;
-its one-run, shard and subset modes do not extend to Vitest, Jest, pytest or the
-native preview runners. Native preview fixture evidence does not
-establish acceptance on a real repository. TypeScript support retains each
-runner's exact source, loader and transform restrictions; arbitrary JSX/TSX or
-transform configurations are not implied.
-Under node:test, `.jsx` and `.tsx` run only through a loader the project sets
-up (for example `--import tsx`, `@swc-node/register`, `@babel/register`, or
-its own `module.register` / `registerHooks` hook in `runners.node.env.NODE_OPTIONS`).
-A JSX source is measured when a test loads it and every script the loader made
-from it carries an inline source map back to the unchanged file: its coverable
-lines come from the project's own `typescript`, and V8's coverage of the
-transformed script is mapped back through the map (the line rule of SPEC K1;
-see [node:test: loaders and JSX](node.md)). A JSX source no test loads, one
-loaded without a usable map, or one the project's TypeScript cannot read is
-listed as not measured, with that reason. The same goes for any source a
-loader transforms (tsx compiling a `.ts`): mapped through its source map, or
-not measured without one. Faults in measured JSX, and every
-fault while a loader is in play, are served beneath the loader and carry a run
-proof: a fault not shown to run in every process that loaded it is reported as
-`error`, never scored ([which setups score](node.md#fault-testing)). On a
-Node with the module-hook bugs Cupel probes for (22.16 to 22.22, for example),
-fault testing that would run into them stops with an environment error
-([Node versions](node.md#node-versions)). A source a runner cannot read is listed as not measured
-with its cause. Reports count not-measured sources beside the coverage
-percentage, and the audit lists them; they are never counted as uncovered.
-TypeScript declaration files (`.d.ts`, `.d.mts`, `.d.cts`) hold no code and
-are never sources. When one runner measures a source another cannot, the
-combined report uses the measuring runner's lines only when the other runner's
-tests never ran it (JSX no node:test test loaded); when the other runner's tests may
-run it unseen (a source-map failure, JSX loaded without a usable map, an unreadable file), Cupel refuses
-rather than report faults without those tests. A guard whose head cannot
-measure a source its base measured warns `source-unmeasured`. The
-experimental Node PR profile refuses a `.tsx` it cannot read, naming JSX as
-the reason.
+## Scope boundaries & guarantees
 
-Selective results always have `wholeGuardPass: false`; they cannot approve a
-whole-suite guard. Historical S12 false greens and later profile failures remain
-recorded. Experimental commands and their warnings are retained. No
-automatic fallback, reduced inventory or suppressed refusal changes a support
-tier. Correct selection can be slower: no generic CI speedup is claimed.
+- **Core contract:** covers the deterministic pure engine, CLI, local stdio MCP, `report`/`review`/`check`/`audit`, and ordinary full `guard`. A collector's existence does not promote a runner to core support; native preview fixture evidence does not establish real-repository acceptance.
+- **`collect-node` scope:** node:test-only CI test step; its one-run, shard, and subset modes do not extend to Vitest, Jest, pytest, or native preview runners.
+- **Loaders, JSX, and unmeasured sources:** under `node:test`, `.jsx`/`.tsx` and loader-transformed files are measured only when every loaded script carries an inline source map back to the unchanged file (using the project's `typescript` for JSX lines; `.d.ts`/`.d.mts`/`.d.cts` are excluded). Faults under loaders carry a run proof and fail as `error` if unexecuted ([fault testing](node.md#fault-testing)); Node binaries with probed module-hook bugs fail fast with exit 3 ([Node versions](node.md#node-versions)). Unmeasurable files are listed apart under `unmeasured` (never as 0%), combined across runners only when the non-measuring runner's tests never ran them, and flagged with `source-unmeasured` if dropped at guard head. The experimental Node PR profile refuses `.tsx` it cannot read.
+- **No silent downgrade:** selective results always set `wholeGuardPass: false` and cannot approve a whole-suite guard. No automatic fallback, reduced inventory, or suppressed refusal changes a support tier. Correct selection can be slower: no generic CI speedup is claimed.
 
-The Action wrapper has local positive and negative acceptance only. **Hosted
-required-check enforcement and branch protection remain unverified** and are
-outside the first-release support claim. Public GitHub source publication is
-authorized. Registry uploads, publishing tags/releases and social posting still
-require separate explicit owner approval. npm stays `private: true`; Python
-keeps `Private :: Do Not Upload`; npm and PyPI remain unpublished.
+## Publication & governance boundaries
 
-[Handoff](../plans/HANDOFF.md) and [locked decisions](../plans/DECISIONS.md) track remaining
-gates and open items, plus the distinct source and registry publication
-decisions. Historical runtime counts and artifact hashes describe their named
-handoffs; they do not certify later source changes.
+<div class="callout callout-warn">
+  <strong>Unverified hosted enforcement &amp; unpublished registries</strong>
+  The Action wrapper has local positive and negative acceptance only. <strong>Hosted required-check enforcement and branch protection remain unverified</strong> and are outside the first-release support claim. Public GitHub source publication is authorized; Registry uploads, publishing tags/releases and social posting still require separate explicit owner approval. npm stays <code>private: true</code>; Python keeps <code>Private :: Do Not Upload</code>; npm and PyPI remain unpublished.
+</div>
 
-Narrow Jest real-repository acceptance used the original jest-junit commit
-`f33e1f2c5bfb80e300cb5ed5734503d5d17f8ef0`: **51 original tests / 4 files**, all
-retained, unchanged one-project Node config with `transform:{}` and its
-documented `NODE_OPTIONS=--experimental-vm-modules` dependency setup. Two installed
-collection runs matched all canonical rows. All **11 valid, unsampled critical
-mutants** on two declared original public API paths were killed, including two
-body-replace mutants. Weakening one original assertion kept all 51 tests and
-production coverage unchanged but lost one kill: live Git CLI guard changed
-from exit 0 to 1, and fresh MCP reports matched both CLI controls exactly.
-Two supplemental confirmation iterations confirmed that survivor; separate **51 + 2** source-pin
-controls received zero kill credit. This adds a real CJS lane to existing narrow
-TypeScript fixtures; it does not broaden the transform or ESM-test boundary.
+## Current release & provenance
 
-The historical private **0.0.0** Jest candidate archive SHA-256 is
-`c17c2e3814015e277c882addeeb0e1416004fe78051b87360f6500594435c15f`;
-producer identity and full costs are in the linked evidence. Its historical handoff
-is `.scratch/private-candidate/handoff-scope-ALquxx/handoff.json`. Its gates
-passed with **615 Node outcomes on each of Node 26 and Node 22**, **45 Python
-tests, no skips**, and **35 Ruby tests / 148 assertions**. The exact archive
-passed both runtimes. These results certify that named artifact; they do not
-certify a later source version or licence change. Check the current version and
-corresponding handoff before using the maintainer's stable local path.
+The current source release is **`@vibernt/cupel` 0.9.1** (MIT [LICENSE](../LICENSE)) paired with Python collector **`vibernt-cupel` 0.5.0**. See [CHANGELOG.md](../CHANGELOG.md) for the full `0.1.0`–`0.9.1` release history and verified archive SHA-256 digests, [Install](install.md) for offline installation, [Workflow: review & guard](private-use.md#artifact-provenance) for provenance notes, [HANDOFF.md](../plans/HANDOFF.md) for current state and open items, and [DECISIONS.md](../plans/DECISIONS.md) for owner approvals.
 
-The current source release uses version **0.9.1** of the npm package (`@vibernt/cupel`; 0.1.1 added collect-once CI collection, 0.1.2 makes `check`'s C3 leave out unstable lines, 0.2.0 adds `cupel audit`, Rust coverage on any OS with cargo-mutants, and Worker code in workerd; 0.3.0 makes fault testing faster: reuse of earlier results, Python stops once two units caught a fault, Rust skips lines no test runs, tests only the packages that run the code and honours `maxMutants`; 0.4.0 adds Cupel's own Rust fault runner (`backend: "cupel"`) and fault-test slices for CI; 0.5.0 keeps Rust builds between runs and shares one prepared build between CI slices, tries each fault's most likely catching tests first in every language, and brings Go and Ruby fault testing up to the other runners, with one shared build for Go; 0.5.1 combines the results of runners that test the same sources; 0.6.0 measures JSX and TypeScript that node:test runs through a project loader, mapped through its source maps, fixes faults in `.ts` under a loader being reported caught when they were not, lists sources a runner cannot measure apart in reports instead of dropping them, and leaves TypeScript declaration files out of coverage; from 0.6.0 the hosted CI passes on Linux, macOS and Windows; 0.7.0 adds Dart and Flutter as a bounded preview; 0.8.0 fixes Vitest 5 fault testing, assesses a package of a monorepo in place (`--root`), measures code tests run through `vm` with a filename and adds `scope.unmeasured`, names what broke reuse, and tidies Cupel's working folders; 0.9.0 accelerates execution across every layer — linear-time engine audit/review, streaming reuse hashing, persistent JS syntax validation, continuous work-stealing mutation queues, warm Vitest 4/5 and Jest 30 worker pools with mutant-aware transform caching, Go in-process `runtime/coverage` collection, Rust streaming LCOV exports with parallel workers — and adds daily-use tools: `cupel init`, `cupel doctor`, fast changed-lines `cupel diff` (`wholeGuardPass: false`), SARIF 2.1.0 output (`--format sarif`), readable surviving-mutant code-snippet descriptions, and MCP progress/cancellation/`cupel_diff`/`cupel_doctor`; 0.9.1 resolves keg-only Homebrew/sysroot LLVM tools matching `rustc` automatically, unpins experimental selective-PR Node 26.7.0+ runtime resolution, adds Keep a Changelog `CHANGELOG.md`, consolidates `plans/` to its core three documents, and brings every docs page in line with 0.9.0) and the first-party [MIT licence](../LICENSE). The Python collector package `vibernt-cupel` is 0.5.0 (0.1.1 added the `no-assertion` and `tautology` findings; 0.2.0 stops early and reuses results; 0.3.0 plans and runs slices and records each fault's time; 0.4.0 tries each fault's earlier catching tests and its own test files first; 0.4.1 collects and tests faults on Windows; 0.4.2 says what pytest printed when an unmutated run fails; 0.5.0 uses local `sys.monitoring` code-object re-arming, `O(1)` hook indexing, continuous work-stealing mutation scheduling, and readable mutant descriptions).
-See [local installation](install.md) and [artifact provenance](private-use.md#artifact-provenance).
-The [changelog](../CHANGELOG.md) records verified `0.1.0`–`0.9.1` artifact SHA-256 digests and release summaries,
-[HANDOFF.md](../plans/HANDOFF.md) lists current state and remaining open items (Linux and Windows before 0.6.0, a
-full cargo-mutants run on a real workspace, `crossRunner` end to end), and [DECISIONS.md](../plans/DECISIONS.md) holds owner approvals. Registry uploads,
-publishing tags/releases and social posting remain separate approval decisions.
-Historical candidate records continue to describe their named private artifacts.
+<details>
+<summary>Historical real-repository Jest &amp; 0.0.0 candidate evidence records</summary>
+
+Narrow Jest real-repository acceptance used the original `jest-junit` commit `f33e1f2c5bfb80e300cb5ed5734503d5d17f8ef0`: **51 original tests / 4 files**, all retained, unchanged one-project Node config with `transform:{}`, and `NODE_OPTIONS=--experimental-vm-modules`. Two installed collection runs matched all canonical rows. All **11 valid, unsampled critical mutants** on two declared original public API paths were killed (including two body-replace mutants). Weakening one original assertion kept all 51 tests and production coverage unchanged while losing one kill: live Git CLI guard flipped from exit 0 to 1, matching fresh MCP reports identically. Two supplemental confirmation iterations confirmed that survivor; separate **51 + 2** source-pin controls received zero kill credit.
+
+The historical private **0.0.0** Jest candidate archive SHA-256 is `c17c2e3814015e277c882addeeb0e1416004fe78051b87360f6500594435c15f` (`.scratch/private-candidate/handoff-scope-ALquxx/handoff.json`). Its gates passed with **615 Node outcomes on each of Node 26 and Node 22**, **45 Python tests, no skips**, and **35 Ruby tests / 148 assertions**. Historical records certify only their named artifacts, never later source versions.
+
+</details>

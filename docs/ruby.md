@@ -1,51 +1,59 @@
-# Ruby and Minitest collector
+# Ruby & Minitest
 
-**Bounded preview**, within the [support matrix](support.md). The MRI Ruby 4.0.7 / Minitest 6.0.0 direct-file
-profile has source and installed fixture acceptance; **real-repository
-acceptance is unrun**. It is not core first-release language support. Native
-selective PR execution is unsupported and outside the supported first release.
+<p class="lead">Bounded preview runner for direct-file MRI Ruby 4.0.7 and Minitest 6.0.0: bundled zero-dependency Ruby runtime, per-test <code>Coverage</code> attribution, and in-memory fault execution.</p>
 
-Cupel auto-detects a Ruby project when it has a `Gemfile` and at least one `test/**/*_test.rb`, including alongside other detected runners. The npm CLI runs its checked-in `ruby/bin` and `ruby/lib` copy of the native runtime; that copy is byte-identical to the canonical `packages/cupel-ruby/bin` and `lib` tree. Ruby and your project's Minitest must already be installed; Cupel does not install gems or call the network.
+<div class="meta-bar">
+  <span class="badge badge-preview">Bounded preview</span>
+  <span class="badge">MRI Ruby 4.0.7 · Minitest 6.0.0</span>
+  <span class="badge">Direct-file loader</span>
+</div>
 
-Run directly:
+**Bounded preview**, within the [support matrix](support.md). The MRI Ruby **4.0.7** / Minitest **6.0.0** direct-file profile has source and installed fixture acceptance; **real-repository acceptance is unrun**. Native selective PR execution, Rails, Rake, and custom mutation loaders are unsupported.
 
-```sh
-ruby packages/cupel-ruby/bin/cupel-ruby collect --root /path/to/project --runs 2 --out /path/to/input.json
-```
+## Auto-detection and quick start
 
-After `--`, supply test files. The collector also has command-loader experiments;
-the Rails/Rake examples below are **outside the supported direct-file preview
-full-guard profile**:
+Cupel auto-detects Ruby projects containing a `Gemfile` and `test/**/*_test.rb` (including alongside other runners). The npm CLI executes its bundled `ruby/bin` and `ruby/lib` runtime (byte-identical to `packages/cupel-ruby/`). Ruby and Minitest must already be installed; Cupel never installs gems or uses the network.
 
-```sh
-ruby packages/cupel-ruby/bin/cupel-ruby collect --root /path/to/project -- test/models/user_test.rb
-ruby packages/cupel-ruby/bin/cupel-ruby collect --root /path/to/project -- rake test
-RAILS_ENV=test ruby packages/cupel-ruby/bin/cupel-ruby collect --root /path/to/rails-app -- bin/rails test
-```
-
-Rails/Rake collection alone does not establish mutation or guard support. An explicit `cupel.json` `runners.minitest.collector` command can select the same external collector for a mixed-language repository. Re-check a test unit with `--recheck 'test/models/user_test.rb::UserTest > test_name'`; generated rows share a `file::@line` unit. The collector runs each selected row alone and records `coverage.rechecked` after successful isolation.
-
-The preload starts Ruby `Coverage` before application files load. It attributes method-loading coverage to `setup` and per-test setup, body, and teardown coverage to that test. It excludes `test/`, `spec/`, `vendor/`, gems, and dot-directories from source scope. A `# cupel:critical` comment immediately before a test definition adds the `critical` tag. The collector reads test sources for shapes, text-pin brittleness, and interpreter spawn markers; it does not mutate files or run mutation analysis. Each source record includes a SHA-256 of its raw bytes.
-
-## Mutation and confirmation
-
-The native mutation backend is pinned to MRI Ruby **4.0.7** and Minitest **6.0.0**. It uses the same direct test-file load, `-Itest`, `-Ilib`, optional `-Ispec`, Bundler environment, and Minitest name selection as collection. It requires canonical source hashes and per-test coverage from a current input. It explicitly refuses file-level coverage, source changes, linked or symlinked source files, unsupported `load` and wrapped `load`, and any selected test that cannot be isolated. It does not claim Rails, Rake, custom loaders, or selective PR execution.
-
-Live `cupel report`, `check`, and `guard` can run this backend for the `minitest` runner. An explicit `runners.minitest.collector` must end in `collect` so the same command prefix can run `mutate` and `confirm`; Cupel does not substitute another Ruby command. `--no-mutation` is the explicit coverage-only option. Keep the npm runtime copy current with `node scripts/sync-ruby-runtime.mjs`; `scripts/ruby-runtime-parity.test.mjs` fails if bin/lib paths or bytes drift. The package smoke runs the installed artifact with `CUPEL_REQUIRE_RUBY_SMOKE=1` as a required local gate.
-
-Provide scope and optional config as JSON files. `scope` accepts `critical`, `changed`, and `targeted`, matching the shared mutation scope contract. The npm CLI also passes `firstCatch` and earlier `catchers` internally. For example:
-
-```json
-{"changed":{"lib/math.rb":""},"targeted":["test/math_test.rb::MathTest > test_add"]}
-```
+Run `cupel report` directly, or invoke the Ruby collector standalone:
 
 ```sh
-ruby packages/cupel-ruby/bin/cupel-ruby mutate --root /path/to/project --input /path/to/input.json --scope /path/to/scope.json --config /path/to/cupel.json --out /path/to/mutation.json
-ruby packages/cupel-ruby/bin/cupel-ruby confirm --root /path/to/project --input /path/to/input.json --mutation /path/to/mutation.json --ids ruby:example-id --out /path/to/confirmed.json
+ruby packages/cupel-ruby/bin/cupel-ruby collect \
+  --root /path/to/project --runs 2 --out /path/to/input.json
+
+# Recheck a specific test unit in isolation:
+ruby packages/cupel-ruby/bin/cupel-ruby collect \
+  --root /path/to/project --recheck 'test/models/user_test.rb::UserTest > test_name'
 ```
 
-Both commands output a standalone standard `mutation` object (`mutants`, `targeted`, `seed`, `sampled`), for a caller to attach to its input. `--ids` accepts comma-separated mutant ids. A mutation runs only baseline-passed tests that covered the site. Earlier catching tests run first, then `lib/a/b.rb` prefers `test/a/b_test.rb` and `test/b_test.rb`, then tests retain input order. It stops after two reported Minitest failures, or one in first-catch mode; if a targeted unit covers the fault, every covering test runs. `killedBy` contains the catching tests that actually ran.
+An explicit `runners.minitest.collector` in `cupel.json` must end in `collect` so Cupel can derive the matching `mutate` and `confirm` commands.
 
-Runtime errors, unsupported loads and test-process crashes do not earn kills, and do not prevent later covering tests from catching the fault. After the applicable tests finish, a real catch takes precedence over a timeout, a timeout over an error, and an error over survival; targeted units still run every covering test. A timeout counts only after a fresh load receipt, a passing unmutated probe, and a second timed-out mutant run with a larger limit. A survivor confirmation runs the mutant twice more and checks its original site metadata. Source bytes are never changed for mutation; the replacement is compiled in memory under the original filename, and private temporary specs are removed after use.
+## Collection
 
-Ruby rows carry reuse fingerprints, but Ruby still runs every fault. The shared basis does not yet identify the installed gem set or bytes, `BUNDLE_GEMFILE`, `GEM_HOME`, `GEM_PATH`, and related Bundler state, so a matching project lockfile is not enough to copy an earlier answer safely.
+- **Preloaded `Coverage`:** starts Ruby `Coverage` before application files load—method-loading coverage goes to `coverage.setup`; per-test setup, body, and teardown go to `coverage.byTest`. Generated rows share a `file::@line` unit.
+- **Scope & tags:** excludes `test/`, `spec/`, `vendor/`, gems, and dot-directories. A `# cupel:critical` comment immediately above a test definition adds the `critical` tag. Records SHA-256 hashes of raw source bytes, body shapes, text-pin brittleness, and interpreter spawn markers.
+- **Experimental Rails/Rake note:** passing `-- rake test` or `-- bin/rails test` to `cupel-ruby collect` is outside the supported direct-file preview full-guard profile and does not enable mutation or guard support.
+
+## Fault testing & confirmation
+
+Pinned to MRI Ruby **4.0.7** and Minitest **6.0.0** using direct test-file loading (`-Itest`, `-Ilib`, optional `-Ispec`, Bundler env, and Minitest name selection):
+
+- **In-memory mutation:** compiles the replacement in memory under the original filename without modifying source files on disk (private temporary specs are removed after use).
+- **Catch-history order & early stop:** runs only baseline-passed tests covering the site—prior catchers first, then `test/a/b_test.rb` / `test/b_test.rb` for `lib/a/b.rb`, then collected input order. Stops after **two** reported Minitest failures (**one** in first-catch mode; all for targeted review units).
+- **Honest verdicts:** real catches take precedence over timeouts, timeouts over errors, and errors over survival. Runtime errors, unsupported loads, and crashes never earn kills. Timeouts require a fresh load receipt, passing unmutated probe, and a second timed-out run with a wider limit. Survivor confirmation runs twice more.
+- **Explicit refusals:** refuses file-level coverage, source changes, symlinked/hardlinked source files, unsupported or wrapped `load`, and tests that cannot be isolated.
+- **Reuse note:** Ruby mutant rows record reuse fingerprints but still run every fault today because the shared basis does not yet cover installed gem bytes, `BUNDLE_GEMFILE`, `GEM_HOME`, and `GEM_PATH`.
+
+<details>
+<summary>Direct standalone mutation CLI &amp; maintainer parity checks</summary>
+
+```sh
+ruby packages/cupel-ruby/bin/cupel-ruby mutate \
+  --root /path/to/project --input input.json --scope scope.json --config cupel.json --out mutation.json
+
+ruby packages/cupel-ruby/bin/cupel-ruby confirm \
+  --root /path/to/project --input input.json --mutation mutation.json --ids ruby:example-id --out confirmed.json
+```
+
+Keep the npm package's bundled Ruby copy synced with `node scripts/sync-ruby-runtime.mjs` (enforced by `scripts/ruby-runtime-parity.test.mjs` and `CUPEL_REQUIRE_RUBY_SMOKE=1`).
+
+</details>
