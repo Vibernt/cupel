@@ -32,16 +32,35 @@ test("renders GFM tables, nested lists, and fenced code", () => {
   assert.match(html, /<pre><code class="language-js">[\s\S]*three ``` ticks[\s\S]*<\/code><\/pre>/);
 });
 
-test("passes through HTML blocks and escapes Markdown text", () => {
+test("passes through nested HTML blocks, renders Markdown in details, and escapes Markdown text", () => {
   const markdown = [
     "<picture>",
     "  <img src=\"image.png\" alt=\"Example\">",
     "</picture>",
     "",
+    "<div class=\"steps\">",
+    "  <div class=\"step\">",
+    "    <div class=\"step-body\"><strong>One</strong></div>",
+    "  </div>",
+    "  <div class=\"step\">",
+    "    <div class=\"step-body\"><strong>Two</strong></div>",
+    "  </div>",
+    "</div>",
+    "",
+    "<details>",
+    "<summary>More info</summary>",
+    "",
+    "Run `cupel doctor` with **zero** setup.",
+    "",
+    "</details>",
+    "",
     "Text with <unsafe> & a preserved &copy; entity.",
   ].join("\n");
   const { html } = renderMarkdown(markdown);
   assert.match(html, /<picture>\n  <img src="image\.png" alt="Example">\n<\/picture>/);
+  assert.doesNotMatch(html, /&lt;\/div&gt;/);
+  assert.match(html, /<div class="steps">[\s\S]*<strong>Two<\/strong>[\s\S]*<\/div>/);
+  assert.match(html, /<details>\n<summary>More info<\/summary>\n<p>Run <code>cupel doctor<\/code> with <strong>zero<\/strong> setup\.<\/p>\n<\/details>/);
   assert.match(html, /Text with &lt;unsafe&gt; &amp; a preserved &copy; entity\./);
 });
 

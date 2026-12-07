@@ -276,12 +276,32 @@ export function renderMarkdown(markdown, { rewriteUrl } = {}) {
       if (rawTag) {
         const raw = [line];
         index += 1;
-        if (!/\/>\s*$/.test(line) && !new RegExp(`</${rawTag}>`, "i").test(line) && !["img", "hr", "br", "meta", "link", "source"].includes(rawTag)) {
-          while (index < blockLines.length) {
-            raw.push(blockLines[index]);
-            const done = new RegExp(`</${rawTag}>`, "i").test(blockLines[index]);
+        const openRe = new RegExp(`<${rawTag}(?:\\s[^>]*)?>`, "gi");
+        const closeRe = new RegExp(`</${rawTag}\\s*>`, "gi");
+        const countDelta = (text) => {
+          const opens = (text.match(openRe) ?? []).filter((tag) => !tag.endsWith("/>")).length;
+          const closes = (text.match(closeRe) ?? []).length;
+          return opens - closes;
+        };
+        if (!/\/>\s*$/.test(line) && !["img", "hr", "br", "meta", "link", "source"].includes(rawTag)) {
+          let depth = countDelta(line);
+          while (depth > 0 && index < blockLines.length) {
+            const current = blockLines[index];
+            raw.push(current);
+            depth += countDelta(current);
             index += 1;
-            if (done) break;
+          }
+        }
+        if (rawTag === "details" && raw.length >= 2 && /<\/details\s*>/i.test(raw[raw.length - 1])) {
+          const openLine = raw[0];
+          const closeLine = raw[raw.length - 1];
+          const inner = raw.slice(1, -1);
+          const summaryIndex = inner.findIndex((item) => /^ {0,3}<summary[\s>]/i.test(item));
+          if (summaryIndex >= 0 && /<\/summary\s*>/i.test(inner[summaryIndex])) {
+            const summaryLine = inner[summaryIndex];
+            const bodyLines = [...inner.slice(0, summaryIndex), ...inner.slice(summaryIndex + 1)];
+            html.push(`${openLine}\n${summaryLine}\n${renderBlocks(bodyLines)}\n${closeLine}`);
+            continue;
           }
         }
         html.push(raw.join("\n"));
