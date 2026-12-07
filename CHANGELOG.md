@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ## [0.9.2] - 2026-12-08
 
-CLI `@vibernt/cupel` **0.9.2**, Python collector `vibernt-cupel` **0.5.0** (unchanged). Release: [v0.9.2][0.9.2] (verified reproducible archive SHA-256 digests recorded on the GitHub Release and below after tagging).
+CLI `@vibernt/cupel` **0.9.2**, Python collector `vibernt-cupel` **0.5.0** (unchanged). Release: [v0.9.2][0.9.2] (tag commit `e22da72`; `vibernt-cupel-0.9.2.tgz` sha256 `2ecc079b29342ad9250535d1c7ff3a33d38ee861cccc61912a6a37772dd7d664`; `vibernt_cupel-0.5.0-py3-none-any.whl` sha256 `8e1fd6b1c36e62ac91694a492906109e5353911c9b547bc79e7b31a902e28fa8`).
 
 ### Added
 - **Certifying witness / "No Hidden `sorry`" disclosure (`report`, `audit`, `guard`, `diff`, `pr`, SARIF, MCP, JSON schemas)**: Every report, audit, guard, diff, and selective-PR result now emits a deterministic top-level `witness` object recording `killedCriticalMutants`, `killedMutants`, and every explicit unproven assumption (`timeouts`, `noCoverage`, `errors`, `unmeasuredSources`, `skippedTests`, `spawnsInterpreter`, `sampled`, `singleRun`, `partialCatches`, `mutationUnmeasured`, `runtimeChanged`, and PR `invalid`/`unexecutedFiles`/`wholeGuardPass: false`). Surfaced in CLI text output (including `audit` section 7), MCP summaries/paged `cupel_report`, and SARIF (`runs[0].properties.cupelWitness` + D5-compliant `cupel/timeout-mutant` warning).
