@@ -467,3 +467,26 @@ test('D5 compliance: every rule in the SARIF catalog avoids advising test deleti
   }
   assert.match(RULES['cupel/no-unique-evidence'].fullDescription.text, /never advises deleting tests/i);
 });
+
+test('SARIF discloses timed-out mutants via cupel/timeout-mutant and attaches cupelWitness', () => {
+  const doc = input({
+    sources: { 'src/auth.mjs': { coverable: '1-4', hash: 'h1' } },
+    tests: [t('crit', { tags: ['critical'] })],
+    cov: { crit: { 'src/auth.mjs': '1-4' } },
+    mutants: [
+      mutant('src/auth.mjs:2:5:cmp-flip:11111111', 2, ['crit'], 'killed', 'src/auth.mjs'),
+      mutant('src/auth.mjs:3:7:arith:22222222', 3, [], 'timeout', 'src/auth.mjs'),
+    ],
+  });
+  for (const cmd of ['report', 'audit']) {
+    const r = go(cmd, { input: doc }).report;
+    const sarif = formatSarif(cmd, r, { version: PKG.version });
+    assertValidSarif(sarif);
+    const timeoutResults = sarif.runs[0].results.filter((res) => res.ruleId === 'cupel/timeout-mutant');
+    assert.equal(timeoutResults.length, 1);
+    assert.equal(timeoutResults[0].level, 'warning');
+    assert.equal(timeoutResults[0].locations[0].physicalLocation.artifactLocation.uri, 'src/auth.mjs');
+    assert.deepEqual(timeoutResults[0].locations[0].physicalLocation.region, { startLine: 3, startColumn: 7 });
+    assert.deepEqual(sarif.runs[0].properties.cupelWitness, r.witness);
+  }
+});

@@ -11,11 +11,47 @@ export function painter(enabled) {
 
 const pct = (r) => (r.pct === null ? 'n/a' : `${r.pct}%`);
 const score = (m) => (m === null ? 'n/a' : m.score === null ? 'n/a' : `${m.score}%`);
+const strictRate = (m) => (m === null || m.strictKillRate === null || m.strictKillRate === undefined ? 'n/a' : `${m.strictKillRate}%`);
 const lostText = (lost) => {
   const parts = Object.entries(lost?.lines ?? {}).map(([p, l]) => `${p}:${l}`);
   if (lost?.mutants?.length) parts.push(`mutants ${lost.mutants.join(', ')}`);
   return parts.join('; ');
 };
+
+function mutationBreakdown(m) {
+  if (!m) return null;
+  const parts = [`${m.killed} killed`];
+  if (m.timeouts) parts.push(`${m.timeouts} timeout${m.timeouts === 1 ? '' : 's'}`);
+  if (m.survived) parts.push(`${m.survived} survived`);
+  if (m.noCoverage) parts.push(`${m.noCoverage} no-coverage`);
+  if (m.errors) parts.push(`${m.errors} error${m.errors === 1 ? '' : 's'}`);
+  return `strict kill rate ${strictRate(m)} (${parts.join(', ')}; ${m.evaluated} evaluated)`;
+}
+
+function unprovenItems(u) {
+  const items = [];
+  if (u.timeouts?.length) items.push(`${u.timeouts.length} timeout${u.timeouts.length === 1 ? '' : 's'} (${u.timeouts.join(', ')})`);
+  if (u.noCoverage) items.push(`${u.noCoverage} no-coverage mutant${u.noCoverage === 1 ? '' : 's'}`);
+  if (u.errors) items.push(`${u.errors} mutant error${u.errors === 1 ? '' : 's'}`);
+  if (u.unmeasuredSources?.length) items.push(`${u.unmeasuredSources.length} unmeasured source${u.unmeasuredSources.length === 1 ? '' : 's'} (${u.unmeasuredSources.join(', ')})`);
+  if (u.skippedTests) items.push(`${u.skippedTests} skipped test${u.skippedTests === 1 ? '' : 's'}`);
+  if (u.spawnsInterpreter) items.push(`${u.spawnsInterpreter} test${u.spawnsInterpreter === 1 ? '' : 's'} spawning another interpreter`);
+  if (u.sampled) items.push('mutation sampled (cap reached)');
+  if (u.singleRun) items.push('single-run collection (no instability check)');
+  if (u.partialCatches) items.push('first-catch head mode (partial catcher lists)');
+  if (u.mutationUnmeasured) items.push('mutation unmeasured');
+  if (u.runtimeChanged) items.push('runtime changed (line checks not compared)');
+  return items;
+}
+
+function witnessLines(w, c) {
+  if (!w) return [];
+  const items = unprovenItems(w.unproven ?? {});
+  const critCount = w.killedCriticalMutants?.length ?? 0;
+  const head = `witness: ${critCount} killed critical mutant${critCount === 1 ? '' : 's'} (${w.killedMutants} total killed)`;
+  if (!items.length) return ['', `${c.green(head)}; no unproven assumptions`];
+  return ['', `${c.yellow(head)}; unproven: ${items.join('; ')}`];
+}
 
 function diagnostics(report, c) {
   return (report.diagnostics ?? []).map((d) => {
@@ -27,7 +63,9 @@ function diagnostics(report, c) {
 
 export function summaryLine(s) {
   const left = s.unmeasured ? `, ${s.unmeasured} ${s.unmeasured === 1 ? 'source' : 'sources'} not measured` : '';
-  return `${s.tests} tests, ${s.units} units, coverage ${pct(s.coverage)} (${s.coverage.covered}/${s.coverage.coverable})${left}, mutation score ${score(s.mutation)}`;
+  const base = `${s.tests} tests, ${s.units} units, coverage ${pct(s.coverage)} (${s.coverage.covered}/${s.coverage.coverable})${left}, mutation score ${score(s.mutation)}`;
+  if (!s.mutation) return base;
+  return `${base} [${mutationBreakdown(s.mutation)}]`;
 }
 
 function report(r, c) {
@@ -53,6 +91,7 @@ function report(r, c) {
     out.push('', 'hints');
     for (const [h, n] of [...hints.entries()].sort(([a], [b]) => cmp(a, b))) out.push(`  ${h}: ${n}`);
   }
+  out.push(...witnessLines(r.witness, c));
   return out;
 }
 
@@ -122,6 +161,7 @@ function guard(r, c) {
       out.push(`  ${u.id}${c.dim(`  ${u.tier}, unique lines ${u.uniqueLines ?? 'n/a'}, unique kills ${u.uniqueKills ?? 'n/a'}`)}`);
     }
   }
+  out.push(...witnessLines(r.witness, c));
   out.push('', g.pass ? c.green('guard passed') : c.red('guard failed'));
   return out;
 }
@@ -187,6 +227,18 @@ function audit(r) {
   if (sp.flaky.length) out.push('', `Flaky, costing reruns: ${sp.flaky.map((u) => `\`${u}\``).join(', ')}.`);
   if (sp.mutationCostMs !== null) out.push('', `Fault testing these faults takes about ${Math.round(sp.mutationCostMs / 1000)} s of test time; changed-lines mode runs only the faults a change touches.`);
   out.push('', 'Merging look-alike tests (section 4) reduces the test count while keeping every case; any change must pass `cupel guard`.');
+  if (r.witness) {
+    const w = r.witness;
+    const items = unprovenItems(w.unproven ?? {});
+    out.push('', '## 7. Certifying witness & unproven assumptions', '');
+    out.push(`- Killed critical mutants: ${w.killedCriticalMutants.length}${w.killedCriticalMutants.length ? ` (${w.killedCriticalMutants.map((id) => `\`${id}\``).join(', ')})` : ''}`);
+    out.push(`- Total strictly killed mutants (excluding timeouts): ${w.killedMutants}`);
+    if (!items.length) out.push('- Unproven assumptions: none.');
+    else {
+      out.push('- Unproven assumptions:');
+      for (const item of items) out.push(`  - ${item}`);
+    }
+  }
   return out;
 }
 

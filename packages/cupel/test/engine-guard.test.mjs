@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { go, input, t, mutant, clone } from './engine-helpers.mjs';
+import { formatReport } from '../src/cli/human.mjs';
 
 const doc = () => input({
   sources: {
@@ -166,4 +167,39 @@ test('G8 critical-downgraded needs a downgrade approval', () => {
   const ok = guard(doc(), head, {}, { approvals: [{ action: 'downgrade', id: 'crit', by: 'owner' }] });
   assert.equal(check(ok, 'critical-downgraded').pass, true);
   assert.equal(ok.exit, 0);
+});
+
+test('G6 timeout never masquerades as keeping a true critical kill; green guard discloses unproven assumptions', () => {
+  // Base truly killed m1; head only timed out m1 -> MUST FAIL critical-mutation.
+  const headTimeout = doc();
+  headTimeout.mutation.mutants[0].status = 'timeout';
+  headTimeout.mutation.mutants[0].killedBy = [];
+  const regressed = guard(doc(), headTimeout);
+  assert.equal(regressed.exit, 1);
+  assert.equal(check(regressed, 'critical-mutation').pass, false);
+  assert.deepEqual(check(regressed, 'critical-mutation').lost, { mutants: ['m1'] });
+  assert.equal(regressed.report.witness.complete, false);
+  assert.deepEqual(regressed.report.witness.killedCriticalMutants, []);
+  assert.deepEqual(regressed.report.witness.unproven.timeouts, ['m1']);
+
+  // Base and head both have a timed-out critical mutant -> guard passes (no regression)
+  // but witness MUST explicitly disclose the timeout and complete: false.
+  const baseTimeout = doc();
+  baseTimeout.mutation.mutants[0].status = 'timeout';
+  baseTimeout.mutation.mutants[0].killedBy = [];
+  const greenWithTimeout = guard(baseTimeout, headTimeout);
+  assert.equal(greenWithTimeout.exit, 0);
+  assert.equal(greenWithTimeout.report.guard.pass, true);
+  assert.equal(greenWithTimeout.report.witness.complete, false);
+  assert.deepEqual(greenWithTimeout.report.witness.killedCriticalMutants, []);
+  assert.deepEqual(greenWithTimeout.report.witness.unproven.timeouts, ['m1']);
+  const text = formatReport('guard', greenWithTimeout.report, false);
+  assert.match(text, /witness: 0 killed critical mutants \(1 total killed\); unproven: 1 timeout \(m1\)/);
+
+  // Clean passing guard with actual critical kill and zero unproven assumptions -> complete: true.
+  const clean = guard(doc(), doc());
+  assert.equal(clean.exit, 0);
+  assert.equal(clean.report.witness.complete, true);
+  assert.deepEqual(clean.report.witness.killedCriticalMutants, ['m1']);
+  assert.match(formatReport('guard', clean.report, false), /witness: 1 killed critical mutant \(2 total killed\); no unproven assumptions/);
 });

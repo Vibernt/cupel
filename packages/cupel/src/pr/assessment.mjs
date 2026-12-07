@@ -1,5 +1,6 @@
 import { cmp } from '../engine/order.mjs';
 import { diff, format, parse } from '../engine/lines.mjs';
+import { pct } from '../engine/rational.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = values => [...values].sort(cmp);
@@ -99,6 +100,13 @@ export function assessNodeProfileRequest({ baseline, head, decision, sites, muta
       throw new Error(`Node PR changed critical source lost a previously killed baseline site: ${old.id}`);
   }
   const regressions = sorted(new Set(lostKills));
+  const mutants = mutation?.mutants ?? [];
+  const killed = mutants.filter(row => row.status === 'killed').length;
+  const timeouts = mutants.filter(row => row.status === 'timeout').length;
+  const survived = mutants.filter(row => row.status === 'survived').length;
+  const noCoverage = mutants.filter(row => row.status === 'no-coverage').length;
+  const errors = mutants.filter(row => row.status === 'error').length;
+  const evaluated = killed + timeouts + survived + noCoverage;
   return { exit: failed.length || regressions.length || lostKillers.length ||
       lostCoverage.length ? 1 : 0,
     tests: { executed: head.input.tests.length, failed },
@@ -106,7 +114,6 @@ export function assessNodeProfileRequest({ baseline, head, decision, sites, muta
     mutation: { scopedSites: sites.length, comparable: sorted(comparable),
       newOrChanged: sorted(newOrChanged), lostKills: regressions,
       lostKillers: lostKillers.sort((a, b) => cmp(a.mutant, b.mutant) || cmp(a.test, b.test)),
-      killed: mutation?.mutants.filter(row => row.status === 'killed').length ?? 0,
-      survived: mutation?.mutants.filter(row => row.status === 'survived').length ?? 0,
-      noCoverage: mutation?.mutants.filter(row => row.status === 'no-coverage').length ?? 0 } };
+      killed, timeouts, survived, noCoverage, errors, evaluated,
+      strictKillRate: pct(killed, evaluated) } };
 }

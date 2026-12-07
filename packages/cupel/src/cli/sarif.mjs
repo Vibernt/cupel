@@ -148,6 +148,13 @@ export const RULES = Object.freeze({
     'Test unit was skipped',
     'This test unit was skipped during collection and did not verify behavior.',
   ),
+  'cupel/timeout-mutant': rule(
+    'cupel/timeout-mutant',
+    'TimeoutMutant',
+    'warning',
+    'Mutant timed out without a credited test kill',
+    'A mutant exceeded the execution time limit rather than failing an assertion. Timeouts are disclosed separately from strict kills and remain unproven assumptions.',
+  ),
   'cupel/unnoticed-fault': rule(
     'cupel/unnoticed-fault',
     'UnnoticedFault',
@@ -298,6 +305,18 @@ function collectAudit(report, out) {
       'note',
       `Critical file ${f.source} has uncovered lines ${f.uncovered} (${f.covered}/${f.coverable} covered, ${pctText(f)}).`,
       makeLocation(f.source, startLine),
+    ));
+  }
+
+  // Timed-out mutants (strictly disclosed as unproven rather than true kills).
+  const timeouts = a.falseTests?.timeoutOnly ?? report.witness?.unproven?.timeouts ?? [];
+  for (const id of timeouts) {
+    const parsed = parseMutantId(id);
+    out.push(makeResult(
+      'cupel/timeout-mutant',
+      'warning',
+      `Mutant ${id} timed out without a credited test kill (unproven; excluded from strict kill rate).`,
+      parsed ? makeLocation(parsed.source, parsed.line, parsed.col) : null,
     ));
   }
 }
@@ -568,9 +587,29 @@ export function formatSarif(command, report, { version } = {}) {
   const rawResults = [];
 
   if (cmd === 'audit' && report?.audit) collectAudit(report, rawResults);
-  else if (cmd === 'report' && Array.isArray(report?.units)) collectReport(report, rawResults);
-  else if (cmd === 'guard' && report?.guard) collectGuard(report, rawResults);
-  else if (cmd === 'check' && report?.check) collectCheck(report, rawResults);
+  else if (cmd === 'report' && Array.isArray(report?.units)) {
+    collectReport(report, rawResults);
+    for (const id of report.witness?.unproven?.timeouts ?? []) {
+      const parsed = parseMutantId(id);
+      rawResults.push(makeResult(
+        'cupel/timeout-mutant',
+        'warning',
+        `Mutant ${id} timed out without a credited test kill (unproven; excluded from strict kill rate).`,
+        parsed ? makeLocation(parsed.source, parsed.line, parsed.col) : null,
+      ));
+    }
+  } else if (cmd === 'guard' && report?.guard) {
+    collectGuard(report, rawResults);
+    for (const id of report.witness?.unproven?.timeouts ?? []) {
+      const parsed = parseMutantId(id);
+      rawResults.push(makeResult(
+        'cupel/timeout-mutant',
+        'warning',
+        `Mutant ${id} timed out without a credited test kill (unproven; excluded from strict kill rate).`,
+        parsed ? makeLocation(parsed.source, parsed.line, parsed.col) : null,
+      ));
+    }
+  } else if (cmd === 'check' && report?.check) collectCheck(report, rawResults);
 
   rawResults.sort(compareResults);
 
@@ -605,6 +644,7 @@ export function formatSarif(command, report, { version } = {}) {
 
   const invocations = buildInvocations(report);
   if (invocations) run.invocations = invocations;
+  if (report?.witness) run.properties = { cupelWitness: report.witness };
 
   return {
     $schema: SARIF_SCHEMA,

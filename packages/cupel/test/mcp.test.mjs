@@ -163,7 +163,7 @@ test('report and label match run, including exit 1 as a normal result', async ()
   const full = run('report', { input: reportInput }, {}, {}, loadSchemas()).report;
   const report = await call('cupel_report', { input: casePath(18, 'input'), pageSize: 200 });
   assert.equal(report.result.isError, false);
-  assert.deepEqual(report.json, { suite: full.suite, units: full.units, groups: full.groups, page: 1, pages: 1 });
+  assert.deepEqual(report.json, { suite: full.suite, units: full.units, groups: full.groups, witness: full.witness, page: 1, pages: 1 });
 
   const labelled = run('label', { input: read(casePath(9, 'input')) }, {}, {}, loadSchemas());
   const label = await call('cupel_label', { input: casePath(9, 'input') });
@@ -216,7 +216,14 @@ test('report and label page units without truncating nested fields', async () =>
   for (const [name, number] of [['cupel_report', 18], ['cupel_label', 18]]) {
     const full = run(name.slice(6), { input: read(casePath(number, 'input')) }, {}, {}, loadSchemas()).report;
     const { json } = await call(name, { input: casePath(number, 'input'), page: 2, pageSize: 2 });
-    assert.deepEqual(json, { suite: full.suite, units: full.units.slice(2, 4), groups: full.groups, page: 2, pages: 2 });
+    assert.deepEqual(json, {
+      suite: full.suite,
+      units: full.units.slice(2, 4),
+      groups: full.groups,
+      ...(full.witness ? { witness: full.witness } : {}),
+      page: 2,
+      pages: 2,
+    });
   }
 });
 

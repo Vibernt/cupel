@@ -77,6 +77,11 @@ test('clean Node PR request executes a scoped control, never a whole guard', () 
     assert.equal(value.report.route, 'selected');
     assert.equal(value.report.executedFiles.length, 1);
     assert.equal(value.report.unexecutedFiles.length, 1);
+    assert.equal(value.report.comparison.mutation.timeouts, 0);
+    assert.equal(value.report.comparison.mutation.errors, 0);
+    assert.equal(value.report.witness.complete, false);
+    assert.deepEqual(value.report.witness.unproven.unexecutedFiles, value.report.unexecutedFiles);
+    assert.equal(value.report.witness.unproven.wholeGuardPass, false);
     assert.equal(JSON.parse(readFileSync(value.result.path)).exit, 0);
   } finally { f.close(); }
 });

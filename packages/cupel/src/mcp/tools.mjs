@@ -196,6 +196,7 @@ function pageReport(report, p) {
     suite: report.suite,
     units: report.units.slice((page - 1) * size, page * size),
     groups: report.groups,
+    ...(report.witness ? { witness: report.witness } : {}),
     page,
     pages: Math.ceil(report.units.length / size),
   };
@@ -209,7 +210,9 @@ function summary(cmd, report, exit, error) {
   if (cmd === 'pr') return `scoped PR ${exit === 0 ? 'passed' : 'failed'} (${report.route}); ${report.executedFiles.length} files executed; ${report.costs.requestMs} ms; wholeGuardPass=false`;
   if (cmd === 'diff') {
     const m = report.mutation;
-    const mut = m ? `, ${m.caught}/${m.total} faults caught, ${m.unnoticed} unnoticed` : '';
+    const killed = m ? (m.killed ?? m.caught) : 0;
+    const timeouts = m?.timeouts ? `, ${m.timeouts} timeout(s)` : '';
+    const mut = m ? `, ${killed}/${m.total} faults killed${timeouts}, ${m.unnoticed} unnoticed` : '';
     return `diff ${report.pass ? 'passed' : 'failed'}: ${report.changedSources.length} changed source(s), ${report.coverage.covered}/${report.coverage.changedLines} changed lines covered${mut}; wholeGuardPass=false`;
   }
   if (cmd === 'doctor') {
@@ -217,7 +220,11 @@ function summary(cmd, report, exit, error) {
     const warned = (report.checks ?? []).filter((c) => c.status === 'warn').length;
     return `doctor: ${report.ok ? 'ready' : `${failed} failing check(s)`}${warned ? `, ${warned} warning(s)` : ''}`;
   }
-  if (cmd === 'guard') return `guard ${report.guard.pass ? 'passed' : 'failed'}; ${report.guard.checks.length} checks`;
+  if (cmd === 'guard') {
+    const w = report.witness;
+    const witness = w ? `; witness ${w.killedCriticalMutants.length} killed critical${w.unproven?.timeouts?.length ? `, ${w.unproven.timeouts.length} timeout(s)` : ''}${w.complete ? '' : ' (unproven assumptions disclosed)'}` : '';
+    return `guard ${report.guard.pass ? 'passed' : 'failed'}; ${report.guard.checks.length} checks${witness}`;
+  }
   if (cmd === 'check') return `check ${exit === 1 ? 'failed' : 'passed'}; ${report.check.verdicts.length} verdicts`;
   if (cmd === 'plan') return `plan: ${report.plan.order.length} units, expected ${report.plan.expectedMs} ms`;
   if (cmd === 'audit') {

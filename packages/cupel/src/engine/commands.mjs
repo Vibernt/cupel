@@ -9,13 +9,72 @@ import { shapeSimilarity } from './advice.mjs';
 const ADVICE = ['keep', 'consolidate', 'rewrite', 'move-to-check', 'none'];
 
 function scoreOf(mutants) {
-  let detected = 0;
-  let undetected = 0;
+  let killed = 0;
+  let timeouts = 0;
+  let survived = 0;
+  let noCoverage = 0;
+  let errors = 0;
   for (const m of mutants) {
-    if (m.detected) detected++;
-    else if (m.status === 'survived' || m.status === 'no-coverage') undetected++;
+    if (m.status === 'killed') killed++;
+    else if (m.status === 'timeout') timeouts++;
+    else if (m.status === 'survived') survived++;
+    else if (m.status === 'no-coverage') noCoverage++;
+    else if (m.status === 'error') errors++;
   }
-  return mutationScore(detected, undetected);
+  return mutationScore({ killed, timeouts, survived, noCoverage, errors });
+}
+
+/**
+ * Certifying witness and explicit "no hidden sorry" disclosure of every unproven
+ * assumption across report, audit, and guard outputs. Pure and deterministic.
+ */
+export function witnessSection(head, { base = null, runtimeChanged = false } = {}) {
+  const killedCriticalMutants = head.mutants
+    .filter((m) => m.critical && m.status === 'killed')
+    .map((m) => m.id)
+    .sort(cmp);
+  const killedMutants = head.mutants.filter((m) => m.status === 'killed').length;
+  const timeouts = head.mutants
+    .filter((m) => m.status === 'timeout')
+    .map((m) => m.id)
+    .sort(cmp);
+  const noCoverage = head.mutants.filter((m) => m.status === 'no-coverage').length;
+  const errors = head.mutants.filter((m) => m.status === 'error').length;
+  const unmeasuredSources = Object.entries(head.input.sources ?? {})
+    .filter(([, s]) => s.unmeasured !== undefined)
+    .map(([p]) => p)
+    .sort(cmp);
+  const skippedTests = (head.input.tests ?? []).filter((t) => t.status === 'skipped').length;
+  const spawnsInterpreter = (head.input.tests ?? []).filter((t) => t.spawnsInterpreter === true && t.status !== 'skipped').length;
+  const sampled = head.mutation?.sampled === true || base?.mutation?.sampled === true;
+  const singleRun = head.input.collection?.runs === 1 || base?.input?.collection?.runs === 1;
+  const partialCatches = head.mutation?.catches === 'first' || base?.mutation?.catches === 'first';
+  const mutationUnmeasured = head.mutation === null;
+  const unproven = {
+    timeouts,
+    noCoverage,
+    errors,
+    unmeasuredSources,
+    skippedTests,
+    spawnsInterpreter,
+    sampled,
+    singleRun,
+    partialCatches,
+    mutationUnmeasured,
+    runtimeChanged: runtimeChanged === true,
+  };
+  const complete = timeouts.length === 0
+    && noCoverage === 0
+    && errors === 0
+    && unmeasuredSources.length === 0
+    && skippedTests === 0
+    && spawnsInterpreter === 0
+    && !sampled
+    && !singleRun
+    && !partialCatches
+    && !mutationUnmeasured
+    && !unproven.runtimeChanged;
+  return { complete, killedCriticalMutants, killedMutants, unproven };
 }
 
 /** R3: how many sources the collector could not measure, only when there are any. */
@@ -260,14 +319,19 @@ export function guardSection(base, head, cfg, approvals = [], { runtimeChanged =
     }
   }
 
-  // G6
+  // G6: a true critical kill at base must stay truly killed at head (timeouts never count as keeping a kill).
   const baseCritical = base.mutants.filter((m) => m.critical);
   if (baseCritical.length > 0 && !head.mutation) {
     // Absent data is never a pass; what was lost cannot be known, so only `missing` is reported.
     checks.push({ id: 'critical-mutation', pass: false, missing: true });
   } else {
     const headById = new Map(head.mutants.map((m) => [m.id, m]));
-    const gone = baseCritical.filter((m) => m.detected && headById.has(m.id) && !headById.get(m.id).detected).map((m) => m.id);
+    const gone = baseCritical.filter((m) => {
+      if (!headById.has(m.id)) return false;
+      const h = headById.get(m.id);
+      if (m.status === 'killed') return h.status !== 'killed';
+      return m.detected && !h.detected;
+    }).map((m) => m.id);
     checks.push({ id: 'critical-mutation', pass: gone.length === 0, lost: { mutants: sortedUnique(gone) } });
   }
 

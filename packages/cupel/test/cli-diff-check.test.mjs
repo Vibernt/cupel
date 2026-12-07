@@ -252,10 +252,15 @@ test('summarizeDiffCoverage and summarizeDiffMutation compute deterministic summ
     ],
   });
   assert.equal(mut.total, 6);
-  assert.equal(mut.caught, 2);
+  assert.equal(mut.killed, 1);
+  assert.equal(mut.caught, 1);
+  assert.equal(mut.timeouts, 1);
   assert.equal(mut.unnoticed, 2);
   assert.equal(mut.noCoverage, 1);
   assert.equal(mut.errors, 1);
+  assert.equal(mut.evaluated, 5);
+  assert.equal(mut.strictKillRate, 20);
+  assert.deepEqual(mut.timedOut.map((t) => t.id), ['m4']);
   assert.deepEqual(mut.survivors.map((s) => `${s.source}:${s.line}`), ['src/a.mjs:4', 'src/b.mjs:10']);
 
   const text = formatDiffReport({
@@ -273,6 +278,8 @@ test('summarizeDiffCoverage and summarizeDiffMutation compute deterministic summ
   }, false, { totalTestFiles: 40, coverageMapLabel: '.cupel/input.json' });
   assert.match(text, /scoped diff check \(not a whole-suite guard\)/);
   assert.match(text, /ran 1 of 40 test files via \.cupel\/input\.json/);
+  assert.match(text, /1\/6 killed, 1 timeout \(not counted as killed\), 2 unnoticed, 1 no-coverage, 1 error, strict kill rate 20%/);
+  assert.match(text, /timed-out faults \(1, unproven\):/);
   assert.match(text, /src\/a\.mjs:5-6/);
   assert.match(text, /src\/a\.mjs:4\s+replace `>` with `>=`/);
   assert.match(text, /diff failed/);

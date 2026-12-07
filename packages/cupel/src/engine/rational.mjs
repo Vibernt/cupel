@@ -10,8 +10,46 @@ export function pct(part, whole) {
 /** { covered, coverable, pct } */
 export const coverageRatio = (covered, coverable) => ({ covered, coverable, pct: pct(covered, coverable) });
 
-/** { detected, undetected, score } */
-export const mutationScore = (detected, undetected) => ({ detected, undetected, score: pct(detected, detected + undetected) });
+/**
+ * Mutation score breakdown separating true `killed` from `timeouts`, `survived`,
+ * `noCoverage`, and `errors`, with `strictKillRate` = `killed / evaluated` alongside
+ * legacy compatibility fields `detected`, `undetected`, and `score`.
+ */
+export function mutationScore(countsOrDetected, legacyUndetected) {
+  if (typeof countsOrDetected === 'number') {
+    const killed = countsOrDetected;
+    const survived = legacyUndetected ?? 0;
+    const evaluated = killed + survived;
+    return {
+      killed,
+      timeouts: 0,
+      survived,
+      noCoverage: 0,
+      errors: 0,
+      evaluated,
+      strictKillRate: pct(killed, evaluated),
+      detected: killed,
+      undetected: survived,
+      score: pct(killed, evaluated),
+    };
+  }
+  const { killed = 0, timeouts = 0, survived = 0, noCoverage = 0, errors = 0 } = countsOrDetected ?? {};
+  const detected = killed + timeouts;
+  const undetected = survived + noCoverage;
+  const evaluated = detected + undetected;
+  return {
+    killed,
+    timeouts,
+    survived,
+    noCoverage,
+    errors,
+    evaluated,
+    strictKillRate: pct(killed, evaluated),
+    detected,
+    undetected,
+    score: pct(detected, evaluated),
+  };
+}
 
 /**
  * The exact rational value of a JSON number, read from its shortest round-trip decimal form,

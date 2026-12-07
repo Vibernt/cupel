@@ -8,6 +8,7 @@ import {
 } from '../engine/lines.mjs';
 import { anyGlobMatches } from '../engine/match.mjs';
 import { cmp } from '../engine/order.mjs';
+import { pct } from '../engine/rational.mjs';
 import { validate as schemaValidate } from '../engine/schema.mjs';
 import { isDeclarationFile } from '../lang/js/declaration.mjs';
 import { resolveTestFiles } from '../collect/node/index.mjs';
@@ -192,18 +193,29 @@ export function summarizeDiffCoverage(input, targetScope) {
   };
 }
 
-/** Summarizes mutation output into deterministic counts and sorted surviving faults. */
+/** Summarizes mutation output into deterministic counts, strict kill rate, and sorted survivors/timeouts. */
 export function summarizeDiffMutation(mutationResult) {
   const mutants = mutationResult?.mutants ?? [];
-  let caught = 0;
+  let killed = 0;
+  let timeouts = 0;
   let unnoticed = 0;
   let noCoverage = 0;
   let errors = 0;
   const survivors = [];
+  const timedOut = [];
 
   for (const m of mutants) {
-    if (m.status === 'killed' || m.status === 'timeout') caught++;
-    else if (m.status === 'survived') {
+    if (m.status === 'killed') killed++;
+    else if (m.status === 'timeout') {
+      timeouts++;
+      timedOut.push({
+        id: m.id,
+        source: m.source,
+        line: m.line,
+        operator: m.operator,
+        description: m.description ?? m.operator,
+      });
+    } else if (m.status === 'survived') {
       unnoticed++;
       survivors.push({
         id: m.id,
@@ -217,19 +229,26 @@ export function summarizeDiffMutation(mutationResult) {
   }
 
   survivors.sort((a, b) => cmp(a.source, b.source) || a.line - b.line || cmp(a.id, b.id));
+  timedOut.sort((a, b) => cmp(a.source, b.source) || a.line - b.line || cmp(a.id, b.id));
+  const evaluated = killed + timeouts + unnoticed + noCoverage;
   return {
     total: mutants.length,
-    caught,
+    killed,
+    caught: killed,
+    timeouts,
     unnoticed,
     noCoverage,
     errors,
+    evaluated,
+    strictKillRate: pct(killed, evaluated),
     sampled: Boolean(mutationResult?.sampled),
     survivors,
+    timedOut,
   };
 }
 
 const EMPTY_MUTATION = Object.freeze({
-  total: 0, caught: 0, unnoticed: 0, noCoverage: 0, errors: 0, sampled: false, survivors: [],
+  total: 0, killed: 0, caught: 0, timeouts: 0, unnoticed: 0, noCoverage: 0, errors: 0, evaluated: 0, strictKillRate: null, sampled: false, survivors: [], timedOut: [],
 });
 
 /** Formats a diff result for people. */
@@ -283,14 +302,22 @@ export function formatDiffReport(result, colour = false, { totalTestFiles = null
     else if (cov.changedLines > 0) out.push(c.dim('mutation: skipped (--no-mutation)'));
   } else {
     const m = result.mutation;
-    const parts = [`${m.caught}/${m.total} caught`, `${m.unnoticed} unnoticed`];
+    const killed = m.killed ?? m.caught;
+    const parts = [`${killed}/${m.total} killed`];
+    if (m.timeouts) parts.push(`${m.timeouts} timeout${m.timeouts === 1 ? '' : 's'} (not counted as killed)`);
+    parts.push(`${m.unnoticed} unnoticed`);
     if (m.noCoverage) parts.push(`${m.noCoverage} no-coverage`);
     if (m.errors) parts.push(`${m.errors} error${m.errors === 1 ? '' : 's'}`);
+    if (m.strictKillRate !== null && m.strictKillRate !== undefined) parts.push(`strict kill rate ${m.strictKillRate}%`);
     if (m.sampled) parts.push('sampled');
     out.push(`mutation: ${parts.join(', ')}`);
     if (m.survivors.length) {
       out.push('', c.red(`surviving faults (${m.survivors.length}):`));
       for (const s of m.survivors) out.push(`  ${c.red(`${s.source}:${s.line}`)}  ${s.description}`);
+    }
+    if (m.timedOut?.length) {
+      out.push('', c.yellow(`timed-out faults (${m.timedOut.length}, unproven):`));
+      for (const t of m.timedOut) out.push(`  ${c.yellow(`${t.source}:${t.line}`)}  ${t.description}`);
     }
   }
 
@@ -464,9 +491,27 @@ export async function diffCommand(ctx) {
       });
       mutation = summarizeDiffMutation(rawMutation);
     } else {
-      mutation = { ...EMPTY_MUTATION, survivors: [] };
+      mutation = { ...EMPTY_MUTATION, survivors: [], timedOut: [] };
     }
   }
+
+  const unmeasuredSources = changedSources
+    .filter((rel) => input.sources?.[rel]?.unmeasured !== undefined)
+    .sort(cmp);
+  const witness = {
+    complete: false,
+    killedMutants: mutation?.killed ?? 0,
+    unproven: {
+      timeouts: (mutation?.timedOut ?? []).map((t) => t.id),
+      noCoverage: mutation?.noCoverage ?? 0,
+      errors: mutation?.errors ?? 0,
+      unmeasuredSources,
+      sampled: Boolean(mutation?.sampled),
+      mutationUnmeasured: mutation === null,
+      scoped: true,
+      wholeGuardPass: false,
+    },
+  };
 
   const uncoveredCount = Object.keys(coverage.uncovered).length;
   const unnoticed = mutation?.unnoticed ?? 0;
@@ -483,6 +528,7 @@ export async function diffCommand(ctx) {
     usedCoverageMap,
     coverage,
     mutation,
+    witness,
     ...(failedTests.length ? { failedTests } : {}),
     pass,
   };

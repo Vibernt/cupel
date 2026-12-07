@@ -6,7 +6,7 @@ import { effectiveConfig } from './config.mjs';
 import { schemaDiagnostics, integrityDiagnostics, argumentDiagnostics, testArgumentDiagnostics } from './integrity.mjs';
 import { buildModel } from './model.mjs';
 import { advise, fileSummaries } from './advice.mjs';
-import { suiteSection, unitEntry, planSection, checkSection, guardSection } from './commands.mjs';
+import { suiteSection, unitEntry, planSection, checkSection, guardSection, witnessSection } from './commands.mjs';
 import { orderKeys } from './keyorder.mjs';
 import { tokens } from './match.mjs';
 import { reviewSection } from './review.mjs';
@@ -180,12 +180,14 @@ export function run(command, inputs = {}, config = {}, args = {}, schemas) {
       break;
     case 'report':
       analysis();
+      out.witness = witnessSection(head);
       break;
     case 'review':
       out.review = reviewSection(head, args, inputs.assertions);
       break;
     case 'audit':
       out.audit = auditSection(head, cfg, args);
+      out.witness = witnessSection(head);
       break;
     case 'label':
       analysis();
@@ -205,6 +207,7 @@ export function run(command, inputs = {}, config = {}, args = {}, schemas) {
     case 'guard': {
       const r = guardSection(models[0], head, cfg, args.approvals ?? [], { runtimeChanged: args.runtimeChanged === true });
       out.guard = r.section;
+      out.witness = witnessSection(head, { base: models[0], runtimeChanged: args.runtimeChanged === true });
       exit = r.exit;
       break;
     }

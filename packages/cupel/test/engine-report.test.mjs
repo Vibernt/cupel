@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { go, input, t, report, mutant, schemas } from './engine-helpers.mjs';
+import { formatReport } from '../src/cli/human.mjs';
 import { run, SPEC_VERSION, COMMANDS } from '../src/engine/index.mjs';
 import { effectiveConfig } from '../src/engine/config.mjs';
 
@@ -23,7 +24,7 @@ const sample = () => input({
 
 test('R1 keys follow the report schema order, at every level', () => {
   const r = report(sample(), {}, { generatedAt: '2026-10-21T00:00:00Z' });
-  assert.deepEqual(Object.keys(r.report), ['spec', 'kind', 'command', 'generatedAt', 'runtime', 'diagnostics', 'suite', 'units', 'groups']);
+  assert.deepEqual(Object.keys(r.report), ['spec', 'kind', 'command', 'generatedAt', 'runtime', 'diagnostics', 'suite', 'units', 'groups', 'witness']);
   assert.deepEqual(Object.keys(r.report.suite), schemas.report.properties.suite.required);
   assert.deepEqual(Object.keys(r.report.units[0]), ['id', 'file', 'rows', 'tier', 'tierReason', 'protected', 'status', 'signals', 'advice', 'reasons', 'hints']);
   assert.deepEqual(Object.keys(r.report.units[0].signals), ['ownLines', 'uniqueLines', 'kills', 'uniqueKills', 'durationMs', 'runs', 'brittle']);
@@ -53,16 +54,68 @@ test('R1 the same call twice gives byte-identical JSON, whatever the input order
   }
 });
 
-test('R2/R3 suite totals', () => {
-  const s = report(sample()).report.suite;
+test('R2/R3 suite totals strictly separate timeouts from kills and emit certifying witness', () => {
+  const full = report(sample()).report;
+  const s = full.suite;
   assert.deepEqual(s, {
     tests: 4, units: 3, passed: 2, failed: 1, skipped: 1, durationMs: 35,
     coverage: { covered: 5, coverable: 13, pct: 38.46 },
     criticalCoverage: { covered: 1, coverable: 3, pct: 33.33 },
-    mutation: { detected: 2, undetected: 2, score: 50 },
-    criticalMutation: { detected: 1, undetected: 0, score: 100 },
+    mutation: {
+      killed: 1, timeouts: 1, survived: 1, noCoverage: 1, errors: 1, evaluated: 4, strictKillRate: 25,
+      detected: 2, undetected: 2, score: 50,
+    },
+    criticalMutation: {
+      killed: 0, timeouts: 1, survived: 0, noCoverage: 0, errors: 0, evaluated: 1, strictKillRate: 0,
+      detected: 1, undetected: 0, score: 100,
+    },
     advice: { keep: 1, consolidate: 0, rewrite: 0, 'move-to-check': 0, none: 2 },
   });
+  assert.deepEqual(full.witness, {
+    complete: false,
+    killedCriticalMutants: [],
+    killedMutants: 1,
+    unproven: {
+      timeouts: ['m5'],
+      noCoverage: 1,
+      errors: 1,
+      unmeasuredSources: [],
+      skippedTests: 1,
+      spawnsInterpreter: 0,
+      sampled: false,
+      singleRun: false,
+      partialCatches: false,
+      mutationUnmeasured: false,
+      runtimeChanged: false,
+    },
+  });
+  const text = formatReport('report', full, false);
+  assert.match(text, /strict kill rate 25% \(1 killed, 1 timeout, 1 survived, 1 no-coverage, 1 error; 4 evaluated\)/);
+  assert.match(text, /witness: 0 killed critical mutants \(1 total killed\); unproven: 1 timeout \(m5\)/);
+
+  const audited = go('audit', { input: sample() }).report;
+  assert.deepEqual(audited.witness, full.witness);
+  const auditText = formatReport('audit', audited, false);
+  assert.match(auditText, /## 7\. Certifying witness & unproven assumptions/);
+  assert.match(auditText, /Total strictly killed mutants \(excluding timeouts\): 1/);
+  assert.match(auditText, /1 timeout \(m5\)/);
+});
+
+test('witness.complete is true when all critical mutants are killed with zero unproven assumptions', () => {
+  const clean = input({
+    sources: { 'src/auth.mjs': { coverable: '1-2', hash: 'h1' } },
+    tests: [t('crit', { tags: ['critical'] })],
+    cov: { crit: { 'src/auth.mjs': '1-2' } },
+    mutants: [mutant('m1', 1, ['crit'], 'killed', 'src/auth.mjs')],
+  });
+  const full = report(clean).report;
+  assert.equal(full.suite.criticalMutation.killed, 1);
+  assert.equal(full.suite.criticalMutation.timeouts, 0);
+  assert.equal(full.suite.criticalMutation.strictKillRate, 100);
+  assert.equal(full.witness.complete, true);
+  assert.deepEqual(full.witness.killedCriticalMutants, ['m1']);
+  assert.equal(full.witness.killedMutants, 1);
+  assert.match(formatReport('report', full, false), /witness: 1 killed critical mutant \(1 total killed\); no unproven assumptions/);
 });
 
 test('R2/R3 no mutation data: mutation scores are null; nothing coverable: pct null', () => {

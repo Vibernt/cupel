@@ -442,7 +442,8 @@
           }
         }
       }
-    }
+    },
+    "witness": { "$ref": "#/$defs/witness" }
   },
   "$defs": {
     "tier": { "enum": ["critical", "standard", "minor"] },
@@ -461,12 +462,59 @@
     },
     "mutationScore": {
       "type": "object",
-      "required": ["detected", "undetected", "score"],
+      "required": ["killed", "timeouts", "survived", "noCoverage", "errors", "evaluated", "strictKillRate", "detected", "undetected", "score"],
       "additionalProperties": false,
       "properties": {
+        "killed": { "type": "integer", "minimum": 0 },
+        "timeouts": { "type": "integer", "minimum": 0 },
+        "survived": { "type": "integer", "minimum": 0 },
+        "noCoverage": { "type": "integer", "minimum": 0 },
+        "errors": { "type": "integer", "minimum": 0 },
+        "evaluated": { "type": "integer", "minimum": 0 },
+        "strictKillRate": { "type": ["number", "null"] },
         "detected": { "type": "integer", "minimum": 0 },
         "undetected": { "type": "integer", "minimum": 0 },
         "score": { "type": ["number", "null"] }
+      }
+    },
+    "witness": {
+      "type": "object",
+      "required": ["complete", "killedCriticalMutants", "killedMutants", "unproven"],
+      "additionalProperties": false,
+      "properties": {
+        "complete": { "type": "boolean" },
+        "killedCriticalMutants": { "type": "array", "items": { "type": "string" } },
+        "killedMutants": { "type": "integer", "minimum": 0 },
+        "unproven": {
+          "type": "object",
+          "required": [
+            "timeouts",
+            "noCoverage",
+            "errors",
+            "unmeasuredSources",
+            "skippedTests",
+            "spawnsInterpreter",
+            "sampled",
+            "singleRun",
+            "partialCatches",
+            "mutationUnmeasured",
+            "runtimeChanged"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "timeouts": { "type": "array", "items": { "type": "string" } },
+            "noCoverage": { "type": "integer", "minimum": 0 },
+            "errors": { "type": "integer", "minimum": 0 },
+            "unmeasuredSources": { "type": "array", "items": { "type": "string" } },
+            "skippedTests": { "type": "integer", "minimum": 0 },
+            "spawnsInterpreter": { "type": "integer", "minimum": 0 },
+            "sampled": { "type": "boolean" },
+            "singleRun": { "type": "boolean" },
+            "partialCatches": { "type": "boolean" },
+            "mutationUnmeasured": { "type": "boolean" },
+            "runtimeChanged": { "type": "boolean" }
+          }
+        }
       }
     },
     "lost": {

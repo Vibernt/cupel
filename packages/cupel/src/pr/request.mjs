@@ -87,6 +87,24 @@ export function runNodeProfileRequest({ root, baseCommit, baselinePath,
       !same(nodeProfileRuntimeIdentity(nodePath), runtime) ||
       nodeProfileProducerProof().producerHash !== expectedProducerHash)
     throw new Error('Node PR HEAD, dependency, runtime or producer changed during request');
+  const unexecutedFiles = head.fullFiles.filter(file => !decision.files.includes(file));
+  const mutants = mutation?.mutants ?? [];
+  const killedCriticalMutants = mutants.filter(row => row.status === 'killed').map(row => row.id).sort();
+  const timedOutMutants = mutants.filter(row => row.status === 'timeout').map(row => row.id).sort();
+  const witness = {
+    complete: false,
+    killedCriticalMutants,
+    killedMutants: killedCriticalMutants.length,
+    unproven: {
+      timeouts: timedOutMutants,
+      noCoverage: assessment.mutation.noCoverage,
+      errors: assessment.mutation.errors,
+      invalid: scope.invalid.length,
+      unexecutedFiles,
+      privacyPolicy: inputPolicy,
+      wholeGuardPass: false,
+    },
+  };
   const result = { spec: 'cupel-pr-result/1', kind: 'scoped-pr',
     profile: 'node-readonly-files-v2', wholeGuardPass: false,
     complete: !assessment.tests.failed.length,
@@ -95,12 +113,12 @@ export function runNodeProfileRequest({ root, baseCommit, baselinePath,
     runtime, privacyPolicy: inputPolicy,
     route: decision.route, reason: decision.reason,
     changed: decision.changed, executedFiles: decision.files,
-    unexecutedFiles: head.fullFiles.filter(file => !decision.files.includes(file)),
+    unexecutedFiles,
     headIdentity: head.identity,
     comparison: assessment, mutationScope: {
       kind: scope.scope, sites: scope.sites, filtered: scope.filtered,
       invalid: scope.invalid, lineSides: scope.lineSides ?? {} },
-    mutation, costs: { requestMs: Math.round(performance.now() - started),
+    mutation, witness, costs: { requestMs: Math.round(performance.now() - started),
       collectionExecutionMs: head.attempts.reduce((sum, row) => sum + row.costs.executionMs, 0),
       mutation: mutation?.costs ?? null } };
   const diagnostics = validate(resultSchema, result);

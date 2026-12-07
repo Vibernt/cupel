@@ -4,7 +4,7 @@
   "title": "Cupel scoped PR result",
   "type": "object",
   "additionalProperties": false,
-  "required": ["spec", "kind", "profile", "wholeGuardPass", "complete", "exit", "baseCommit", "headCommit", "baselineHash", "producerHash", "runtime", "privacyPolicy", "route", "reason", "changed", "executedFiles", "unexecutedFiles", "headIdentity", "comparison", "mutationScope", "mutation", "costs"],
+  "required": ["spec", "kind", "profile", "wholeGuardPass", "complete", "exit", "baseCommit", "headCommit", "baselineHash", "producerHash", "runtime", "privacyPolicy", "route", "reason", "changed", "executedFiles", "unexecutedFiles", "headIdentity", "comparison", "mutationScope", "mutation", "witness", "costs"],
   "properties": {
     "spec": { "const": "cupel-pr-result/1" },
     "kind": { "const": "scoped-pr" },
@@ -27,6 +27,30 @@
     "comparison": { "type": "object", "required": ["exit", "tests", "mutation"] },
     "mutationScope": { "type": "object", "required": ["kind", "sites", "filtered", "invalid", "lineSides"] },
     "mutation": { "type": ["object", "null"] },
+    "witness": {
+      "type": "object",
+      "required": ["complete", "killedCriticalMutants", "killedMutants", "unproven"],
+      "additionalProperties": false,
+      "properties": {
+        "complete": { "type": "boolean" },
+        "killedCriticalMutants": { "type": "array", "items": { "type": "string" } },
+        "killedMutants": { "type": "integer", "minimum": 0 },
+        "unproven": {
+          "type": "object",
+          "required": ["timeouts", "noCoverage", "errors", "invalid", "unexecutedFiles", "privacyPolicy", "wholeGuardPass"],
+          "additionalProperties": false,
+          "properties": {
+            "timeouts": { "type": "array", "items": { "type": "string" } },
+            "noCoverage": { "type": "integer", "minimum": 0 },
+            "errors": { "type": "integer", "minimum": 0 },
+            "invalid": { "type": "integer", "minimum": 0 },
+            "unexecutedFiles": { "$ref": "#/$defs/paths" },
+            "privacyPolicy": { "enum": ["strict-v1", "express-root-npmrc-opaque-v1"] },
+            "wholeGuardPass": { "const": false }
+          }
+        }
+      }
+    },
     "costs": { "type": "object", "required": ["requestMs", "collectionExecutionMs", "mutation"] }
   },
   "$defs": {
