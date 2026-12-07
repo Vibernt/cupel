@@ -1,14 +1,14 @@
 # Handoff: where Cupel stands and how to resume
 
-Updated 2026-12-06. Read this first when picking the work up again; then
+Updated 2026-12-08. Read this first when picking the work up again; then
 `AGENTS.md` (rules), `plans/DECISIONS.md` (why), `plans/ARCHITECTURE.md` (structure),
 the [support matrix](../docs/support.md) (contract), and [CHANGELOG.md](../CHANGELOG.md) (release history & asset digests).
 
 ## Current state
 
-- **Version:** npm package `@vibernt/cupel` **0.9.1**, Python collector `vibernt-cupel` **0.5.0**.
-- **`main`:** includes 0.9.1 (Homebrew/sysroot Rust LLVM auto-discovery, experimental selective-PR Node 26.7.0+ unpinning, root `CHANGELOG.md`, `plans/` consolidated to three core docs, and all 25 docs pages refreshed for 0.9.0) on top of 0.9.0. Tags `v0.1.0`–`v0.9.1`. GitHub
-  releases with the npm tarball for `v0.3.0` to `v0.9.1` (and the Python collector wheel from `v0.8.0`); asset SHA-256 digests are in each release note and `CHANGELOG.md`.
+- **Version:** npm package `@vibernt/cupel` **0.9.2**, Python collector `vibernt-cupel` **0.5.0**.
+- **`main`:** includes 0.9.2 (strict mutant timeout-vs-kill separation, `strictKillRate`, G6 `killed -> timeout` failure, certifying `witness` across CLI/PR/SARIF/MCP/schemas, and restructured 25-page docs site with balanced nested HTML rendering) on top of 0.9.1. Tags `v0.1.0`–`v0.9.2`. GitHub
+  releases with the npm tarball for `v0.3.0` to `v0.9.2` (and the Python collector wheel from `v0.8.0`); asset SHA-256 digests are in each release note and `CHANGELOG.md`.
 - **History rewritten (2026-11-30, owner's approval):** home-folder paths, private project names and the author
   email were removed from every commit, so commit IDs before that date differ from those quoted in old notes, PR
   pages and issues. Release tarballs are unchanged (v0.6.0 repacks to its published bytes).
@@ -32,6 +32,7 @@ the [support matrix](../docs/support.md) (contract), and [CHANGELOG.md](../CHANG
 | 0.8.0 | Fixes for issues 15–22: Vitest 5's on-disk module cache no longer hides every fault; a monorepo package is the project (`--root`, nearest `cupel.json`); code run through `vm` with a filename is measured and `scope.unmeasured` lists what no runner sees; reuse names the changed files; stale `.scratch/cupel-*` folders are removed and `.scratch/`/`.cupel/` kept out of git status; pytest honours `tests`; `x! / y` lexes; `mutate --input` keeps Vitest/Jest | [CHANGELOG](../CHANGELOG.md#080---2026-12-02) |
 | 0.9.0 | End-to-end execution speed, memory and daily workflow release: linear-time engine audit/review (102×–246× at 1.5k–4k tests), Python `sys.monitoring` local code-object re-arming (4.3×), streaming reuse hashing (45×), persistent JS syntax validity worker (33×), continuous work-stealing mutation queues, warm Vitest 4/5 and Jest 30 worker pools with mutant-aware transform caching (2.9×–5.0×), Go in-process `runtime/coverage` collection (1.55×–2.09×, ~21× marginal per test), Rust streaming LCOV exports (7.5×) with parallel workers; daily CLI/MCP tools: `cupel init`, `cupel doctor`, fast changed-lines `cupel diff` (`wholeGuardPass: false`), SARIF 2.1.0 output (`--format sarif`), readable surviving-mutant descriptions, and MCP progress/cancellation/`cupel_diff`/`cupel_doctor`; Python collector 0.5.0 | [CHANGELOG](../CHANGELOG.md#090---2026-12-04) |
 | 0.9.1 | Toolchain compatibility and docs patch: Homebrew/sysroot Rust LLVM auto-discovery (`llvmCandidateDirs`), experimental selective-PR Node 26.7.0+ dynamic binary resolution, Go in-process benchmark contention margin (`runs: 5`), root `CHANGELOG.md`, `plans/` stripped to three core files, and full 25-page docs refresh; Python collector unchanged at 0.5.0 | [CHANGELOG](../CHANGELOG.md#091---2026-12-06) |
+| 0.9.2 | Strict mutant timeout-vs-kill separation (`strictKillRate`, G6 `killed -> timeout` failure, `cupel diff` timeout separation), certifying `witness` / "No Hidden `sorry`" disclosure across CLI/PR/SARIF (`cupel/timeout-mutant` + `cupelWitness`)/MCP/schemas, and 25-page docs site restructure with nested HTML renderer fix; Python collector unchanged at 0.5.0 | [CHANGELOG](../CHANGELOG.md#092---2026-12-08) |
 | README | Rewritten for 0.4.0; diagrams are code (Fire components) rendered by `scripts/render-readme-art.mjs` | [docs/assets/README.md](../docs/assets/README.md) |
 
 ## Decisions to know (details in DECISIONS.md)

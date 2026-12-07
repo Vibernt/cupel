@@ -5,7 +5,7 @@
 <div class="meta-bar">
   <span class="badge badge-core">Core: JS · TS · Python</span>
   <span class="badge badge-preview">Preview: Rust · Go · Ruby · Dart · workerd</span>
-  <span class="badge">CLI v0.9.1</span>
+  <span class="badge">CLI v0.9.2</span>
 </div>
 
 The [support matrix](support.md) defines JS/TS/Python core ordinary full guard and bounded Go/Ruby/Rust/Dart preview. Full `guard` is the whole-suite protection path. Experimental selective PR commands remain outside the supported first release; their scoped results always have `wholeGuardPass: false`, Node 22 selective execution refuses, and no generic CI speedup is claimed.
@@ -38,7 +38,7 @@ The [support matrix](support.md) defines JS/TS/Python core ordinary full guard a
     <span class="step-num">4</span>
     <div class="step-body">
       <strong>Guard the change against a trusted baseline</strong>
-      <span>Run <code>cupel guard --base HEAD</code> (or your base branch) to verify no coverage or critical fault catch was lost—even when every test still passes.</span>
+      <span>Run <code>cupel guard --base HEAD</code> (or your base branch) to verify no coverage or critical fault catch was lost (including <code>killed → timeout</code> regressions)—even when every test still passes—and review the certifying <code>witness</code> summary for any unproven assumptions.</span>
     </div>
   </div>
 </div>
@@ -100,13 +100,13 @@ For pytest projects, use Python **3.12+** with `pytest` and the installed `viber
 
 <div class="callout callout-info">
   <strong>Source release vs. installed artifact</strong>
-  The owner authorized public GitHub source publication under MIT on <strong>2026-10-26</strong>; npm and PyPI remain unpublished. The current source version is <strong>0.9.1</strong> (Python collector <strong>0.5.0</strong>). See <a href="https://github.com/Vibernt/cupel/blob/main/CHANGELOG.md#091---2026-12-06">CHANGELOG.md</a> for verified <code>0.9.1</code>, <code>0.9.0</code>, and <code>0.1.0</code> archive SHA-256 digests.
+  The owner authorized public GitHub source publication under MIT on <strong>2026-10-26</strong>; npm and PyPI remain unpublished. The current source version is <strong>0.9.2</strong> (Python collector <strong>0.5.0</strong>). See <a href="https://github.com/Vibernt/cupel/blob/main/CHANGELOG.md#092---2026-12-08">CHANGELOG.md</a> for verified <code>0.9.2</code>, <code>0.9.1</code>, <code>0.9.0</code>, and <code>0.1.0</code> archive SHA-256 digests.
 </div>
 
 <details>
 <summary>Maintainer retained install path &amp; historical provenance records (0.0.0 / 0.1.0)</summary>
 
-Build/install the current **0.9.1 source release** using [the local installation guide](install.md), which installs to `.scratch/local-install`. To use a maintainer's retained local installation:
+Build/install the current **0.9.2 source release** using [the local installation guide](install.md), which installs to `.scratch/local-install`. To use a maintainer's retained local installation:
 
 ```sh
 CUPEL="$CUPEL_REPO/.scratch/cupel-install/node_modules/.bin/cupel"

@@ -1,6 +1,6 @@
 # Cupel documentation
 
-The documentation is published at **[vibernt.github.io/cupel](https://vibernt.github.io/cupel/)**. Start with the [README](../README.md) for an overview, the [support matrix](support.md) for the authoritative contract, and [CHANGELOG.md](../CHANGELOG.md) for releases (`0.1.0`–`0.9.1`).
+The documentation is published at **[vibernt.github.io/cupel](https://vibernt.github.io/cupel/)**. Start with the [README](../README.md) for an overview, the [support matrix](support.md) for the authoritative contract, and [CHANGELOG.md](../CHANGELOG.md) for releases (`0.1.0`–`0.9.2`).
 
 ## User guide
 

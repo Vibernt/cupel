@@ -99,9 +99,9 @@ In non-interactive `codex exec` runs, pass `--approve-for-me` so Codex routes MC
 
 ### Response format
 
-- Every tool returns two text content items: a **one-line summary** and **compact JSON**.
+- Every tool returns two text content items: a **one-line summary** (including strict kill/timeout counts and certifying witness status on `report`, `audit`, `guard`, and `diff`) and **compact JSON**.
 - A guard or check failure is a normal tool result (`isError: false`) carrying the full engine report; usage and environment errors set `isError: true`.
-- `cupel_report` and `cupel_label` page `units` (default `50`, max `200`) as `{ suite, units, groups, page, pages }`.
+- `cupel_report` pages `units` (default `50`, max `200`) as `{ suite, units, groups, witness, page, pages }`, and `cupel_label` pages as `{ suite, units, groups, page, pages }`.
 - `approvals` accepts a JSON file path or an array of `{ "action": "remove" | "downgrade", "id", "by" }` supplied by a person; Cupel never creates approvals. Missing assertion sidecars or pseudo-test `functionSites` simply omit those optional fields.
 
 ## Replaying pages of a large report

@@ -3,7 +3,7 @@
 <p class="lead">Cupel runs your own tests, records which lines each test executes, plants small faults in your code (such as flipping <code>&gt;=</code> to <code>&gt;</code> or <code>&amp;&amp;</code> to <code>||</code>), and checks which tests notice. Everything runs locally, offline, with zero dependencies—and Cupel never edits or deletes your tests or code.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">v0.9.1 · MIT</span>
+  <span class="badge badge-core">v0.9.2 · MIT</span>
   <span class="badge">Zero dependencies</span>
   <span class="badge">100% offline</span>
   <span class="badge">Linux · macOS · Windows</span>

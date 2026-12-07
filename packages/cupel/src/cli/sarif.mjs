@@ -8,7 +8,7 @@ import { parse as parseLines } from '../engine/lines.mjs';
 export const SARIF_SCHEMA = 'https://json.schemastore.org/sarif-2.1.0.json';
 export const SARIF_VERSION = '2.1.0';
 const INFORMATION_URI = 'https://vibernt.github.io/cupel/';
-const DEFAULT_VERSION = '0.9.1';
+const DEFAULT_VERSION = '0.9.2';
 
 function rule(id, name, level, shortText, fullText) {
   return Object.freeze({

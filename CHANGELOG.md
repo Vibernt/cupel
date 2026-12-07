@@ -4,6 +4,21 @@ All notable changes to Cupel (`@vibernt/cupel` CLI/engine and `vibernt-cupel` Py
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Release digests and verification evidence are recorded per tag on GitHub Releases and summarized below.
 
+## [0.9.2] - 2026-12-08
+
+CLI `@vibernt/cupel` **0.9.2**, Python collector `vibernt-cupel` **0.5.0** (unchanged). Release: [v0.9.2][0.9.2] (verified reproducible archive SHA-256 digests recorded on the GitHub Release and below after tagging).
+
+### Added
+- **Certifying witness / "No Hidden `sorry`" disclosure (`report`, `audit`, `guard`, `diff`, `pr`, SARIF, MCP, JSON schemas)**: Every report, audit, guard, diff, and selective-PR result now emits a deterministic top-level `witness` object recording `killedCriticalMutants`, `killedMutants`, and every explicit unproven assumption (`timeouts`, `noCoverage`, `errors`, `unmeasuredSources`, `skippedTests`, `spawnsInterpreter`, `sampled`, `singleRun`, `partialCatches`, `mutationUnmeasured`, `runtimeChanged`, and PR `invalid`/`unexecutedFiles`/`wholeGuardPass: false`). Surfaced in CLI text output (including `audit` section 7), MCP summaries/paged `cupel_report`, and SARIF (`runs[0].properties.cupelWitness` + D5-compliant `cupel/timeout-mutant` warning).
+- **Strict kill-rate breakdown (`strictKillRate`)**: `mutationScore` and PR comparison mutation summaries now report `killed`, `timeouts`, `survived`, `noCoverage`, `errors`, `evaluated`, and `strictKillRate` (`killed / evaluated`) separately from legacy `detected`/`undetected`/`score` fields.
+
+### Changed
+- **Documentation site restructure (`docs/`, `docs/site/`, `scripts/site/`)**: Reorganized the 25-page docs site into clear **User guide** and **Extend & contribute** navigation tracks with concise scannable pages, cards, tables, and Fire-token styling.
+
+### Fixed
+- **Strict timeout-vs-kill separation (`src/engine/commands.mjs`, `src/cli/diff-check.mjs`)**: Timed-out mutants are never silently counted as `killed` or `caught` in `cupel diff` or score summaries, and guard check G6 (`critical-mutation`) now fails when a baseline `killed` critical mutant degrades to `timeout` at head.
+- **Docs Markdown renderer (`scripts/site/markdown.mjs`)**: Balanced nested HTML block tag depth (fixing broken `</div>` rendering inside `.steps`/cards) and rendered Markdown inside `<details>` blocks.
+
 ## [0.9.1] - 2026-12-06
 
 CLI `@vibernt/cupel` **0.9.1**, Python collector `vibernt-cupel` **0.5.0** (unchanged). Release: [v0.9.1][0.9.1] (tag commit `7baf0c3`; `vibernt-cupel-0.9.1.tgz` sha256 `facd8d42c9b7fc1060895582d03964e387ca8caa8402dd1d548deeea45994afc`; `vibernt_cupel-0.5.0-py3-none-any.whl` sha256 `efd98893126bf8f3bf44808b1aafccd4d808e6d11a7e92e644aedb21ce884fcb`).
@@ -140,6 +155,7 @@ CLI `@vibernt/cupel` **0.1.0**, Python collector `vibernt-cupel` **0.1.0**. Rele
 ### Added
 - Initial public MIT source release: pure deterministic `cupel-spec/1` engine, `report`, `review`, `check`, `guard`, `plan`, `label`, `import`, `validate`, `conformance`, local stdio MCP server (`cupel mcp`), core `node:test`, Vitest, Jest 30.2.0, and Python/pytest runners, and bounded Go/Ruby/Rust previews.
 
+[0.9.2]: https://github.com/Vibernt/cupel/releases/tag/v0.9.2
 [0.9.1]: https://github.com/Vibernt/cupel/releases/tag/v0.9.1
 [0.9.0]: https://github.com/Vibernt/cupel/releases/tag/v0.9.0
 [0.8.0]: https://github.com/Vibernt/cupel/releases/tag/v0.8.0

@@ -1,9 +1,9 @@
 # Support contract
 
-<p class="lead">The authoritative support matrix for Cupel 0.9.1 (Python collector 0.5.0): exact tested runtimes, platform boundaries, accepted evidence, and unverified gates.</p>
+<p class="lead">The authoritative support matrix for Cupel 0.9.2 (Python collector 0.5.0): exact tested runtimes, platform boundaries, accepted evidence, and unverified gates.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">CLI v0.9.1 · MIT</span>
+  <span class="badge badge-core">CLI v0.9.2 · MIT</span>
   <span class="badge badge-core">Python collector v0.5.0</span>
   <span class="badge">Public GitHub source</span>
   <span class="badge">npm &amp; PyPI unpublished</span>
@@ -11,7 +11,7 @@
 
 Owner direction: **2026-10-26**. This is the authoritative support matrix for
 the first-release scope. It describes supported capabilities and their evidence.
-The **0.9.1** source is MIT-licensed; **public GitHub source publication is
+The **0.9.2** source is MIT-licensed; **public GitHub source publication is
 authorized** by the owner on **2026-10-26** for `Vibernt/cupel`. npm and PyPI
 remain unpublished. Ordinary full guard is the whole-suite protection path.
 
@@ -46,7 +46,7 @@ remain unpublished. Ordinary full guard is the whole-suite protection path.
 
 ## Current release & provenance
 
-The current source release is **`@vibernt/cupel` 0.9.1** (MIT [LICENSE](../LICENSE)) paired with Python collector **`vibernt-cupel` 0.5.0**. See [CHANGELOG.md](../CHANGELOG.md) for the full `0.1.0`–`0.9.1` release history and verified archive SHA-256 digests, [Install](install.md) for offline installation, [Workflow: review & guard](private-use.md#artifact-provenance) for provenance notes, [HANDOFF.md](../plans/HANDOFF.md) for current state and open items, and [DECISIONS.md](../plans/DECISIONS.md) for owner approvals.
+The current source release is **`@vibernt/cupel` 0.9.2** (MIT [LICENSE](../LICENSE)) paired with Python collector **`vibernt-cupel` 0.5.0**. See [CHANGELOG.md](../CHANGELOG.md) for the full `0.1.0`–`0.9.2` release history and verified archive SHA-256 digests, [Install](install.md) for offline installation, [Workflow: review & guard](private-use.md#artifact-provenance) for provenance notes, [HANDOFF.md](../plans/HANDOFF.md) for current state and open items, and [DECISIONS.md](../plans/DECISIONS.md) for owner approvals.
 
 <details>
 <summary>Historical real-repository Jest &amp; 0.0.0 candidate evidence records</summary>

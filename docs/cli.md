@@ -3,7 +3,7 @@
 <p class="lead">Every Cupel command, option, output format, and exit code. All scoring commands run the same pure deterministic engine and write zero network traffic.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">CLI v0.9.1</span>
+  <span class="badge badge-core">CLI v0.9.2</span>
   <span class="badge">cupel-spec/1</span>
   <span class="badge">text · json · sarif</span>
   <span class="badge">Exit 0 · 1 · 2 · 3</span>
@@ -26,11 +26,11 @@ Cupel never substitutes mutant bytes into your original source or test files. Co
 | `cupel init [--root <dir>] [--write] [--force] [--json]` | Scans the project without running tests and proposes (or writes with `--write`) a minimal, schema-valid `cupel.json` for detected runners, critical paths, and `mutation.reuse.ignore`. Never overwrites without `--force`. |
 | `cupel doctor [--root <dir>] [--config <file>] [--json]` | Fast (&lt; 1 s) read-only preflight of Git, `cupel.json`, runtimes, collectors, mutators, and reuse hints without running project tests. Exits `0` if ready, `1` on blocking issues. |
 | `cupel report [--input <file>] [--evidence] [--no-mutation] [--runs N] [--out <file>] [--format text\|json\|sarif]` | Scores every test and writes advice. Without `--input`, collects, mutates per config, and saves `.cupel/input.json`. `--evidence` re-checks and targets units needing more evidence. |
-| `cupel audit [--input <file>] [--limit N] [--format text\|json\|sarif] [--json]` | Read-only six-question audit (SPEC 11b): possibly wrong tests, tests catching nothing (or only via crashes), unnoticed faults with readable code snippets, overlap, tests to combine, coverage with unmeasured sources apart, and slowest tests. |
-| `cupel diff [--base <ref> \| --files <file>...] [--input <file>] [--runs N] [--no-mutation] [--max-mutants N] [--reuse <file> \| --no-reuse] [--json]` | Fast scoped inner-loop check on changed lines using a saved coverage map (default `.cupel/input.json`) and first-catch mutation. Always sets `wholeGuardPass: false`; run `cupel guard` before merging. |
+| `cupel audit [--input <file>] [--limit N] [--format text\|json\|sarif] [--json]` | Read-only suite audit (SPEC 11b): possibly wrong tests, tests catching nothing (or only via crashes), unnoticed faults with readable code snippets, overlap, tests to combine, coverage with unmeasured sources apart, slowest tests, and section 7 certifying witness &amp; unproven assumptions. |
+| `cupel diff [--base <ref> \| --files <file>...] [--input <file>] [--runs N] [--no-mutation] [--max-mutants N] [--reuse <file> \| --no-reuse] [--json]` | Fast scoped inner-loop check on changed lines using a saved coverage map (default `.cupel/input.json`) and first-catch mutation. Separates timed-out faults from true kills (`strictKillRate`), emits `witness`, and always sets `wholeGuardPass: false`; run `cupel guard` before merging. |
 | `cupel review [--input <file>] [--units <id-or-file> ...] [--limit N] [--assertions <file>] [--json]` | Builds a deterministic evidence pack (default cap 50) for reviewers or agents before changing tests. |
 | `cupel check <ids or files…> [--base <ref> \| --base-input <file>] [--input <file>] [--format text\|json\|sarif]` | Reviews evidence for new or changed tests (file args expand to units). With a base, reports weakened tests. |
-| `cupel guard (--base <ref> \| --base-input <file>) [--head-input <file>] [--approvals <file>] [--format text\|json\|sarif]` | Fails (`exit 1`) if coverage or critical fault protection dropped between base and head, or if a critical test was removed/downgraded without approval. |
+| `cupel guard (--base <ref> \| --base-input <file>) [--head-input <file>] [--approvals <file>] [--format text\|json\|sarif]` | Fails (`exit 1`) if coverage or critical fault protection dropped between base and head (including when a previously killed critical mutant degrades to a timeout), or if a critical test was removed/downgraded without approval. Emits a certifying `witness` disclosing any unproven assumptions. |
 | `cupel plan [--changed <ref> \| --changed-lines <file>] [--input <file>]` | Outputs priority test order: critical first, then tests touching changed lines, then the rest. |
 | `cupel label [--input <file>]` | Prints each unit's tier and reason; exits `1` on unknown tags. |
 
@@ -117,7 +117,7 @@ Cupel never substitutes mutant bytes into your original source or test files. Co
 
 `report`, `audit`, `check`, and `guard` emit deterministic, zero-dependency [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) for GitHub Code Scanning (`github/codeql-action/upload-sarif`) and IDE Problems panels:
 
-- **Stable rule IDs:** `cupel/surviving-mutant`, `cupel/catches-nothing`, `cupel/catches-only-by-panic`, `cupel/critical-uncovered`, `cupel/no-assertion`, `cupel/tautology`, `cupel/never-passes`, `cupel/brittle-pin`, `cupel/test-fails`, `cupel/test-skipped`, `cupel/slow-low-value`, `cupel/no-unique-evidence`, `cupel/check-weakens`, `cupel/check-fails`, `cupel/check-not-run`, and `cupel/guard-*`, with exact file URIs, line/column regions, and readable mutant snippets.
+- **Stable rule IDs:** `cupel/surviving-mutant`, `cupel/timeout-mutant` (warning: timed-out faults are never counted as killed), `cupel/catches-nothing`, `cupel/catches-only-by-panic`, `cupel/critical-uncovered`, `cupel/no-assertion`, `cupel/tautology`, `cupel/never-passes`, `cupel/brittle-pin`, `cupel/test-fails`, `cupel/test-skipped`, `cupel/slow-low-value`, `cupel/no-unique-evidence`, `cupel/check-weakens`, `cupel/check-fails`, `cupel/check-not-run`, and `cupel/guard-*`, with exact file URIs, line/column regions, readable mutant snippets, and `runs[0].properties.cupelWitness`.
 - **Deterministic & D5-compliant:** omits `invocations[].endTimeUtc` unless `--generated-at` is supplied, and never advises deleting a test.
 
 ## How commands collect and mutate
@@ -126,7 +126,7 @@ Cupel never substitutes mutant bytes into your original source or test files. Co
 - **Mutation:** runs per `cupel.json` for core `node:test`, Vitest, Jest, and pytest, preview `workerd`, and bounded preview Rust (`cargo-mutants`, `backend: "cupel"`, restricted `backend: "cupel-rust"`), Go, direct-file Minitest, and Dart/Flutter. Warm Vitest 4/5 and Jest 30 worker pools keep module graphs/transform caches warm in `.scratch/` without modifying project files. Missing mutation support exits `3`; use `--no-mutation` explicitly to skip.
 - **Clean git baselines (`--base <ref>`):** extracts `git archive <ref>` into a fresh temp directory, runs `prepare` if configured, collects, and removes the temp directory—never checking out or stashing your repo. Base-caught survivors at head are re-confirmed (K7).
 - **Changed lines (`--changed`):** added/modified lines use new-file line numbers; delete-only hunks mark the preceding line; new, untracked (non-ignored), renamed, and binary files count in full; deleted files are omitted.
-- **Human output:** concise per command (`report` summary + non-keep units; `audit` six sections with mutant snippets; `diff` uncovered lines + surviving faults; `review` caution + candidate pack; `guard` pass/FAIL checks; `check` per-verdict lines; `plan`/`label` ordered units; `init`/`doctor` config & preflight checks). Colour is used only on TTYs when `NO_COLOR` is unset.
+- **Human output:** concise per command (`report` summary with `strictKillRate` breakdown, non-keep units, and certifying `witness`; `audit` six questions plus section 7 certifying witness &amp; unproven assumptions; `diff` uncovered lines, surviving faults, and timed-out faults counted separately from kills; `review` caution + candidate pack; `guard` pass/FAIL checks + `witness`; `check` per-verdict lines; `plan`/`label` ordered units; `init`/`doctor` config & preflight checks). Colour is used only on TTYs when `NO_COLOR` is unset.
 
 ### Collect once in CI (`collect-node`)
 

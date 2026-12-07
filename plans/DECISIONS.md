@@ -280,3 +280,13 @@ unpinning for experimental selective-PR checks, the owner approved cutting **v0.
 Python collector `vibernt-cupel` unchanged at **0.5.0**): bumping versions, tagging **v0.9.1** on `main`, building
 reproducible tarball and wheel assets via `scripts/release-assets.mjs` (`setuptools 80.9.0`), and publishing the GitHub
 release with verified SHA-256 digests. npm and PyPI publishing remain unapproved (L6).
+
+## Owner v0.9.2 release approval (2026-12-08)
+
+Following the documentation site restructure and nested-HTML renderer fix (`69fa993`, `b08a5be`) and the strict
+timeout-vs-kill separation plus certifying `witness` / "No Hidden `sorry`" implementation (`2535baf`: `strictKillRate`,
+G6 `killed -> timeout` failure, `cupel/timeout-mutant` SARIF warning + `runs[0].properties.cupelWitness`, and synced
+report/PR schemas), the owner approved cutting **v0.9.2** (`@vibernt/cupel` **0.9.2**, Python collector `vibernt-cupel`
+unchanged at **0.5.0**): syncing docs, bumping versions, tagging **v0.9.2** on `main`, building reproducible tarball and
+wheel assets via `scripts/release-assets.mjs` (`setuptools 80.9.0`), and publishing the GitHub release with verified
+SHA-256 digests. npm and PyPI publishing remain unapproved (L6).
