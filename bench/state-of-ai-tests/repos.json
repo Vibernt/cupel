@@ -1,0 +1,303 @@
+[
+  {
+    "slug": "n8n-mcp",
+    "repo": "czlonkowski/n8n-mcp",
+    "url": "https://github.com/czlonkowski/n8n-mcp",
+    "category": "ai-mcp",
+    "language": "TypeScript",
+    "runner": "vitest",
+    "install": "HUSKY=0 npm ci --legacy-peer-deps",
+    "baseline": "N8N_MCP_TELEMETRY_DISABLED=true FEATURE_TEST_COVERAGE=false npx vitest run tests/unit",
+    "cupelConfig": {
+      "tiers": { "critical": ["src/**"] },
+      "runners": {
+        "vitest": {
+          "tests": "tests/unit/**/*.test.ts",
+          "env": {
+            "N8N_MCP_TELEMETRY_DISABLED": "true",
+            "FEATURE_TEST_COVERAGE": "false"
+          }
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "apify-mcp-server",
+    "repo": "apify/apify-mcp-server",
+    "url": "https://github.com/apify/apify-mcp-server",
+    "category": "ai-mcp",
+    "language": "TypeScript",
+    "runner": "vitest",
+    "install": "npx --yes pnpm@11.11.0 install --frozen-lockfile --ignore-scripts",
+    "baseline": "npx --yes pnpm@11.11.0 exec vitest run --project unit tests/unit",
+    "cupelConfig": {
+      "tiers": { "critical": ["src/**"] },
+      "runners": {
+        "vitest": {
+          "tests": "tests/unit/**/*.test.ts",
+          "project": "unit"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "fastmcp-ts",
+    "repo": "punkpeye/fastmcp",
+    "url": "https://github.com/punkpeye/fastmcp",
+    "category": "ai-mcp",
+    "language": "TypeScript",
+    "runner": "vitest",
+    "install": "pnpm install --no-frozen-lockfile --ignore-scripts",
+    "baseline": "pnpm exec vitest run src/DiscoveryDocumentCache.test.ts src/FastMCP.batch-methods.test.ts src/FastMCP.can-access-boolean.test.ts src/FastMCP.can-access-empty.test.ts src/FastMCP.in-memory.test.ts",
+    "cupelConfig": {
+      "tiers": { "critical": ["src/**"] },
+      "runners": {
+        "vitest": {
+          "tests": "src/**/*.test.ts"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "immer",
+    "repo": "immerjs/immer",
+    "url": "https://github.com/immerjs/immer",
+    "category": "mainstream-js",
+    "language": "TypeScript",
+    "runner": "vitest",
+    "install": "npm install --legacy-peer-deps --ignore-scripts",
+    "baseline": "npx vitest run",
+    "cupelConfig": {
+      "tiers": { "critical": ["src/**"] },
+      "runners": {
+        "vitest": {
+          "tests": "__tests__/**/*.ts"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "zustand",
+    "repo": "pmndrs/zustand",
+    "url": "https://github.com/pmndrs/zustand",
+    "category": "mainstream-js",
+    "language": "TypeScript",
+    "runner": "vitest",
+    "install": "rm -rf node_modules && npx --yes pnpm@11.3.0 install --frozen-lockfile --ignore-scripts",
+    "baseline": "npx --yes pnpm@11.3.0 exec vitest run tests/vanilla.test.tsx tests/persistSync.test.tsx tests/subscribeWithSelector.test.tsx",
+    "cupelConfig": {
+      "tiers": { "critical": ["src/**"] },
+      "runners": {
+        "vitest": {
+          "tests": "tests/*.test.tsx"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "nanoid",
+    "repo": "ai/nanoid",
+    "url": "https://github.com/ai/nanoid",
+    "category": "mainstream-js",
+    "language": "JavaScript",
+    "runner": "node",
+    "install": "npm install --ignore-scripts",
+    "baseline": "node --test test/index.test.js test/non-secure.test.js test/pool.test.js",
+    "cupelConfig": {
+      "tiers": { "critical": ["index.js", "non-secure/index.js", "url-alphabet/index.js"] },
+      "runners": {
+        "node": {
+          "tests": "test/*.test.js"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "fast-json-stringify",
+    "repo": "fastify/fast-json-stringify",
+    "url": "https://github.com/fastify/fast-json-stringify",
+    "category": "mainstream-js",
+    "language": "JavaScript",
+    "runner": "node",
+    "install": "npm install --ignore-scripts",
+    "baseline": "node --test test/*.test.js",
+    "cupelConfig": {
+      "tiers": { "critical": ["index.js", "lib/**"] },
+      "runners": {
+        "node": {
+          "tests": "test/*.test.js"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "zotero-mcp",
+    "repo": "54yyyu/zotero-mcp",
+    "url": "https://github.com/54yyyu/zotero-mcp",
+    "category": "ai-mcp",
+    "language": "Python",
+    "runner": "pytest",
+    "pythonInstall": "uv pip install --python $VENV/bin/python -e '.[dev]' pytest",
+    "baseline": "$VENV/bin/python -m pytest tests --ignore=tests/test_lifespan.py -q",
+    "cupelConfig": {
+      "tiers": { "critical": ["src/**"] },
+      "runners": {
+        "pytest": {
+          "tests": "tests/**/test_*.py",
+          "collector": "$VENV/bin/python -m vibernt_cupel collect",
+          "env": {
+            "PYTEST_ADDOPTS": "--ignore=tests/test_lifespan.py"
+          }
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "mcp-python-sdk",
+    "repo": "modelcontextprotocol/python-sdk",
+    "url": "https://github.com/modelcontextprotocol/python-sdk",
+    "category": "ai-mcp",
+    "language": "Python",
+    "runner": "pytest",
+    "pythonInstall": "uv pip install --python $VENV/bin/python -e . pytest pytest-asyncio anyio trio inline-snapshot dirty-equals pytest-examples uvicorn starlette httpx-sse blockbuster pydantic-settings opentelemetry-sdk logfire",
+    "baseline": "$VENV/bin/python -m pytest tests/shared -q",
+    "cupelConfig": {
+      "tiers": { "critical": ["src/mcp/**"] },
+      "runners": {
+        "pytest": {
+          "tests": "tests/shared/**/test_*.py",
+          "collector": "$VENV/bin/python -m vibernt_cupel collect"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "instructor",
+    "repo": "567-labs/instructor",
+    "url": "https://github.com/567-labs/instructor",
+    "category": "ai-mcp",
+    "language": "Python",
+    "runner": "pytest",
+    "pythonInstall": "uv pip install --python $VENV/bin/python -e . pytest pytest-asyncio python-dotenv anthropic",
+    "baseline": "$VENV/bin/python -m pytest tests/cache tests/dsl -q",
+    "cupelConfig": {
+      "tiers": { "critical": ["instructor/**"] },
+      "runners": {
+        "pytest": {
+          "tests": "tests/cache/test_*.py",
+          "collector": "$VENV/bin/python -m vibernt_cupel collect"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "httpx",
+    "repo": "encode/httpx",
+    "url": "https://github.com/encode/httpx",
+    "category": "mainstream-py",
+    "language": "Python",
+    "runner": "pytest",
+    "pythonInstall": "uv pip install --python $VENV/bin/python -e . pytest anyio trio trustme uvicorn h2 socksio brotli zstandard 'chardet<6'",
+    "baseline": "$VENV/bin/python -m pytest tests/models -q",
+    "cupelConfig": {
+      "tiers": { "critical": ["httpx/**"] },
+      "runners": {
+        "pytest": {
+          "tests": "tests/models/test_*.py",
+          "collector": "$VENV/bin/python -m vibernt_cupel collect"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "click",
+    "repo": "pallets/click",
+    "url": "https://github.com/pallets/click",
+    "category": "mainstream-py",
+    "language": "Python",
+    "runner": "pytest",
+    "pythonInstall": "uv pip install --python $VENV/bin/python -e . pytest",
+    "baseline": "$VENV/bin/python -m pytest tests -q",
+    "cupelConfig": {
+      "tiers": { "critical": ["src/click/**"] },
+      "runners": {
+        "pytest": {
+          "tests": "tests/**/test_*.py",
+          "collector": "$VENV/bin/python -m vibernt_cupel collect"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "tenacity",
+    "repo": "jd/tenacity",
+    "url": "https://github.com/jd/tenacity",
+    "category": "mainstream-py",
+    "language": "Python",
+    "runner": "pytest",
+    "pythonInstall": "uv pip install --python $VENV/bin/python -e . pytest tornado typeguard",
+    "baseline": "$VENV/bin/python -m pytest tests -q",
+    "cupelConfig": {
+      "tiers": { "critical": ["tenacity/**"] },
+      "runners": {
+        "pytest": {
+          "tests": "tests/**/test_*.py",
+          "collector": "$VENV/bin/python -m vibernt_cupel collect"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "itsdangerous",
+    "repo": "pallets/itsdangerous",
+    "url": "https://github.com/pallets/itsdangerous",
+    "category": "mainstream-py",
+    "language": "Python",
+    "runner": "pytest",
+    "pythonInstall": "uv pip install --python $VENV/bin/python -e . pytest freezegun",
+    "baseline": "$VENV/bin/python -m pytest tests -q",
+    "cupelConfig": {
+      "tiers": { "critical": ["src/itsdangerous/**"] },
+      "runners": {
+        "pytest": {
+          "tests": "tests/**/test_*.py",
+          "collector": "$VENV/bin/python -m vibernt_cupel collect"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  },
+  {
+    "slug": "jinja",
+    "repo": "pallets/jinja",
+    "url": "https://github.com/pallets/jinja",
+    "category": "mainstream-py",
+    "language": "Python",
+    "runner": "pytest",
+    "pythonInstall": "uv pip install --python $VENV/bin/python -e . pytest markupsafe trio",
+    "baseline": "$VENV/bin/python -m pytest tests -q",
+    "cupelConfig": {
+      "tiers": { "critical": ["src/jinja2/**"] },
+      "runners": {
+        "pytest": {
+          "tests": "tests/**/test_*.py",
+          "collector": "$VENV/bin/python -m vibernt_cupel collect"
+        }
+      },
+      "mutation": { "maxMutants": 200, "maxSeconds": 300 }
+    }
+  }
+]

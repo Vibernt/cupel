@@ -1,0 +1,37 @@
+diff --git a/sympy/physics/quantum/tests/test_tensorproduct.py b/sympy/physics/quantum/tests/test_tensorproduct.py
+index f176564..ca75856 100644
+--- a/sympy/physics/quantum/tests/test_tensorproduct.py
++++ b/sympy/physics/quantum/tests/test_tensorproduct.py
+@@ -118,3 +118,32 @@ def test_eval_trace():
+                         1.0*A*Dagger(C)*Tr(B*Dagger(D)) +
+                         1.0*C*Dagger(A)*Tr(D*Dagger(B)) +
+                         1.0*C*Dagger(C)*Tr(D*Dagger(D)))
++
++
++def test_expand_tensorproduct_scalar_factors():
++    # issue 24152: scalar factors in summands stopped the expansion early
++    P = TensorProduct(2*A - B, A + B)
++    expected = (2*TensorProduct(A, A) + 2*TensorProduct(A, B)
++                - TensorProduct(B, A) - TensorProduct(B, B))
++    assert P.expand(tensorproduct=True) == expected
++
++
++def test_expand_tensorproduct_scalar_factors_second_and_both():
++    assert TensorProduct(A + B, 3*C - D).expand(tensorproduct=True) == (
++        3*TP(A, C) - TP(A, D) + 3*TP(B, C) - TP(B, D))
++    assert TensorProduct(x*A + B, 2*C + x*D).expand(tensorproduct=True) == (
++        2*x*TP(A, C) + x**2*TP(A, D) + 2*TP(B, C) + x*TP(B, D))
++
++
++def test_expand_tensorproduct_three_factors_scalars():
++    e = TensorProduct(2*A + B, C + D, 3*A - B).expand(tensorproduct=True)
++    assert e == (6*TP(A, C, A) - 2*TP(A, C, B) + 6*TP(A, D, A)
++                 - 2*TP(A, D, B) + 3*TP(B, C, A) - TP(B, C, B)
++                 + 3*TP(B, D, A) - TP(B, D, B))
++
++
++def test_expand_tensorproduct_zero_and_trivial():
++    assert TensorProduct(A - A, C + D).expand(tensorproduct=True) == 0
++    assert TensorProduct(A, B).expand(tensorproduct=True) == TP(A, B)
++    assert TensorProduct(A + B, C).expand(tensorproduct=True) == (
++        TP(A, C) + TP(B, C))

@@ -1,0 +1,41 @@
+diff --git a/sympy/geometry/tests/test_point.py b/sympy/geometry/tests/test_point.py
+index 930d707..7bff872 100644
+--- a/sympy/geometry/tests/test_point.py
++++ b/sympy/geometry/tests/test_point.py
+@@ -471,3 +471,36 @@ def test_direction_cosine():
+     assert p2.direction_cosine(Point3D(0, 0, 0)) == [-sqrt(3) / 3, -sqrt(3) / 3, -sqrt(3) / 3]
+     assert p2.direction_cosine(Point3D(1, 1, 12)) == [0, 0, 1]
+     assert p2.direction_cosine(Point3D(12, 1, 12)) == [sqrt(2) / 2, 0, sqrt(2) / 2]
++
++
++def test_issue_22684():
++    # Point2D with evaluate(False) context should not raise
++    from sympy.core.parameters import evaluate
++    with evaluate(False):
++        p = Point2D(1, 2)
++    assert p.args == (1, 2)
++
++
++def test_issue_22714_sympify_in_evaluate_false():
++    from sympy.core.parameters import evaluate
++    from sympy import Integer
++    with evaluate(False):
++        p = S('Point2D(Integer(1),Integer(2))')
++        q = S('Point(Integer(1),Integer(2))')
++        r = S('Point3D(Integer(1),Integer(2),Integer(3))')
++    assert isinstance(p, Point2D) and p.args == (1, 2)
++    assert q.args == (1, 2)
++    assert isinstance(r, Point3D) and r.args == (1, 2, 3)
++
++
++def test_sympify_point_evaluate_variants():
++    from sympy import Integer
++    expected = Point2D(Integer(1), Integer(2))
++    assert S('Point2D(Integer(1),Integer(2))') == expected
++    assert S('Point2D(Integer(1),Integer(2))', evaluate=False) == expected
++
++
++def test_imaginary_still_rejected_with_evaluate_false():
++    from sympy.core.parameters import evaluate
++    with evaluate(False):
++        raises(ValueError, lambda: Point2D(1 + I, 2))

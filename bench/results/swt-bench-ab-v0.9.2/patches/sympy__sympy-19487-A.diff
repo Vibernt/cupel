@@ -1,0 +1,22 @@
+diff --git a/sympy/functions/elementary/tests/test_complexes.py b/sympy/functions/elementary/tests/test_complexes.py
+index adb6cf0..a153a98 100644
+--- a/sympy/functions/elementary/tests/test_complexes.py
++++ b/sympy/functions/elementary/tests/test_complexes.py
+@@ -967,3 +967,17 @@ def test_issue_15893():
+     x = Symbol('x', real=True)
+     eq = Derivative(Abs(f(x)), f(x))
+     assert eq.doit() == sign(f(x))
++
++
++def test_sign_rewrite_as_Abs():
++    from sympy import Eq
++    x = Symbol('x')
++    r = Symbol('r', real=True)
++    assert sign(x).rewrite(Abs) == Piecewise((0, Eq(x, 0)), (x/Abs(x), True))
++    assert sign(r).rewrite(Abs) == Piecewise((0, Eq(r, 0)), (r/Abs(r), True))
++    assert sign(x).rewrite(Abs).subs(x, 3) == 1
++    assert sign(x).rewrite(Abs).subs(x, -2) == -1
++    assert sign(x).rewrite(Abs).subs(x, 0) == 0
++    assert sign(x).rewrite(Abs).subs(x, 2*I) == I
++    # unrelated rewrites unchanged
++    assert sign(x).rewrite(Piecewise) == sign(x)

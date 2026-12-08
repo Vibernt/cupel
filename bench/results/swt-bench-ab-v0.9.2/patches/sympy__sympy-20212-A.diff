@@ -1,0 +1,22 @@
+diff --git a/sympy/core/tests/test_power.py b/sympy/core/tests/test_power.py
+index 413fbd4..f818c56 100644
+--- a/sympy/core/tests/test_power.py
++++ b/sympy/core/tests/test_power.py
+@@ -579,3 +579,17 @@ def _(a, b):
+     assert power(a, b) == NewPow(a, b)
+     assert power(b, a) == NewPow(b, a)
+     assert power(b, b) == NewPow(b, b)
++
++
++def test_zero_pow_neg_oo():
++    # issue: 0**-oo should be zoo, as documented in Pow
++    assert S.Zero**-oo is zoo
++    assert Pow(0, -oo) is zoo
++    assert Pow(S.Zero, -oo) is zoo
++
++
++def test_zero_pow_oo_and_other_zero_cases():
++    assert S.Zero**oo is S.Zero
++    assert S.Zero**-1 is zoo
++    assert S.Zero**0 is S.One
++    assert S.One**-oo is nan

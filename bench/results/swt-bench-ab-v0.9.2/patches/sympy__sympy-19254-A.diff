@@ -1,0 +1,35 @@
+diff --git a/sympy/polys/tests/test_factortools.py b/sympy/polys/tests/test_factortools.py
+index 7bcd935..3138415 100644
+--- a/sympy/polys/tests/test_factortools.py
++++ b/sympy/polys/tests/test_factortools.py
+@@ -27,12 +27,12 @@ def test_dmp_trial_division():
+ 
+ def test_dup_zz_mignotte_bound():
+     R, x = ring("x", ZZ)
+-    assert R.dup_zz_mignotte_bound(2*x**2 + 3*x + 4) == 32
++    assert R.dup_zz_mignotte_bound(2*x**2 + 3*x + 4) == 6
+ 
+ 
+ def test_dmp_zz_mignotte_bound():
+     R, x, y = ring("x,y", ZZ)
+-    assert R.dmp_zz_mignotte_bound(2*x**2 + 3*x + 4) == 32
++    assert R.dmp_zz_mignotte_bound(2*x**2 + 3*x + 4) == 6
+ 
+ 
+ def test_dup_zz_hensel_step():
+@@ -681,3 +681,15 @@ def test_dmp_irreducible_p():
+     R, x, y = ring("x,y", ZZ)
+     assert R.dmp_irreducible_p(x**2 + x + 1) is True
+     assert R.dmp_irreducible_p(x**2 + 2*x + 1) is False
++
++
++def test_zz_knuth_cohen_bound_issue_19254():
++    R, x = ring("x", ZZ)
++    assert R.dup_zz_mignotte_bound(2*x**2 + 3*x + 4) == 6
++    assert R.dup_zz_mignotte_bound(x**2 - 1) == 2
++    # bound is an even integer and much smaller than the old Mignotte bound
++    f = x**4 + 3*x**3 - 2*x + 5
++    b = R.dup_zz_mignotte_bound(f)
++    assert b % 2 == 0 and b < 2**4*5*6
++    S, x, y = ring("x,y", ZZ)
++    assert S.dmp_zz_mignotte_bound(2*x**2 + 3*x + 4) == 6

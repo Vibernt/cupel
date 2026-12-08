@@ -1,0 +1,36 @@
+diff --git a/sympy/physics/quantum/tests/test_tensorproduct.py b/sympy/physics/quantum/tests/test_tensorproduct.py
+index f176564..9ab37ab 100644
+--- a/sympy/physics/quantum/tests/test_tensorproduct.py
++++ b/sympy/physics/quantum/tests/test_tensorproduct.py
+@@ -46,6 +46,31 @@ def test_tensor_product_expand():
+         TP(A, B) + TP(A, C) + TP(B, B) + TP(B, C)
+ 
+ 
++def test_tensor_product_expand_scalar_factors():
++    # issue: scalar factors in summands stopped the expansion early
++    P = TP(2*A - B, A + B)
++    assert P.expand(tensorproduct=True) == \
++        2*TP(A, A) + 2*TP(A, B) - TP(B, A) - TP(B, B)
++    assert TP(A + B, 3*C + D).expand(tensorproduct=True) == \
++        3*TP(A, C) + TP(A, D) + 3*TP(B, C) + TP(B, D)
++    assert TP(x*A + B, 2*C + D).expand(tensorproduct=True) == \
++        2*x*TP(A, C) + x*TP(A, D) + 2*TP(B, C) + TP(B, D)
++
++
++def test_tensor_product_expand_three_factors():
++    assert TP(2*A + B, 3*B + C, 5*C + D).expand(tensorproduct=True) == \
++        TP(2*A + B, 3*B + C, 5*C + D).expand(tensorproduct=True).expand()
++    res = TP(2*A - B, A + B, 3*C + D).expand(tensorproduct=True)
++    assert res.has(TP(A, A, C))
++    for term in res.args:
++        for tp in term.atoms(TP):
++            assert not any(a.is_Add for a in tp.args)
++
++
++def test_tensor_product_expand_zero_summand():
++    assert TP(A - A, B + C).expand(tensorproduct=True) == 0
++
++
+ def test_tensor_product_commutator():
+     assert TP(Comm(A, B), C).doit().expand(tensorproduct=True) == \
+         TP(A*B, C) - TP(B*A, C)

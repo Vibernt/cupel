@@ -1,0 +1,37 @@
+diff --git a/sympy/utilities/tests/test_lambdify.py b/sympy/utilities/tests/test_lambdify.py
+index 023c2fb..7952b10 100644
+--- a/sympy/utilities/tests/test_lambdify.py
++++ b/sympy/utilities/tests/test_lambdify.py
+@@ -1570,3 +1570,32 @@ def assertAllClose(self, result, *, abstol=1e-15, reltol=1e-15):
+ def test_deprecated_set():
+     with warns_deprecated_sympy():
+         lambdify({x, y}, x + y)
++
++
++def test_single_element_tuple_issue_23224():
++    f = lambdify([], tuple([1]))
++    assert f() == (1,)
++    assert isinstance(f(), tuple)
++    assert "return (1,)" in inspect.getsource(f)
++
++    f = lambdify([x], (x + 1,))
++    assert f(1) == (2,)
++
++
++def test_tuple_lengths_lambdify():
++    assert lambdify([], ())() == ()
++    assert lambdify([], (1, 2))() == (1, 2)
++    assert "return (1, 2)" in inspect.getsource(lambdify([], (1, 2)))
++    assert lambdify([], [1])() == [1]
++
++
++def test_nested_single_element_tuple():
++    assert lambdify([], ((1,), 2))() == ((1,), 2)
++
++
++def test_single_element_tuple_printers():
++    from sympy.printing.pycode import PythonCodePrinter
++    from sympy.printing.numpy import NumPyPrinter
++    assert PythonCodePrinter().doprint(tuple([1])) == "(1,)"
++    assert PythonCodePrinter().doprint((1, 2)) == "(1, 2)"
++    assert NumPyPrinter().doprint((x,)) == "(x,)"

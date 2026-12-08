@@ -1,0 +1,40 @@
+diff --git a/sympy/physics/vector/tests/test_point.py b/sympy/physics/vector/tests/test_point.py
+index 052b5c3..a7606ac 100644
+--- a/sympy/physics/vector/tests/test_point.py
++++ b/sympy/physics/vector/tests/test_point.py
+@@ -126,3 +126,35 @@ def test_point_partial_velocity():
+     assert p.partial_velocity(N, u1) == A.x
+     assert p.partial_velocity(N, u1, u2) == (A.x, N.y)
+     raises(ValueError, lambda: p.partial_velocity(A, u1))
++
++
++def test_point_vel_computed_from_position():
++    from sympy import Symbol
++    q = dynamicsymbols('q')
++    A = ReferenceFrame('A')
++    P = Point('P')
++    Q = Point('Q')
++    r = q*A.x + 2*q*A.y
++    Q.set_pos(P, r)
++    assert Q.vel(A) == r.dt(A)
++    assert Q.vel(A) == q.diff(Symbol('t'))*A.x + 2*q.diff(Symbol('t'))*A.y
++
++
++def test_point_vel_computed_from_position_chain_and_rotating_frame():
++    q = dynamicsymbols('q')
++    A = ReferenceFrame('A')
++    B = A.orientnew('B', 'Axis', (q, A.x))
++    P = Point('P')
++    P.set_vel(A, 0)
++    Q = Point('Q')
++    R = Point('R')
++    Q.set_pos(P, q*A.x)
++    R.set_pos(Q, 3*q*B.y)
++    assert Q.vel(A) == q.diff(dynamicsymbols._t)*A.x
++    assert R.vel(A) == Q.vel(A) + (3*q*B.y).dt(A)
++
++
++def test_point_vel_undefined_still_raises():
++    A = ReferenceFrame('A')
++    P = Point('P')
++    raises(ValueError, lambda: P.vel(A))

@@ -1,0 +1,35 @@
+diff --git a/sympy/core/tests/test_sympify.py b/sympy/core/tests/test_sympify.py
+index 55e7729..82f5eae 100644
+--- a/sympy/core/tests/test_sympify.py
++++ b/sympy/core/tests/test_sympify.py
+@@ -769,3 +769,30 @@ def test_issue_14706():
+     raises(SympifyError, lambda: sympify(numpy.array([1]), strict=True))
+     raises(SympifyError, lambda: sympify(z1, strict=True))
+     raises(SympifyError, lambda: sympify(z2, strict=True))
++
++
++def test_issue_20322_ceiling_floor_evaluate_consistency():
++    from sympy import ceiling, floor, Symbol, Rational
++    x = Symbol('x')
++    for s, f in (('ceiling', ceiling), ('floor', floor)):
++        expr = '4*%s(x/4 - 3/4)' % s
++        a = sympify(expr, evaluate=False).simplify()
++        b = sympify(expr, evaluate=True).simplify()
++        assert a == b
++        assert a == 4*f(x/4 - Rational(3, 4))
++
++
++def test_issue_20322_ceiling_floor_evaluate_false_arg():
++    from sympy import ceiling, floor, Symbol, Rational
++    x = Symbol('x')
++    assert sympify('ceiling(x - 3/4)', evaluate=False) == ceiling(x - Rational(3, 4))
++    assert sympify('floor(x - 3/4)', evaluate=False) == floor(x - Rational(3, 4))
++    assert sympify('ceiling(x/4 - 3/4)', evaluate=False) == \
++        sympify('ceiling(x/4 - 3/4)', evaluate=True)
++
++
++def test_issue_20322_evaluate_true_unchanged():
++    from sympy import ceiling, Symbol, Rational
++    x = Symbol('x')
++    assert sympify('4*ceiling(x/4 - 3/4)') == 4*ceiling(x/4 - Rational(3, 4))
++    assert sympify('ceiling(x + 1)') == ceiling(x) + 1

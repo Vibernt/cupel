@@ -1,0 +1,37 @@
+diff --git a/tests/config/test_config.py b/tests/config/test_config.py
+index fefdb22..315f2d3 100644
+--- a/tests/config/test_config.py
++++ b/tests/config/test_config.py
+@@ -65,7 +65,7 @@ def test_unknown_message_id(capsys: CaptureFixture) -> None:
+ 
+ def test_unknown_option_name(capsys: CaptureFixture) -> None:
+     """Check that we correctly raise a message on an unknown option."""
+-    with pytest.raises(_UnrecognizedOptionError):
++    with pytest.raises(SystemExit):
+         Run([str(EMPTY_MODULE), "--unknown-option=yes"], exit=False)
+     output = capsys.readouterr()
+     assert "E0015: Unrecognized option found: unknown-option=yes" in output.out
+@@ -73,10 +73,22 @@ def test_unknown_option_name(capsys: CaptureFixture) -> None:
+ 
+ def test_unknown_short_option_name(capsys: CaptureFixture) -> None:
+     """Check that we correctly raise a message on an unknown short option."""
+-    with pytest.raises(_UnrecognizedOptionError):
++    with pytest.raises(SystemExit):
++        Run([str(EMPTY_MODULE), "-Q"], exit=False)
++    output = capsys.readouterr()
++    assert "E0015: Unrecognized option found: Q" in output.out
++
++
++def test_unknown_option_no_traceback(capsys: CaptureFixture) -> None:
++    """Unknown options exit with a usage error instead of a traceback."""
++    with pytest.raises(SystemExit) as ex:
+         Run([str(EMPTY_MODULE), "-Q"], exit=False)
++    assert not isinstance(ex.value, _UnrecognizedOptionError)
++    assert ex.value.code == 32
+     output = capsys.readouterr()
+     assert "E0015: Unrecognized option found: Q" in output.out
++    assert "usage: pylint" in output.err
++    assert "unrecognized arguments: -Q" in output.err
+ 
+ 
+ def test_unknown_confidence(capsys: CaptureFixture) -> None:

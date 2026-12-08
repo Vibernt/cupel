@@ -1,0 +1,23 @@
+diff --git a/sympy/physics/units/tests/test_quantities.py b/sympy/physics/units/tests/test_quantities.py
+index fe8a845..62dc57d 100644
+--- a/sympy/physics/units/tests/test_quantities.py
++++ b/sympy/physics/units/tests/test_quantities.py
+@@ -480,3 +480,18 @@ def test_deprecated_quantity_methods():
+         step.set_scale_factor(2*meter)
+         assert convert_to(step, centimeter) == 200*centimeter
+         assert convert_to(1000*step/second, kilometer/second) == 2*kilometer/second
++
++
++def test_issue_20442_convert_to_orthogonal_units():
++    from sympy.physics.units import joule
++    # joule*second must not be collapsed into a power of joule
++    assert convert_to(joule*second, joule) == joule*second
++    assert convert_to(joule*second, joule*second) == joule*second
++    assert convert_to(joule*second, kg*m**2/s) == kg*m**2/s
++    assert convert_to(joule*second, minute) == joule*minute/60
++
++
++def test_convert_to_valid_still_works():
++    from sympy.physics.units import joule
++    assert convert_to(joule, kg*m**2/s**2) == kg*m**2/s**2
++    assert convert_to(joule, joule) == joule

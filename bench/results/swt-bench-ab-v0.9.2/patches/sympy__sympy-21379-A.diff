@@ -1,0 +1,43 @@
+diff --git a/sympy/core/tests/test_subs.py b/sympy/core/tests/test_subs.py
+index 8a3d81d..9c17760 100644
+--- a/sympy/core/tests/test_subs.py
++++ b/sympy/core/tests/test_subs.py
+@@ -862,3 +862,38 @@ def test_issue_19558():
+ 
+     assert e.subs(x, oo) == AccumBounds(-oo, oo)
+     assert (sin(x) + cos(x)).subs(x, oo) == AccumBounds(-2, 2)
++
++
++def _piecewise_hyper_expr(f, real, outer=exp):
++    from sympy import Piecewise
++    x, y, z = symbols('x y z', real=real)
++    return outer(f(Piecewise((x, y > x), (y, True))/z))
++
++
++def test_issue_21379_subs_piecewise_hyperbolic_real():
++    from sympy import cosh, tanh, sinh
++    from sympy.core.cache import clear_cache
++    for f in (cosh, tanh, sinh):
++        clear_cache()
++        e = _piecewise_hyper_expr(f, True)
++        # must not raise PolynomialError
++        r = e.subs({1: 1.0})
++        assert r.has(Float)
++
++
++def test_issue_21379_subs_piecewise_hyperbolic_cosh_other_outer():
++    from sympy import cosh, sin, log
++    from sympy.core.cache import clear_cache
++    for outer in (exp, sin, log):
++        clear_cache()
++        e = _piecewise_hyper_expr(cosh, True, outer)
++        assert e.subs({1: 1.0}).has(Float)
++
++
++def test_issue_21379_subs_piecewise_hyperbolic_nonreal():
++    from sympy import cosh, tanh, sinh
++    from sympy.core.cache import clear_cache
++    for f in (sinh, cosh, tanh):
++        clear_cache()
++        e = _piecewise_hyper_expr(f, False)
++        assert e.subs({1: 1.0}).has(Float)

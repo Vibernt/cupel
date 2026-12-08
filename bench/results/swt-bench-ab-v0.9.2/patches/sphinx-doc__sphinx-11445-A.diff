@@ -1,0 +1,79 @@
+diff --git a/tests/roots/test-prolog-domain-heading/conf.py b/tests/roots/test-prolog-domain-heading/conf.py
+new file mode 100644
+index 0000000..c758ac3
+--- /dev/null
++++ b/tests/roots/test-prolog-domain-heading/conf.py
+@@ -0,0 +1 @@
++rst_prolog = '.. |psf| replace:: Python Software Foundation'
+diff --git a/tests/roots/test-prolog-domain-heading/index.rst b/tests/roots/test-prolog-domain-heading/index.rst
+new file mode 100644
+index 0000000..9dfdb54
+--- /dev/null
++++ b/tests/roots/test-prolog-domain-heading/index.rst
+@@ -0,0 +1,6 @@
++Welcome
++=======
++
++.. toctree::
++
++   mypackage
+diff --git a/tests/roots/test-prolog-domain-heading/mypackage.rst b/tests/roots/test-prolog-domain-heading/mypackage.rst
+new file mode 100644
+index 0000000..0745604
+--- /dev/null
++++ b/tests/roots/test-prolog-domain-heading/mypackage.rst
+@@ -0,0 +1,7 @@
++:mod:`mypackage2`
++=================
++
++Content
++
++Subheading
++----------
+diff --git a/tests/test_markup.py b/tests/test_markup.py
+index 01e3dd8..876a62b 100644
+--- a/tests/test_markup.py
++++ b/tests/test_markup.py
+@@ -616,3 +616,16 @@ def test_default_role2(app, status, warning):
+     assert_node(doctree[0][1], nodes.paragraph)
+     assert_node(doctree[0][1][0], nodes.inline, classes=["guilabel"])
+     assert_node(doctree[0][1][1], nodes.Text)
++
++
++@pytest.mark.sphinx('dummy', testroot='prolog-domain-heading')
++def test_rst_prolog_with_domain_role_heading(app, status, warning):
++    app.builder.build_all()
++    doctree = app.env.get_doctree('mypackage')
++    sections = list(doctree.findall(nodes.section))
++    assert len(sections) == 2
++    assert_node(sections[0][0], nodes.title)
++    assert sections[0][0].astext() == 'mypackage2'
++    assert 'mypackage2' in app.env.titles['mypackage'].astext()
++    assert app.env.titles['mypackage'].astext() == 'mypackage2'
++    assert sections[1][0].astext() == 'Subheading'
+diff --git a/tests/test_util_rst.py b/tests/test_util_rst.py
+index 40a2ee6..fae6eb5 100644
+--- a/tests/test_util_rst.py
++++ b/tests/test_util_rst.py
+@@ -107,3 +107,21 @@ def test_heading():
+         'русский язык\n'
+         '======================='
+     )
++
++
++def test_prepend_prolog_with_domain_role_heading(app):
++    prolog = 'this is rst_prolog\nhello reST!'
++    content = StringList([':mod:`mypackage2`',
++                          '=================',
++                          '',
++                          'Content'],
++                         'dummy.rst')
++    prepend_prolog(content, prolog)
++
++    assert list(content.xitems()) == [('<rst_prolog>', 0, 'this is rst_prolog'),
++                                      ('<rst_prolog>', 1, 'hello reST!'),
++                                      ('<generated>', 0, ''),
++                                      ('dummy.rst', 0, ':mod:`mypackage2`'),
++                                      ('dummy.rst', 1, '================='),
++                                      ('dummy.rst', 2, ''),
++                                      ('dummy.rst', 3, 'Content')]

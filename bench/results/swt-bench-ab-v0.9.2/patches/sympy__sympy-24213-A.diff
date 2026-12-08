@@ -1,0 +1,44 @@
+diff --git a/sympy/physics/units/tests/test_quantities.py b/sympy/physics/units/tests/test_quantities.py
+index c1830ba..e4cae11 100644
+--- a/sympy/physics/units/tests/test_quantities.py
++++ b/sympy/physics/units/tests/test_quantities.py
+@@ -591,3 +591,39 @@ def test_physics_constant():
+ 
+     assert not meter.is_physical_constant
+     assert not joule.is_physical_constant
++
++
++def test_issue_24211_equivalent_dimensions_in_addition():
++    from sympy.physics.units import velocity, acceleration
++    v1 = Quantity('v1_24211')
++    SI.set_quantity_dimension(v1, velocity)
++    SI.set_quantity_scale_factor(v1, 2 * meter / second)
++
++    a1 = Quantity('a1_24211')
++    SI.set_quantity_dimension(a1, acceleration)
++    SI.set_quantity_scale_factor(a1, -9 * meter / second**2)
++
++    t1 = Quantity('t1_24211')
++    SI.set_quantity_dimension(t1, time)
++    SI.set_quantity_scale_factor(t1, 5 * second)
++
++    expr1 = a1*t1 + v1
++    factor, dim = SI._collect_factor_and_dimension(expr1)
++    assert factor == -43
++    assert SI.get_dimension_system().get_dimensional_dependencies(dim) == \
++        SI.get_dimension_system().get_dimensional_dependencies(velocity)
++
++    # order of the addends should not matter
++    factor, dim = SI._collect_factor_and_dimension(v1 + a1*t1)
++    assert factor == -43
++
++
++def test_addition_of_incompatible_dimensions_still_raises():
++    from sympy.physics.units import velocity, acceleration
++    v = Quantity('v_24211b')
++    SI.set_quantity_dimension(v, velocity)
++    SI.set_quantity_scale_factor(v, 2 * meter / second)
++    a = Quantity('a_24211b')
++    SI.set_quantity_dimension(a, acceleration)
++    SI.set_quantity_scale_factor(a, 3 * meter / second**2)
++    raises(ValueError, lambda: SI._collect_factor_and_dimension(v + a))

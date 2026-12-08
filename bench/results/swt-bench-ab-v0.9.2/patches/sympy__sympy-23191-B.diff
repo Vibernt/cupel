@@ -1,0 +1,67 @@
+diff --git a/sympy/printing/pretty/tests/test_pretty_vector_basis.py b/sympy/printing/pretty/tests/test_pretty_vector_basis.py
+new file mode 100644
+index 0000000..0fa245a
+--- /dev/null
++++ b/sympy/printing/pretty/tests/test_pretty_vector_basis.py
+@@ -0,0 +1,61 @@
++from sympy.core.numbers import pi
++from sympy.core.symbol import symbols
++from sympy.functions.elementary.trigonometric import cos, sin
++from sympy.integrals.integrals import Integral
++from sympy.printing.pretty import pretty
++from sympy.vector import CoordSys3D
++
++C = CoordSys3D("C")
++t = symbols("t")
++a = symbols("a")
++RPAREN = {'\N{RIGHT PARENTHESIS UPPER HOOK}', '\N{RIGHT PARENTHESIS LOWER HOOK}',
++          '\N{RIGHT PARENTHESIS EXTENSION}'}
++
++
++def _check(expr, label):
++    out = pretty(expr, use_unicode=True)
++    assert out.count(label) == 1
++    lines = out.split('\n')
++    hit = [l for l in lines if label in l]
++    assert len(hit) == 1
++    line = hit[0].rstrip()
++    # the basis vector must follow the closing parenthesis, at the end of line
++    assert line.endswith(label)
++    assert line[:-len(label)].rstrip()[-1] in RPAREN
++    # no other line has anything after the closing parenthesis column
++    return out, lines.index(hit[0]), lines
++
++
++def test_issue_23191_fraction_with_function_args():
++    e = (2*sin(C.y/10**3)*cos(10**5*t)/10**4)*C.i
++    out, idx, lines = _check(e, 'i_C')
++    assert 'i_C⋅' not in out
++    assert 'i_C' not in lines[0]
++
++
++def test_issue_23191_integral_fraction():
++    e = (1/(4*pi*a))*Integral(cos(C.y)*cos(t), t)*C.k
++    out, idx, lines = _check(e, 'k_C')
++    assert 'k_C⋅' not in out
++
++
++def test_issue_23191_vector_on_middle_line():
++    e = (2*sin(C.y/10**3)*cos(10**5*t)/10**4)*C.i
++    out, idx, lines = _check(e, 'i_C')
++    # vector is on the fraction bar line
++    assert '─' in lines[idx]
++
++
++def test_fraction_scalar_vector_guard():
++    e = (-sin(t)*cos(C.y)/(2*pi))*C.k
++    out, idx, lines = _check(e, 'k_C')
++    assert out == ("⎛-sin(t)⋅cos(y_C) ⎞    \n"
++                   "⎜─────────────────⎟ k_C\n"
++                   "⎝       2⋅π       ⎠    ")
++
++
++def test_simple_vectors_guard():
++    assert pretty(C.i, use_unicode=True) == 'i_C'
++    assert pretty(-C.j, use_unicode=True) == '(-1) j_C'
++    assert pretty(3*C.x*C.k, use_unicode=True) == '(3⋅x_C) k_C'
++    assert pretty(C.i + C.j, use_unicode=True) == 'i_C + j_C'

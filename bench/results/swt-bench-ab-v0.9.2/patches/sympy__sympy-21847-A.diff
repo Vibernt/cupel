@@ -1,0 +1,26 @@
+diff --git a/sympy/polys/tests/test_monomials.py b/sympy/polys/tests/test_monomials.py
+index 482cbee..2bafb45 100644
+--- a/sympy/polys/tests/test_monomials.py
++++ b/sympy/polys/tests/test_monomials.py
+@@ -252,3 +252,21 @@ def test_Monomial():
+     raises(ValueError, lambda: m**-1)
+     raises(TypeError, lambda: m.gcd(3))
+     raises(TypeError, lambda: m.lcm(3))
++
++
++def test_itermonomials_min_degree_total_degree():
++    # issue: min_degrees was checked per-variable instead of by total degree
++    x1, x2, x3 = symbols('x1:4')
++    states = [x1, x2, x3]
++    assert set(itermonomials(states, 3, min_degrees=3)) == {
++        x1**3, x2**3, x3**3,
++        x1**2*x2, x1**2*x3, x2**2*x1, x2**2*x3, x3**2*x1, x3**2*x2,
++        x1*x2*x3}
++    assert set(itermonomials([x, y], 2, 2)) == {x**2, x*y, y**2}
++    assert set(itermonomials([x, y], 3, 2)) == {
++        x**2, x*y, y**2, x**3, x**2*y, x*y**2, y**3}
++    # max > min, count check
++    assert len(list(itermonomials(states, 4, 3))) == 10 + 15
++    assert set(itermonomials(states, 2, 0)) == set(itermonomials(states, 2))
++    assert set(itermonomials([x], 3, 2)) == {x**2, x**3}
++    assert set(itermonomials([x, y], 1, 2)) == set()

@@ -1,0 +1,40 @@
+diff --git a/sympy/printing/pretty/tests/test_pretty.py b/sympy/printing/pretty/tests/test_pretty.py
+index 239c2f4..5f9d869 100644
+--- a/sympy/printing/pretty/tests/test_pretty.py
++++ b/sympy/printing/pretty/tests/test_pretty.py
+@@ -7745,3 +7745,35 @@ def test_deprecated_prettyForm():
+ 
+     with warns_deprecated_sympy():
+         assert p.unicode == p.s == 's'
++
++
++def test_issue_23191_vector_pretty_baseline():
++    from sympy.vector import CoordSys3D
++    C = CoordSys3D("C")
++    assert upretty(C.i) == 'i_C'
++    assert upretty(x*C.i) == '(x) i_C'
++
++
++def test_issue_23191_vector_fraction_scalar():
++    from sympy.vector import CoordSys3D
++    C = CoordSys3D("C")
++    ten = symbols("10", positive=True)
++    t = symbols("t")
++    Bx = 2*ten**(-4)*cos(ten**5*t)*sin(ten**(-3)*C.y)
++    lines = upretty(Bx*C.i).split('\n')
++    # unit vector must follow the closing parenthesis, not sit inside the
++    # scalar's first line
++    assert sum(l.count('i_C') for l in lines) == 1
++    line = [l for l in lines if 'i_C' in l][0]
++    assert line.rstrip().endswith('⎟ i_C')
++    assert lines[0].rstrip().endswith('⎞')
++
++
++def test_issue_23191_vector_integral_scalar():
++    from sympy.vector import CoordSys3D
++    C = CoordSys3D("C")
++    t = symbols("t")
++    lines = upretty(Integral(cos(t)*C.y, t)/(4*pi)*C.k).split('\n')
++    assert sum(l.count('k_C') for l in lines) == 1
++    line = [l for l in lines if 'k_C' in l][0]
++    assert line.rstrip().endswith('⎟ k_C')

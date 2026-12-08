@@ -1,0 +1,42 @@
+diff --git a/sympy/core/tests/test_subs.py b/sympy/core/tests/test_subs.py
+index 8a3d81d..a1d3ef6 100644
+--- a/sympy/core/tests/test_subs.py
++++ b/sympy/core/tests/test_subs.py
+@@ -862,3 +862,37 @@ def test_issue_19558():
+ 
+     assert e.subs(x, oo) == AccumBounds(-oo, oo)
+     assert (sin(x) + cos(x)).subs(x, oo) == AccumBounds(-2, 2)
++
++
++def _fresh_piecewise_subs(fn, real=True, div=True):
++    from sympy.core.cache import clear_cache
++    from sympy import Symbol, Piecewise, exp
++    clear_cache()
++    kw = {'real': True} if real else {}
++    xx, yy = Symbol('x', **kw), Symbol('y', **kw)
++    zz = Symbol('z')
++    arg = Piecewise((xx, yy > xx), (yy, True))
++    if div:
++        arg = arg/zz
++    expr = exp(fn(arg))
++    return expr, expr.subs({1: 1.0})
++
++
++def test_issue_21379_piecewise_hyperbolic_subs():
++    from sympy import cosh, tanh, sinh
++    for fn in (sinh, cosh, tanh):
++        expr, res = _fresh_piecewise_subs(fn)
++        assert res.has(fn)
++
++
++def test_issue_21379_nonreal_and_nodiv():
++    from sympy import cosh, tanh, sinh
++    for fn in (sinh, cosh, tanh):
++        _fresh_piecewise_subs(fn, real=False)
++        _fresh_piecewise_subs(fn, div=False)
++
++
++def test_issue_21379_repeat_call():
++    from sympy import cosh
++    expr, res = _fresh_piecewise_subs(cosh)
++    assert expr.subs({1: 1.0}) == res

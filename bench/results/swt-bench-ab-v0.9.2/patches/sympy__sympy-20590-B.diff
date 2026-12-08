@@ -1,0 +1,33 @@
+diff --git a/sympy/core/tests/test_symbol.py b/sympy/core/tests/test_symbol.py
+index a07a1d2..e3b361d 100644
+--- a/sympy/core/tests/test_symbol.py
++++ b/sympy/core/tests/test_symbol.py
+@@ -387,3 +387,28 @@ def test_disambiguate():
+     assert disambiguate(*t7) == (y*y_1, y_1)
+     assert disambiguate(Dummy('x_1'), Dummy('x_1')
+         ) == (x_1, Symbol('x_1_1'))
++
++
++def test_symbol_no_instance_dict():
++    # issue 20590: Symbol instances must not have __dict__
++    import pytest
++    s = Symbol('s')
++    assert s.__slots__ == ('name',)
++    assert not hasattr(s, '__dict__')
++    with pytest.raises(AttributeError):
++        s.__dict__
++    with pytest.raises(AttributeError):
++        s.foo = 1
++
++
++def test_atoms_no_instance_dict():
++    from sympy import Integer, Dummy, Wild, Basic
++    x = Symbol('x')
++    for obj in (Dummy('d'), Wild('w'), Integer(2), x + 1, Basic()):
++        assert not hasattr(obj, '__dict__'), type(obj)
++
++
++def test_printable_has_slots():
++    from sympy.printing.defaults import Printable
++    assert '__slots__' in Printable.__dict__
++    assert Printable.__slots__ == ()

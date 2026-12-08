@@ -1,0 +1,35 @@
+diff --git a/sympy/simplify/tests/test_cse.py b/sympy/simplify/tests/test_cse.py
+index eb9cc23..1588231 100644
+--- a/sympy/simplify/tests/test_cse.py
++++ b/sympy/simplify/tests/test_cse.py
+@@ -599,3 +599,30 @@ def test_issue_18991():
+ def test_unevaluated_Mul():
+     m = [Mul(1, 2, evaluate=False)]
+     assert cse(m) == ([], m)
++
++
++def test_cse_MatrixSymbol_indexing_no_copy():
++    # issue 22840: indexing a MatrixSymbol must not copy the whole matrix
++    from sympy.matrices.expressions.matexpr import MatrixElement
++    a = MatrixSymbol("a", 4, 4)
++    b = MatrixSymbol("b", 4, 4)
++    e = Matrix(4, 4, lambda i, j: sum(a[i, k]*b[k, j] for k in range(4)))
++    subs, red = cse(e)
++    for sym, val in subs:
++        assert val != a and val != b
++        assert not isinstance(val, MatrixSymbol)
++    elems = [v for _, v in subs if isinstance(v, MatrixElement)]
++    assert all(v.parent in (a, b) for v in elems)
++    assert len(subs) == 32
++    assert len(elems) == 32
++
++
++def test_cse_MatrixSymbol_element_simple():
++    a = MatrixSymbol("a", 2, 2)
++    subs, red = cse(a[0, 0]*a[1, 1] + a[0, 0]*a[1, 0])
++    for _, v in subs:
++        assert v != a
++    # the symbol a itself is never replaced
++    assert all(a not in [v] for _, v in subs)
++    assert len(subs) == 1
++    assert subs[0][1] == a[0, 0]

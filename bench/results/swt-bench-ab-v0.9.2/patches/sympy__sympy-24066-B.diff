@@ -1,0 +1,43 @@
+diff --git a/sympy/physics/units/tests/test_quantities.py b/sympy/physics/units/tests/test_quantities.py
+index 25a68c7..8d0834b 100644
+--- a/sympy/physics/units/tests/test_quantities.py
++++ b/sympy/physics/units/tests/test_quantities.py
+@@ -570,3 +570,38 @@ def test_physics_constant():
+ 
+     assert not meter.is_physical_constant
+     assert not joule.is_physical_constant
++
++
++def test_issue_24066_exp_dimensionless_argument():
++    from sympy.physics import units
++    from sympy.physics.units.systems.si import SI
++    expr = units.second / (units.ohm * units.farad)
++    dim = SI._collect_factor_and_dimension(expr)[1]
++    assert SI.get_dimension_system().is_dimensionless(dim)
++
++    factor, dim = SI._collect_factor_and_dimension(100 + exp(expr))
++    assert dim == Dimension(1)
++    assert factor == 100 + exp(SI._collect_factor_and_dimension(expr)[0])
++
++
++def test_issue_24066_exp_dimensionless_alone():
++    from sympy.physics import units
++    from sympy.physics.units.systems.si import SI
++    expr = units.second / (units.ohm * units.farad)
++    f, d = SI._collect_factor_and_dimension(exp(expr))
++    assert d == Dimension(1)
++
++
++def test_issue_24066_exp_dimensional_still_raises():
++    from sympy.physics import units
++    from sympy.physics.units.systems.si import SI
++    raises(ValueError, lambda: SI._collect_factor_and_dimension(
++        100 + exp(units.second)))
++
++
++def test_issue_24066_exp_plain_number():
++    from sympy.physics import units
++    from sympy.physics.units.systems.si import SI
++    f, d = SI._collect_factor_and_dimension(exp(S(2)))
++    assert d == Dimension(1)
++    assert f == exp(2)

@@ -1,0 +1,31 @@
+diff --git a/sympy/tensor/array/tests/test_ndim_array.py b/sympy/tensor/array/tests/test_ndim_array.py
+index f0732fd..5e8f538 100644
+--- a/sympy/tensor/array/tests/test_ndim_array.py
++++ b/sympy/tensor/array/tests/test_ndim_array.py
+@@ -50,3 +50,26 @@ def test_issue_20222():
+     A = Array([[1, 2], [3, 4]])
+     B = Matrix([[1,2],[3,4]])
+     raises(TypeError, lambda: A - B)
++
++
++def test_empty_array_creation():
++    from sympy.tensor.array import (
++        ImmutableDenseNDimArray as ID, MutableDenseNDimArray as MD,
++        ImmutableSparseNDimArray as IS, MutableSparseNDimArray as MS)
++    for cls in (Array, ID, MD, IS, MS):
++        a = cls([])
++        assert a.shape == (0,)
++        assert len(a) == 0
++        assert a.rank() == 1
++        assert a.tolist() == []
++
++
++def test_empty_array_matches_explicit_shape():
++    assert Array([]) == Array([], (0,))
++    assert Array([]).shape == Array([], (0,)).shape
++
++
++def test_nonempty_array_shape_unchanged():
++    assert Array([1, 2]).shape == (2,)
++    assert Array([[1, 2], [3, 4]]).shape == (2, 2)
++    assert Array([], (0,)).shape == (0,)

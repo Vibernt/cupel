@@ -1,0 +1,24 @@
+diff --git a/sympy/parsing/tests/test_mathematica.py b/sympy/parsing/tests/test_mathematica.py
+index f89b532..af9145b 100644
+--- a/sympy/parsing/tests/test_mathematica.py
++++ b/sympy/parsing/tests/test_mathematica.py
+@@ -273,3 +273,19 @@ def test_parser_mathematica_exp_alt():
+     assert convert_chain3(full_form1) == sin(x*y)
+     assert convert_chain3(full_form2) == x*y + z
+     assert convert_chain3(full_form3) == sin(x*(y + z)*w**n)
++
++
++def test_parse_mathematica_unicode_symbols():
++    from sympy import Symbol
++    lam = Symbol('λ')
++    assert parse_mathematica('λ') == lam
++    assert parse_mathematica('λ + 1') == lam + 1
++    assert parse_mathematica('2λ') == 2*lam
++    assert parse_mathematica('α + β') == Symbol('α') + Symbol('β')
++    assert parse_mathematica('Sin[λ]') == sin(lam)
++    assert parse_mathematica('f[λ]') == Function('f')(lam)
++
++
++def test_parse_mathematica_ascii_symbols_unchanged():
++    assert parse_mathematica('x1 + y') == sympify('x1 + y')
++    assert parse_mathematica('Sin[x]') == sin(x)

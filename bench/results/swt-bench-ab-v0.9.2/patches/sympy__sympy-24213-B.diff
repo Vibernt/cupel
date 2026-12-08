@@ -1,0 +1,45 @@
+diff --git a/sympy/physics/units/tests/test_quantities.py b/sympy/physics/units/tests/test_quantities.py
+index c1830ba..253000b 100644
+--- a/sympy/physics/units/tests/test_quantities.py
++++ b/sympy/physics/units/tests/test_quantities.py
+@@ -377,6 +377,40 @@ def test_factor_and_dimension():
+         assert (3000, Dimension(1)) == Quantity._collect_factor_and_dimension(3000)
+ 
+ 
++def _mk(name, dim, scale):
++    q = Quantity(name)
++    SI.set_quantity_dimension(q, dim)
++    SI.set_quantity_scale_factor(q, scale)
++    return q
++
++
++def test_issue_24211_equivalent_dimensions_in_add():
++    from sympy.physics.units import velocity, acceleration, time as time_dim
++    v1 = _mk('v1_24211', velocity, 2*meter/second)
++    a1 = _mk('a1_24211', acceleration, -Rational(49, 5)*meter/second**2)
++    t1 = _mk('t1_24211', time_dim, 5*second)
++    factor, dim = SI._collect_factor_and_dimension(a1*t1 + v1)
++    assert factor == -47
++    assert SI.get_dimension_system().get_dimensional_dependencies(dim) == \
++        SI.get_dimension_system().get_dimensional_dependencies(velocity)
++    # order reversed
++    factor, dim = SI._collect_factor_and_dimension(v1 + a1*t1)
++    assert factor == -47
++    assert dim == velocity
++    # subtraction
++    factor, dim = SI._collect_factor_and_dimension(v1 - a1*t1)
++    assert factor == 51
++
++
++def test_issue_24211_add_incompatible_still_raises():
++    from sympy.physics.units import velocity, acceleration
++    v1 = _mk('v2_24211', velocity, 2*meter/second)
++    a1 = _mk('a2_24211', acceleration, 3*meter/second**2)
++    raises(ValueError, lambda: SI._collect_factor_and_dimension(v1 + a1))
++    raises(ValueError, lambda: SI._collect_factor_and_dimension(v1 + 1))
++
++
++
+ @XFAIL
+ def test_factor_and_dimension_with_Abs():
+     with warns_deprecated_sympy():

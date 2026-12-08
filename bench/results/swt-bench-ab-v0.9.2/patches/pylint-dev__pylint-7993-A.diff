@@ -1,0 +1,35 @@
+diff --git a/tests/reporters/unittest_reporting.py b/tests/reporters/unittest_reporting.py
+index 37f3e5f..4ed6ec5 100644
+--- a/tests/reporters/unittest_reporting.py
++++ b/tests/reporters/unittest_reporting.py
+@@ -385,3 +385,30 @@ def test_display_results_is_renamed() -> None:
+         # pylint: disable=no-member
+         reporter.display_results()  # type: ignore[attr-defined]
+     assert "no attribute 'display_results'" in str(exc)
++
++
++def test_template_option_with_custom_braces(linter) -> None:
++    """Escaped braces in the msg-template must be output literally, without warning."""
++    output = StringIO()
++    linter.reporter.out = output
++    linter.config.msg_template = '{{ "Category": "{category}" }}'
++    linter.open()
++    with warnings.catch_warnings():
++        warnings.simplefilter("error")
++        linter.set_current_module("my_mod")
++    linter.add_message("C0301", line=1, args=(1, 2))
++    out_lines = output.getvalue().split("\n")
++    assert out_lines[1] == '{ "Category": "convention" }'
++
++
++def test_template_option_with_escaped_braces_and_format_spec(linter) -> None:
++    output = StringIO()
++    linter.reporter.out = output
++    linter.config.msg_template = "{{{line:03d}}}"
++    linter.open()
++    with warnings.catch_warnings():
++        warnings.simplefilter("error")
++        linter.set_current_module("my_mod")
++    linter.add_message("C0301", line=1, args=(1, 2))
++    out_lines = output.getvalue().split("\n")
++    assert out_lines[1] == "{001}"

@@ -1,0 +1,36 @@
+diff --git a/sympy/core/tests/test_symbol.py b/sympy/core/tests/test_symbol.py
+index a07a1d2..4c3ef84 100644
+--- a/sympy/core/tests/test_symbol.py
++++ b/sympy/core/tests/test_symbol.py
+@@ -387,3 +387,31 @@ def test_disambiguate():
+     assert disambiguate(*t7) == (y*y_1, y_1)
+     assert disambiguate(Dummy('x_1'), Dummy('x_1')
+         ) == (x_1, Symbol('x_1_1'))
++
++
++def test_symbol_no_dict():
++    from sympy import Wild
++    from sympy.core.basic import Basic
++    for obj in (Symbol('s'), Dummy('d'), Wild('w')):
++        assert not hasattr(obj, '__dict__')
++        raises(AttributeError, lambda: obj.__dict__)
++        raises(AttributeError, lambda: setattr(obj, 'foo', 1))
++
++
++def test_symbol_slots():
++    assert Symbol('s').__slots__ == ('name',)
++    assert Symbol('s').name == 's'
++
++
++def test_basic_no_dict():
++    from sympy import Integer
++    assert not hasattr(Integer(1), '__dict__')
++    assert not hasattr(Symbol('x') + 1, '__dict__')
++
++
++def test_no_class_in_mro_missing_slots():
++    from sympy.core.basic import Basic
++    for cls in Symbol.__mro__:
++        if cls is object:
++            continue
++        assert '__slots__' in cls.__dict__, cls

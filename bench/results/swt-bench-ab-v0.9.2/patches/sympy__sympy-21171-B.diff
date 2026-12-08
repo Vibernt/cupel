@@ -1,0 +1,27 @@
+diff --git a/sympy/printing/tests/test_latex.py b/sympy/printing/tests/test_latex.py
+index 84227a1..304609c 100644
+--- a/sympy/printing/tests/test_latex.py
++++ b/sympy/printing/tests/test_latex.py
+@@ -215,6 +215,22 @@ def test_latex_SingularityFunction():
+         r"{\left\langle x - 4 \right\rangle}^{-1}"
+ 
+ 
++def test_latex_SingularityFunction_power():
++    sf = SingularityFunction(x, 4, 5)
++    assert latex(sf**2) == \
++        r"\left({\left\langle x - 4 \right\rangle}^{5}\right)^{2}"
++    assert latex(SingularityFunction(x, a, n)**3) == \
++        r"\left({\left\langle - a + x \right\rangle}^{n}\right)^{3}"
++    assert latex(1/SingularityFunction(x, 4, 5)**2) == \
++        r"\frac{1}{\left({\left\langle x - 4 \right\rangle}^{5}\right)^{2}}"
++
++
++def test_latex_SingularityFunction_in_expr():
++    sf = SingularityFunction(x, 4, 5)
++    assert latex(a*sf**2 + 1) == \
++        r"a \left({\left\langle x - 4 \right\rangle}^{5}\right)^{2} + 1"
++
++
+ def test_latex_cycle():
+     assert latex(Cycle(1, 2, 4)) == r"\left( 1\; 2\; 4\right)"
+     assert latex(Cycle(1, 2)(4, 5, 6)) == \

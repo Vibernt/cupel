@@ -1,0 +1,23 @@
+diff --git a/sympy/printing/tests/test_latex.py b/sympy/printing/tests/test_latex.py
+index 84227a1..0265762 100644
+--- a/sympy/printing/tests/test_latex.py
++++ b/sympy/printing/tests/test_latex.py
+@@ -215,6 +215,18 @@ def test_latex_SingularityFunction():
+         r"{\left\langle x - 4 \right\rangle}^{-1}"
+ 
+ 
++def test_latex_SingularityFunction_pow():
++    # issue: _print_SingularityFunction() got an unexpected keyword argument 'exp'
++    s = SingularityFunction(x, 4, 5)
++    res = latex(s**2)
++    assert r"\left\langle x - 4 \right\rangle" in res
++    assert res.endswith("^{2}") or res.endswith("^{2}}")
++    res = latex(1/SingularityFunction(x, a, n))
++    assert r"\left\langle - a + x \right\rangle" in res
++    res = latex(SingularityFunction(x, 4, 5)**n)
++    assert r"\left\langle x - 4 \right\rangle" in res
++
++
+ def test_latex_cycle():
+     assert latex(Cycle(1, 2, 4)) == r"\left( 1\; 2\; 4\right)"
+     assert latex(Cycle(1, 2)(4, 5, 6)) == \

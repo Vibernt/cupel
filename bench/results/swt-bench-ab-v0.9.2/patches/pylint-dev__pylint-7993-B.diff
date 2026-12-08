@@ -1,0 +1,48 @@
+diff --git a/tests/reporters/unittest_reporting.py b/tests/reporters/unittest_reporting.py
+index 37f3e5f..9e37508 100644
+--- a/tests/reporters/unittest_reporting.py
++++ b/tests/reporters/unittest_reporting.py
+@@ -113,6 +113,43 @@ def test_template_option_non_existing(linter) -> None:
+     assert out_lines[2] == "my_mod:2::()"
+ 
+ 
++def test_template_option_with_escaped_braces(linter) -> None:
++    """Escaped braces ({{ and }}) must be output literally, with no warning."""
++    output = StringIO()
++    linter.reporter.out = output
++    linter.config.msg_template = '{{ "Category": "{category}" }}'
++    linter.open()
++    with warnings.catch_warnings():
++        warnings.simplefilter("error")
++        linter.set_current_module("my_mod")
++        linter.add_message("C0301", line=1, args=(1, 2))
++    out_lines = output.getvalue().split("\n")
++    assert out_lines[1] == '{ "Category": "convention" }'
++
++
++def test_template_option_escaped_braces_only(linter) -> None:
++    output = StringIO()
++    linter.reporter.out = output
++    linter.config.msg_template = "{{{msg_id}}} {{literal}}"
++    linter.open()
++    with warnings.catch_warnings():
++        warnings.simplefilter("error")
++        linter.set_current_module("my_mod")
++        linter.add_message("C0301", line=1, args=(1, 2))
++    assert output.getvalue().split("\n")[1] == "{C0301} {literal}"
++
++
++def test_template_option_escaped_braces_with_unknown_field(linter) -> None:
++    output = StringIO()
++    linter.reporter.out = output
++    linter.config.msg_template = "{{ {unknown} {line} }}"
++    linter.open()
++    with pytest.warns(UserWarning, match="'unknown'"):
++        linter.set_current_module("my_mod")
++    linter.add_message("C0301", line=1, args=(1, 2))
++    assert output.getvalue().split("\n")[1] == "{  1 }"
++
++
+ def test_deprecation_set_output(recwarn):
+     """TODO remove in 3.0."""
+     reporter = BaseReporter()

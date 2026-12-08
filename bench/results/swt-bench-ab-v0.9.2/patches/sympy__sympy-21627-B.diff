@@ -1,0 +1,25 @@
+diff --git a/sympy/functions/elementary/tests/test_hyperbolic.py b/sympy/functions/elementary/tests/test_hyperbolic.py
+index 24c2fae..33ece70 100644
+--- a/sympy/functions/elementary/tests/test_hyperbolic.py
++++ b/sympy/functions/elementary/tests/test_hyperbolic.py
+@@ -1151,3 +1151,20 @@ def test_sign_assumptions():
+     assert sech(p).is_positive is True
+     assert coth(n).is_negative is True
+     assert coth(p).is_positive is True
++
++
++def test_cosh_is_zero_recursion_21627():
++    from sympy import sympify
++    expr = sympify("cosh(acos(-i + acosh(-g + i)))")
++    assert expr.is_zero is None
++    g, i = symbols('g i')
++    assert cosh(acos(-i + acosh(-g + i))).is_zero is None
++
++
++def test_cosh_is_zero_basic():
++    x = Symbol('x')
++    assert cosh(x).is_zero is None
++    assert cosh(S.Zero).is_zero is False
++    assert cosh(I*pi/2).is_zero is True
++    assert cosh(acos(x)).is_zero is None
++    assert cosh(acosh(x)).is_zero is None

@@ -1,0 +1,30 @@
+diff --git a/tests/config/test_config.py b/tests/config/test_config.py
+index 47891ae..8067da6 100644
+--- a/tests/config/test_config.py
++++ b/tests/config/test_config.py
+@@ -126,3 +126,25 @@ def test_argument_separator(capsys: CaptureFixture) -> None:
+     Run(["--", str(EMPTY_MODULE)], exit=False)
+     output = capsys.readouterr()
+     assert not output.err
++
++
++def test_regex_error(capsys: CaptureFixture) -> None:
++    """Check that a regex unsupported by `re` (e.g. \\p{Han}) gives a clean error."""
++    with pytest.raises(SystemExit):
++        Run(
++            [str(EMPTY_MODULE), r"--function-rgx=[\p{Han}a-z_][\p{Han}a-z0-9_]{2,30}$"],
++            exit=False,
++        )
++    output = capsys.readouterr()
++    assert (
++        r"Error in provided regular expression: [\p{Han}a-z_][\p{Han}a-z0-9_]{2,30}$ beginning at index 1: bad escape \p"
++        in output.err
++    )
++    assert "Traceback" not in output.err
++
++
++def test_valid_regex_still_accepted() -> None:
++    """A valid regular expression must still be compiled and stored."""
++    r = Run([str(EMPTY_MODULE), r"--function-rgx=[a-z_][a-z0-9_]{2,30}$"], exit=False)
++    assert r.linter.config.function_rgx.match("good_name")
++    assert not r.linter.config.function_rgx.match("Bad")

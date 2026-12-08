@@ -1,0 +1,24 @@
+diff --git a/sympy/printing/pretty/tests/test_pretty.py b/sympy/printing/pretty/tests/test_pretty.py
+index d33795d..65baa9b 100644
+--- a/sympy/printing/pretty/tests/test_pretty.py
++++ b/sympy/printing/pretty/tests/test_pretty.py
+@@ -7250,3 +7250,19 @@ def test_diffgeom():
+     assert pretty(rect) == "rect"
+     b = BaseScalarField(rect, 0)
+     assert pretty(b) == "x"
++
++
++def test_issue_20639_pow_symbolic_reciprocal_exponent():
++    # pi**(1/E) must not be rendered as a root
++    for expr in (pi**(1/E), pi**(1/pi)):
++        for uni in (True, False):
++            s = pretty(expr) if not uni else upretty(expr)
++            assert '╲╱' not in s
++            assert '\\/' not in s and '___' not in s
++    assert '-1' in upretty(pi**(1/E))
++
++
++def test_issue_20639_numeric_roots_still_roots():
++    assert upretty(pi**Rational(1, 3)) == \
++        '3 ___\n╲╱ π '
++    assert upretty(sqrt(pi)) == '√π'

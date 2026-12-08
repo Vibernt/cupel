@@ -1,0 +1,29 @@
+diff --git a/sympy/physics/units/tests/test_prefixes.py b/sympy/physics/units/tests/test_prefixes.py
+index 8a7ae3a..ad9cb34 100644
+--- a/sympy/physics/units/tests/test_prefixes.py
++++ b/sympy/physics/units/tests/test_prefixes.py
+@@ -83,3 +83,24 @@ def test_bases():
+ def test_repr():
+     assert eval(repr(kilo)) == kilo
+     assert eval(repr(kibi)) == kibi
++
++
++def test_prefix_times_quantity_issue_24909():
++    from sympy.physics.units import milli, W, V, kilo as k, m as mtr, micro
++    assert milli*W != 1
++    assert milli*W == W*milli
++    assert milli*W == Rational(1, 1000)*W
++    assert milli*V == Rational(1, 1000)*V
++    assert k*mtr == 1000*mtr
++    assert micro*W == Rational(1, 10**6)*W
++    assert (milli*W).has(W)
++
++
++def test_prefix_times_prefix_still_simplifies():
++    from sympy.physics.units import milli, kilo as k, micro, mega
++    assert milli*k == 1
++    assert k*milli == 1
++    assert mega*micro == 1
++    assert k*k == PREFIXES["M"]
++    assert milli*milli == PREFIXES["mu"]
++    assert milli*PREFIXES["k"] == S.One

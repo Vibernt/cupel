@@ -1,0 +1,28 @@
+diff --git a/sympy/utilities/tests/test_lambdify.py b/sympy/utilities/tests/test_lambdify.py
+index 023c2fb..fbe5152 100644
+--- a/sympy/utilities/tests/test_lambdify.py
++++ b/sympy/utilities/tests/test_lambdify.py
+@@ -1570,3 +1570,23 @@ def assertAllClose(self, result, *, abstol=1e-15, reltol=1e-15):
+ def test_deprecated_set():
+     with warns_deprecated_sympy():
+         lambdify({x, y}, x + y)
++
++
++def test_single_element_tuple_issue_23224():
++    f = lambdify([], tuple([1]))
++    assert f() == (1,)
++    assert isinstance(f(), tuple)
++    assert inspect.getsource(f).replace(' ', '').endswith('return(1,)\n')
++
++
++def test_single_element_tuple_with_args():
++    x = symbols('x')
++    f = lambdify([x], (x + 1,))
++    assert f(2) == (3,)
++    assert isinstance(f(2), tuple)
++
++
++def test_multi_element_tuples_unchanged():
++    assert lambdify([], (1, 2))() == (1, 2)
++    assert lambdify([], ())() == ()
++    assert inspect.getsource(lambdify([], (1, 2))).replace(' ', '').endswith('return(1,2)\n')

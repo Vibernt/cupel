@@ -1,0 +1,32 @@
+diff --git a/sympy/simplify/tests/test_cse.py b/sympy/simplify/tests/test_cse.py
+index eb9cc23..bfeaa91 100644
+--- a/sympy/simplify/tests/test_cse.py
++++ b/sympy/simplify/tests/test_cse.py
+@@ -599,3 +599,27 @@ def test_issue_18991():
+ def test_unevaluated_Mul():
+     m = [Mul(1, 2, evaluate=False)]
+     assert cse(m) == ([], m)
++
++
++def test_issue_11225_cse_matrixsymbol_indexing():
++    # indexing a MatrixSymbol must not create copies of the whole matrix
++    a = MatrixSymbol("a", 4, 4)
++    b = MatrixSymbol("b", 4, 4)
++    e = Matrix(4, 4, lambda i, j: sum(a[i, k]*b[k, j] for k in range(4)))
++    subs, reduced = cse(e)
++    for sym, expr in subs:
++        assert expr != a
++        assert expr != b
++    assert not any(expr.is_Matrix or isinstance(expr, MatrixSymbol)
++                   for _, expr in subs)
++    # the result is still equivalent to the original expression
++    res = reduced[0].subs(dict(reversed(subs)))
++    assert res == e
++
++
++def test_cse_matrixsymbol_element_access_kept():
++    a = MatrixSymbol("a", 2, 2)
++    e = a[0, 0]*a[1, 1] + a[0, 0]*a[1, 0]
++    subs, reduced = cse(e)
++    assert len(subs) == 1
++    assert reduced[0].subs(dict(subs)) == e

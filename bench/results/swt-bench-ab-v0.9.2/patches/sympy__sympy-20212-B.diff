@@ -1,0 +1,24 @@
+diff --git a/sympy/core/tests/test_power.py b/sympy/core/tests/test_power.py
+index 413fbd4..51a38e3 100644
+--- a/sympy/core/tests/test_power.py
++++ b/sympy/core/tests/test_power.py
+@@ -579,3 +579,19 @@ def _(a, b):
+     assert power(a, b) == NewPow(a, b)
+     assert power(b, a) == NewPow(b, a)
+     assert power(b, b) == NewPow(b, b)
++
++
++def test_zero_pow_neg_oo_issue_20212():
++    assert S.Zero**-oo is zoo
++    assert S.Zero**(-oo) is zoo
++    assert Pow(0, -oo) is zoo
++
++
++def test_zero_pow_infinity_boundaries():
++    assert S.Zero**oo == 0
++    assert S.Zero**-1 is zoo
++    assert S.Zero**-2 is zoo
++    assert S.Zero**0 == 1
++    assert S(2)**-oo == 0
++    assert S.Half**-oo is oo
++    assert oo**-oo == 0

@@ -1,0 +1,49 @@
+diff --git a/sympy/geometry/tests/test_point.py b/sympy/geometry/tests/test_point.py
+index 930d707..e99cf35 100644
+--- a/sympy/geometry/tests/test_point.py
++++ b/sympy/geometry/tests/test_point.py
+@@ -471,3 +471,44 @@ def test_direction_cosine():
+     assert p2.direction_cosine(Point3D(0, 0, 0)) == [-sqrt(3) / 3, -sqrt(3) / 3, -sqrt(3) / 3]
+     assert p2.direction_cosine(Point3D(1, 1, 12)) == [0, 0, 1]
+     assert p2.direction_cosine(Point3D(12, 1, 12)) == [sqrt(2) / 2, 0, sqrt(2) / 2]
++
++
++def test_issue_22684():
++    from sympy.core.parameters import evaluate
++    # Point2D with integer args must not raise under evaluate(False)
++    with evaluate(False):
++        p = Point2D(1, 2)
++    assert p.args == (1, 2)
++    with evaluate(False):
++        p = Point(1, 2)
++    assert isinstance(p, Point2D)
++    assert p.args == (1, 2)
++    with evaluate(False):
++        p = Point3D(1, 2, 3)
++    assert p.args == (1, 2, 3)
++
++
++def test_issue_22684_sympify():
++    from sympy.core.parameters import evaluate
++    with evaluate(False):
++        p = S('Point2D(Integer(1),Integer(2))')
++    assert isinstance(p, Point2D)
++    assert p.args == (1, 2)
++    with evaluate(False):
++        p = S('Point(Integer(1),Integer(2))')
++    assert isinstance(p, Point2D)
++    with evaluate(False):
++        p = sympify('Point3D(1, 2, 3)')
++    assert isinstance(p, Point3D)
++
++
++def test_point_evaluate_flag_guards():
++    from sympy.core.parameters import evaluate
++    assert S('Point2D(Integer(1),Integer(2))') == Point2D(1, 2)
++    assert S('Point2D(Integer(1),Integer(2))', evaluate=False) == Point2D(1, 2)
++    assert Point(1, 2, evaluate=False) == Point2D(1, 2)
++    # imaginary coordinates are still rejected, with or without evaluate
++    raises(ValueError, lambda: Point(1, I))
++    raises(ValueError, lambda: Point(1, I, evaluate=False))
++    with evaluate(False):
++        raises(ValueError, lambda: Point2D(1, I))

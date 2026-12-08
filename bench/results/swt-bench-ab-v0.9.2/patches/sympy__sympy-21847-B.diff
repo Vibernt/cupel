@@ -1,0 +1,44 @@
+diff --git a/sympy/polys/tests/test_monomials.py b/sympy/polys/tests/test_monomials.py
+index 482cbee..d4f9907 100644
+--- a/sympy/polys/tests/test_monomials.py
++++ b/sympy/polys/tests/test_monomials.py
+@@ -252,3 +252,39 @@ def test_Monomial():
+     raises(ValueError, lambda: m**-1)
+     raises(TypeError, lambda: m.gcd(3))
+     raises(TypeError, lambda: m.lcm(3))
++
++
++def test_itermonomials_min_degrees_total_degree_issue_21847():
++    from sympy.polys.polytools import Poly
++    # exactly degree 3 in three variables
++    assert set(itermonomials([x, y, z], 3, 3)) == {
++        x**3, y**3, z**3, x**2*y, x**2*z, y**2*x, y**2*z, z**2*x, z**2*y,
++        x*y*z}
++    assert set(itermonomials([x, y, z], 3, min_degrees=3)) == \
++        set(itermonomials([x, y, z], 3, 3))
++    assert set(itermonomials([x, y], 2, 2)) == {x**2, x*y, y**2}
++    # min < max
++    assert set(itermonomials([x, y], 3, 2)) == {
++        x**2, x*y, y**2, x**3, x**2*y, x*y**2, y**3}
++    assert set(itermonomials([x, y, z], 4, 3)) == {
++        m for m in itermonomials([x, y, z], 4)
++        if Poly(m, x, y, z).total_degree() >= 3}
++    assert len(list(itermonomials([x, y, z], 4, 3))) == 10 + 15
++    assert set(itermonomials([x, y], 3, 0)) == set(itermonomials([x, y], 3))
++    assert set(itermonomials([x, y], 3, 1)) == \
++        set(itermonomials([x, y], 3)) - {S.One}
++
++
++def test_itermonomials_min_degrees_noncommutative_issue_21847():
++    a, b = symbols('a b', commutative=False)
++    assert set(itermonomials([a, b], 2, 2)) == {a**2, a*b, b*a, b**2}
++    assert set(itermonomials([a, b], 2, 1)) == {
++        a, b, a**2, a*b, b*a, b**2}
++
++
++def test_itermonomials_min_degrees_edge_cases():
++    x, y = symbols('x y')
++    assert list(itermonomials([x, y], 1, 2)) == []
++    raises(ValueError, lambda: list(itermonomials([x, y], 2, -1)))
++    assert set(itermonomials([x, y], [2, 2], [1, 1])) == {
++        x*y, x**2*y, x*y**2, x**2*y**2}

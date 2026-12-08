@@ -1,0 +1,57 @@
+diff --git a/sympy/polys/tests/test_factortools.py b/sympy/polys/tests/test_factortools.py
+index 7bcd935..48267a5 100644
+--- a/sympy/polys/tests/test_factortools.py
++++ b/sympy/polys/tests/test_factortools.py
+@@ -35,6 +35,52 @@ def test_dmp_zz_mignotte_bound():
+     assert R.dmp_zz_mignotte_bound(2*x**2 + 3*x + 4) == 32
+ 
+ 
++def _old_mignotte(R, f, u=0):
++    from sympy.polys.densebasic import dmp_degree_list
++    from sympy.polys.densearith import dmp_max_norm  # noqa
++    from sympy.polys.densetools import dmp_ground_LC  # noqa
++    K = ZZ
++    f = f.to_dense() if hasattr(f, 'to_dense') else f
++    a = dmp_max_norm(f, u, K)
++    b = abs(dmp_ground_LC(f, u, K))
++    n = sum(dmp_degree_list(f, u))
++    return K.sqrt(K(n + 1))*2**n*a*b
++
++
++def test_knuth_cohen_improves_dup_zz_mignotte_bound():
++    R, x = ring("x", ZZ)
++    for f in [2*x**2 + 3*x + 4, 6*x**3 + 11*x**2 + 6*x + 1, x**8 + 3,
++              x**10 + 5*x**5 + 7, 3*x**6 - 4*x**3 + 2*x - 9]:
++        new = R.dup_zz_mignotte_bound(f)
++        assert new < _old_mignotte(R, f)
++        assert new >= 1
++
++
++def test_knuth_cohen_dup_bounds_factor_coeffs():
++    R, x = ring("x", ZZ)
++    f = (2*x**2 + 3*x - 5)*(x**3 - 7*x + 4)
++    assert R.dup_zz_mignotte_bound(f) >= 7*2
++
++
++def test_knuth_cohen_improves_dmp_zz_mignotte_bound():
++    R, x, y = ring("x,y", ZZ)
++    for f in [2*x**2 + 3*x + 4, x**2*y**2 - 9*x**2 + y - 9,
++              3*x**3*y + 4*x*y**2 - 7]:
++        new = R.dmp_zz_mignotte_bound(f)
++        assert new < _old_mignotte(R, f, 1)
++        assert new >= 1
++
++
++def test_dmp_mignotte_bound_prime_smaller():
++    f_old = 6291469
++    R, x, y, z = ring("x,y,z", ZZ)
++    w_1 = (x**2*y**2 + 2*x*y*z**2 - 9*x**2 + 5*y*z - 4*z**2 + 3)*(
++        7*x**2*y + 3*x*z**2 - 11*y**2*z + 2*x - 5)
++    assert nextprime(R.dmp_zz_mignotte_bound(w_1)) < \
++        nextprime(_old_mignotte(R, w_1, 2))
++    assert f_old > 0
++
++
+ def test_dup_zz_hensel_step():
+     R, x = ring("x", ZZ)
+ 
