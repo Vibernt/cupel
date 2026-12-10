@@ -1,0 +1,321 @@
+{
+  "phase": "after",
+  "timestamp": "2026-12-10T08:05:29.541Z",
+  "nodeVersion": "v26.13.1",
+  "gitHead": "8cf92ab",
+  "b1_cache": {
+    "coldGuardMs": 5574.52,
+    "coldExit": 0,
+    "coldCounts": {
+      "mutantsRun": 166,
+      "mutantsReused": 0
+    },
+    "warm1of4GuardMs": 1572.33,
+    "warm1of4Exit": 0,
+    "warm1of4Counts": {
+      "mutantsRun": 19,
+      "mutantsReused": 147
+    },
+    "warmRepeatGuardMs": 1014.04,
+    "warmRepeatExit": 0,
+    "warmRepeatCounts": {
+      "mutantsRun": 0,
+      "mutantsReused": 166
+    },
+    "noCacheGuardMs": 5519.9,
+    "noCacheCounts": {
+      "mutantsRun": 166,
+      "mutantsReused": 0
+    },
+    "cacheFileCreated": true,
+    "safetyControls": {
+      "weakenedAssertionCaught": true,
+      "sharedHelperChangeCaught": true,
+      "untouchedSourceTestWeakeningCaught": true
+    }
+  },
+  "b2_stratified": {
+    "seeds": [
+      1,
+      2,
+      3,
+      7,
+      42
+    ],
+    "budgets": [
+      16,
+      24,
+      40
+    ],
+    "byBudget": {
+      "16": {
+        "meanFilesCoveredPct": 100,
+        "meanSmallFilesCoveredPct": 100,
+        "meanSmallRegressionCatchPct": 100,
+        "meanOperatorDiversity": 7,
+        "runs": [
+          {
+            "seed": 1,
+            "mutants": 16,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 2,
+            "mutants": 16,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 3,
+            "mutants": 16,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 7,
+            "mutants": 16,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 42,
+            "mutants": 16,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          }
+        ]
+      },
+      "24": {
+        "meanFilesCoveredPct": 100,
+        "meanSmallFilesCoveredPct": 100,
+        "meanSmallRegressionCatchPct": 100,
+        "meanOperatorDiversity": 7,
+        "runs": [
+          {
+            "seed": 1,
+            "mutants": 24,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 2,
+            "mutants": 24,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 3,
+            "mutants": 24,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 7,
+            "mutants": 24,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 42,
+            "mutants": 24,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          }
+        ]
+      },
+      "40": {
+        "meanFilesCoveredPct": 100,
+        "meanSmallFilesCoveredPct": 100,
+        "meanSmallRegressionCatchPct": 100,
+        "meanOperatorDiversity": 7,
+        "runs": [
+          {
+            "seed": 1,
+            "mutants": 40,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 2,
+            "mutants": 40,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 3,
+            "mutants": 40,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 7,
+            "mutants": 40,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          },
+          {
+            "seed": 42,
+            "mutants": 40,
+            "filesHit": 4,
+            "smallHit": 3,
+            "smallSurvivors": 3,
+            "classes": 7
+          }
+        ]
+      }
+    }
+  },
+  "b3_churn": {
+    "budgets": [
+      6,
+      10
+    ],
+    "results": {
+      "6": {
+        "wallMs": 782.11,
+        "totalMutants": 6,
+        "hotspotMutants": 4,
+        "hotspotSharePct": 66.67,
+        "hotspotFilesHit": 2,
+        "hotspotFilesTotal": 2,
+        "hotspotRegressionsCaught": 2
+      },
+      "10": {
+        "wallMs": 871.68,
+        "totalMutants": 10,
+        "hotspotMutants": 4,
+        "hotspotSharePct": 40,
+        "hotspotFilesHit": 2,
+        "hotspotFilesTotal": 2,
+        "hotspotRegressionsCaught": 2
+      }
+    },
+    "nonGitFallbackOk": true
+  },
+  "b4_agent_output": {
+    "report": {
+      "text": {
+        "chars": 276,
+        "words": 39,
+        "estTokens": 69
+      },
+      "json": {
+        "chars": 3714,
+        "words": 259,
+        "estTokens": 929
+      },
+      "sarif": {
+        "chars": 1984,
+        "words": 85,
+        "estTokens": 496
+      },
+      "agent": {
+        "chars": 872,
+        "words": 98,
+        "estTokens": 218,
+        "exit": 0,
+        "within300": true,
+        "sample": "cupel report | tests=2 | cov=90.9% | strictKill=68.96% (20k/0to/8s/1nc) | witness=unproven(nc:1,1run)\nsurv src/billing.mjs:2:11:boundary | hint: replace `<=` with `<` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:2:16:logical | hint: replace `||` with `&&` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:2:25:boundary | hint: replace `<` with `<=` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:3:21:arith | hint: replace `*` with `/` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:3:negate-cond | hint: negate `if` condition | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:13:cmp-flip | hint: replace `>=` with `<` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:13:boundary | hint: replace `>=` with `>` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:34:arith | hint: replace `-` with `+` | tests: tests/billing.test.mjs\n"
+      }
+    },
+    "audit": {
+      "text": {
+        "chars": 2977,
+        "words": 408,
+        "estTokens": 745
+      },
+      "json": {
+        "chars": 4623,
+        "words": 379,
+        "estTokens": 1156
+      },
+      "sarif": {
+        "chars": 8537,
+        "words": 608,
+        "estTokens": 2135
+      },
+      "agent": {
+        "chars": 860,
+        "words": 96,
+        "estTokens": 215,
+        "exit": 0,
+        "within300": true,
+        "sample": "cupel audit | cov=n/a% | strictKill=68.96% (20k/0to/8s/1nc) | witness=unproven(nc:1,1run)\nsurv src/billing.mjs:2:11:boundary | hint: replace `<=` with `<` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:2:16:logical | hint: replace `||` with `&&` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:2:25:boundary | hint: replace `<` with `<=` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:3:21:arith | hint: replace `*` with `/` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:13:boundary | hint: replace `>=` with `>` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:13:cmp-flip | hint: replace `>=` with `<` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:34:arith | hint: replace `-` with `+` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:3:negate-cond | hint: negate `if` condition | tests: tests/billing.test.mjs\n"
+      }
+    },
+    "guard": {
+      "text": {
+        "chars": 797,
+        "words": 72,
+        "estTokens": 200
+      },
+      "json": {
+        "chars": 3326,
+        "words": 213,
+        "estTokens": 832
+      },
+      "sarif": {
+        "chars": 9437,
+        "words": 622,
+        "estTokens": 2360
+      },
+      "agent": {
+        "chars": 947,
+        "words": 79,
+        "estTokens": 237,
+        "exit": 1,
+        "within300": true,
+        "sample": "cupel guard FAIL | failed=[coverage-lines,coverage-ratio,critical-coverage,critical-mutation] | strictKill=68.96% (20k/0to/8s/1nc) | witness=unproven(nc:1,1run)\nlost(coverage-lines) src/billing.mjs:5\nfail(coverage-ratio)\nfail(critical-coverage) sources: src/billing.mjs\nlost(critical-mutation) src/billing.mjs:3:21:arith | hint: replace `*` with `/` | tests: tests/billing.test.mjs\nlost(critical-mutation) src/billing.mjs:4:13:boundary | hint: replace `>=` with `>` | tests: tests/billing.test.mjs\nlost(critical-mutation) src/billing.mjs:4:13:cmp-flip | hint: replace `>=` with `<` | tests: tests/billing.test.mjs\nlost(critical-mutation) src/billing.mjs:4:34:arith | hint: replace `-` with `+` | tests: tests/billing.test.mjs\nlost(critical-mutation) src/billing.mjs:4:3:negate-cond | hint: negate `if` condition | tests: tests/billing.test.mjs\nlost(critical-mutation) src/billing.mjs:5:3:return-value | hint: replace return value with `undefined`\n"
+      }
+    },
+    "diff": {
+      "text": {
+        "chars": 744,
+        "words": 105,
+        "estTokens": 186
+      },
+      "json": {
+        "chars": 1959,
+        "words": 192,
+        "estTokens": 490
+      },
+      "agent": {
+        "chars": 477,
+        "words": 54,
+        "estTokens": 120,
+        "exit": 1,
+        "within300": true,
+        "sample": "cupel diff FAIL (scoped) | cov=1/1 | strictKill=20% (1k/0to/4s) | witness=unproven(scoped)\nsurv src/billing.mjs:4:13:boundary | hint: replace `>=` with `>` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:13:cmp-flip | hint: replace `>=` with `<` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:34:arith | hint: replace `-` with `+` | tests: tests/billing.test.mjs\nsurv src/billing.mjs:4:3:negate-cond | hint: negate `if` condition | tests: tests/billing.test.mjs\n"
+      }
+    }
+  }
+}

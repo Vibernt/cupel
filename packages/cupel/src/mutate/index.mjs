@@ -23,6 +23,7 @@ import { lines as parseLines } from '../engine/lines.mjs';
 import { cmp, sortedUnique } from '../engine/order.mjs';
 import { unitOf } from '../engine/integrity.mjs';
 import { generateMutants, applyMutant, sample, prng } from './operators.mjs';
+import { stratifiedOrder } from './sample.mjs';
 import { candidateValidity, enumerateSites, sourceMutants } from './sites.mjs';
 import { ValiditySession } from './validity.mjs';
 import { mutationModel } from './model.mjs';
@@ -762,17 +763,23 @@ export async function mutateNode({ root, config = {}, input, scope = {}, log = n
         ...seededOrder(other.filter((m) => !chosen.has(m)), seed), ...secondary];
     } else ordered = [...primary, ...secondary];
   } else if (candidates.length > maxMutants) {
-    // Keep the old seeded subset and source order when every drawn mutant is valid. Invalid draws use the
-    // remaining targeted sites first, then the remaining sites, in deterministic seeded order.
-    const preferred = first.length >= maxMutants
-      ? wholeUnits(first, own, maxMutants)
-      : [...first, ...sample(rest, maxMutants - first.length, seed)];
-    const chosen = new Set(preferred);
-    ordered = [
-      ...candidates.filter((m) => chosen.has(m)),
-      ...seededOrder(first.filter((m) => !chosen.has(m)), seed),
-      ...seededOrder(rest.filter((m) => !chosen.has(m)), seed),
-    ];
+    // Stratified per-file & per-fault-class sampling with optional local git churn priority.
+    // Targeted units' own lines still go first; remaining candidates follow deterministic stratified order
+    // so invalid-site replacements preserve per-file and per-fault-class diversity.
+    if (first.length >= maxMutants) {
+      const preferred = wholeUnits(first, own, maxMutants);
+      const chosen = new Set(preferred);
+      ordered = [
+        ...candidates.filter((m) => chosen.has(m)),
+        ...stratifiedOrder(first.filter((m) => !chosen.has(m)), { seed, churn: scope.churn }),
+        ...stratifiedOrder(rest, { seed, churn: scope.churn }),
+      ];
+    } else {
+      ordered = [...first, ...stratifiedOrder(rest, { seed, churn: scope.churn })];
+    }
+  } else if (scope.churn && Object.keys(scope.churn).length) {
+    // Even within maxMutants, order by churn + diversity so high-churn files finish first if maxSeconds triggers.
+    ordered = [...first, ...stratifiedOrder(rest, { seed, churn: scope.churn })];
   }
 
   const session = new Session({ root, input, cfg, model, targetedUnits: new Set(own.keys()),

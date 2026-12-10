@@ -19,6 +19,7 @@ import { stampCollection } from './collection.mjs';
 import { EXIT_FAILED, EXIT_OK, environment, usage } from './errors.mjs';
 import { changedLines, checkRef, realPath } from './git.mjs';
 import { painter } from './human.mjs';
+import { formatAgentDiff } from './agent.mjs';
 import { detectRunners, detectedNodeFiles } from './runner-discovery.mjs';
 
 export const DIFF_NOTICE = 'Scoped local feedback only; run `cupel guard` for a whole-suite check.';
@@ -357,7 +358,8 @@ async function collectDiffInput(collector, { root, cfg, files, runs, log, diagno
 
 function emitDiff(ctx, result, meta) {
   ctx.io.result?.({ report: result });
-  if (ctx.o.json) ctx.io.out(`${JSON.stringify(result, null, 2)}\n`);
+  if (ctx.o.agent) ctx.io.out(formatAgentDiff(result, { input: meta?.input ?? null }));
+  else if (ctx.o.json) ctx.io.out(`${JSON.stringify(result, null, 2)}\n`);
   else ctx.io.out(formatDiffReport(result, ctx.io.colour, meta));
   return result.pass ? EXIT_OK : EXIT_FAILED;
 }
@@ -371,6 +373,7 @@ export async function diffCommand(ctx) {
   const filesOpt = Array.isArray(o.files) ? o.files : o.files !== undefined ? [o.files] : [];
   if (o.base !== undefined && filesOpt.length > 0) throw usage('use either --base or --files, not both');
   if (o['no-reuse'] && o.reuse !== undefined) throw usage('use either --reuse or --no-reuse, not both');
+  if (o.agent && o.json) throw usage('use either --agent or --json, not both');
 
   const runs = o.runs === undefined ? 1 : parsePositiveInt(o.runs, '--runs');
   const maxMutants = o['max-mutants'] === undefined ? undefined : parsePositiveInt(o['max-mutants'], '--max-mutants');
@@ -478,9 +481,13 @@ export async function diffCommand(ctx) {
         ...(typeof ctx.ownFiles === 'function' ? ctx.ownFiles() : []),
         ...(o.input !== undefined ? [ctx.path(o.input)] : []),
       ];
+      const cacheRoot = typeof ctx.cacheRoot === 'function'
+        ? ctx.cacheRoot()
+        : (o['no-cache'] || o['no-reuse'] ? null : ctx.root);
       const rawMutation = await mutate(mutator, {
         previous,
         ownFiles,
+        cacheRoot,
         root: ctx.root,
         cfg: mutCfg,
         input,
@@ -536,5 +543,6 @@ export async function diffCommand(ctx) {
   return emitDiff(ctx, result, {
     totalTestFiles: isNodeOnly ? suiteFiles.length : null,
     coverageMapLabel,
+    input,
   });
 }

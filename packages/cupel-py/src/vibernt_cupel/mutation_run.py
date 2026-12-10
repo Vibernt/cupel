@@ -17,6 +17,79 @@ from .mutation_source import SourceChangedError, SourceFacts
 from .mutation_order import order_units
 
 
+FAULT_CLASSES = ('boundary', 'return', 'logical', 'other')
+
+
+def _fault_class(operator):
+    if operator in ('boundary', 'cmp-flip'):
+        return 'boundary'
+    if operator in ('logical', 'negate-cond', 'remove-not', 'bool-literal'):
+        return 'logical'
+    if operator in ('return-value', 'body-replace'):
+        return 'return'
+    return 'other'
+
+
+def _stratified_order(items, seed, churn=None):
+    if len(items) <= 1:
+        return list(items)
+    rng = random.Random(seed)
+    file_rng = random.Random(seed)
+    by_file = {}
+    for item in items:
+        by_file.setdefault(item.source, []).append(item)
+    churn_map = churn if isinstance(churn, dict) else {}
+    file_entries = []
+    for src in sorted(by_file):
+        score = churn_map.get(src, 0)
+        score = score if isinstance(score, (int, float)) and score > 0 else 0
+        file_entries.append((src, score, file_rng.random()))
+    scores = sorted(e[1] for e in file_entries)
+    has_signal = scores[-1] > scores[0]
+    median_score = scores[len(scores) // 2]
+    file_entries.sort(key=lambda e: (-e[1], e[2], e[0]))
+
+    queues = []
+    for src, score, _ in file_entries:
+        buckets = {c: [] for c in FAULT_CLASSES}
+        for item in by_file[src]:
+            buckets[_fault_class(item.operator)].append(item)
+        class_queues = []
+        for c in FAULT_CLASSES:
+            b = buckets[c]
+            if b:
+                idx_list = list(range(len(b)))
+                rng.shuffle(idx_list)
+                class_queues.append([b[i] for i in idx_list])
+        interleaved = []
+        idx = 0
+        while True:
+            progressed = False
+            for q in class_queues:
+                if idx < len(q):
+                    interleaved.append(q[idx])
+                    progressed = True
+            if not progressed:
+                break
+            idx += 1
+        weight = 2 if (has_signal and score > median_score and score >= 4) else 1
+        queues.append([interleaved, 0, weight])
+
+    ordered = []
+    remaining = len(items)
+    while remaining > 0:
+        for q in queues:
+            arr, cur, weight = q
+            taken = 0
+            while taken < weight and cur < len(arr):
+                ordered.append(arr[cur])
+                cur += 1
+                taken += 1
+                remaining -= 1
+            q[1] = cur
+    return ordered
+
+
 def _draw(items, amount, seed):
     if amount >= len(items):
         return list(items)
@@ -405,9 +478,16 @@ def mutate(root, input_data, scope, config=None, jobs=None, timeout_floor_ms=100
         else:
             ordered = primary + secondary
     elif len(candidates) > cap:
-        preferred = whole_units(targeted, own, cap) if len(targeted) >= cap else targeted + _draw(other, cap - len(targeted), seed)
-        chosen = {s.id for s in preferred}
-        ordered = preferred + _draw([s for s in targeted if s.id not in chosen], len(targeted), seed) + _draw([s for s in other if s.id not in chosen], len(other), seed)
+        churn = scope.get('churn')
+        if len(targeted) >= cap:
+            preferred = whole_units(targeted, own, cap)
+            chosen = {s.id for s in preferred}
+            ordered = (preferred + _stratified_order([s for s in targeted if s.id not in chosen], seed, churn) +
+                       _stratified_order(other, seed, churn))
+        else:
+            ordered = targeted + _stratified_order(other, seed, churn)
+    elif scope.get('churn'):
+        ordered = targeted + _stratified_order(other, seed, scope.get('churn'))
     else:
         ordered = candidates
     functions = bool(scope.get('functions'))

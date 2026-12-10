@@ -1,0 +1,290 @@
+{
+  "phase": "before",
+  "timestamp": "2026-12-10T07:56:45.867Z",
+  "nodeVersion": "v26.13.1",
+  "gitHead": "8cf92ab",
+  "b1_cache": {
+    "coldGuardMs": 4866.44,
+    "coldExit": 0,
+    "coldCounts": {
+      "mutantsRun": 166,
+      "mutantsReused": 0
+    },
+    "warm1of4GuardMs": 4799.07,
+    "warm1of4Exit": 0,
+    "warm1of4Counts": {
+      "mutantsRun": 166,
+      "mutantsReused": 0
+    },
+    "warmRepeatGuardMs": 5066.66,
+    "warmRepeatExit": 0,
+    "warmRepeatCounts": {
+      "mutantsRun": 166,
+      "mutantsReused": 0
+    },
+    "noCacheGuardMs": null,
+    "noCacheCounts": null,
+    "cacheFileCreated": false,
+    "safetyControls": {
+      "weakenedAssertionCaught": true,
+      "sharedHelperChangeCaught": true,
+      "untouchedSourceTestWeakeningCaught": true
+    }
+  },
+  "b2_stratified": {
+    "seeds": [
+      1,
+      2,
+      3,
+      7,
+      42
+    ],
+    "budgets": [
+      16,
+      24,
+      40
+    ],
+    "byBudget": {
+      "16": {
+        "meanFilesCoveredPct": 40,
+        "meanSmallFilesCoveredPct": 20,
+        "meanSmallRegressionCatchPct": 13.33,
+        "meanOperatorDiversity": 5,
+        "runs": [
+          {
+            "seed": 1,
+            "mutants": 16,
+            "filesHit": 1,
+            "smallHit": 0,
+            "smallSurvivors": 0,
+            "classes": 5
+          },
+          {
+            "seed": 2,
+            "mutants": 16,
+            "filesHit": 3,
+            "smallHit": 2,
+            "smallSurvivors": 1,
+            "classes": 6
+          },
+          {
+            "seed": 3,
+            "mutants": 16,
+            "filesHit": 1,
+            "smallHit": 0,
+            "smallSurvivors": 0,
+            "classes": 4
+          },
+          {
+            "seed": 7,
+            "mutants": 16,
+            "filesHit": 2,
+            "smallHit": 1,
+            "smallSurvivors": 1,
+            "classes": 5
+          },
+          {
+            "seed": 42,
+            "mutants": 16,
+            "filesHit": 1,
+            "smallHit": 0,
+            "smallSurvivors": 0,
+            "classes": 5
+          }
+        ]
+      },
+      "24": {
+        "meanFilesCoveredPct": 55,
+        "meanSmallFilesCoveredPct": 40,
+        "meanSmallRegressionCatchPct": 13.33,
+        "meanOperatorDiversity": 6,
+        "runs": [
+          {
+            "seed": 1,
+            "mutants": 24,
+            "filesHit": 2,
+            "smallHit": 1,
+            "smallSurvivors": 0,
+            "classes": 7
+          },
+          {
+            "seed": 2,
+            "mutants": 24,
+            "filesHit": 3,
+            "smallHit": 2,
+            "smallSurvivors": 1,
+            "classes": 6
+          },
+          {
+            "seed": 3,
+            "mutants": 24,
+            "filesHit": 3,
+            "smallHit": 2,
+            "smallSurvivors": 0,
+            "classes": 6
+          },
+          {
+            "seed": 7,
+            "mutants": 24,
+            "filesHit": 2,
+            "smallHit": 1,
+            "smallSurvivors": 1,
+            "classes": 6
+          },
+          {
+            "seed": 42,
+            "mutants": 24,
+            "filesHit": 1,
+            "smallHit": 0,
+            "smallSurvivors": 0,
+            "classes": 5
+          }
+        ]
+      },
+      "40": {
+        "meanFilesCoveredPct": 65,
+        "meanSmallFilesCoveredPct": 53.33,
+        "meanSmallRegressionCatchPct": 13.33,
+        "meanOperatorDiversity": 6.4,
+        "runs": [
+          {
+            "seed": 1,
+            "mutants": 40,
+            "filesHit": 3,
+            "smallHit": 2,
+            "smallSurvivors": 0,
+            "classes": 7
+          },
+          {
+            "seed": 2,
+            "mutants": 40,
+            "filesHit": 3,
+            "smallHit": 2,
+            "smallSurvivors": 1,
+            "classes": 6
+          },
+          {
+            "seed": 3,
+            "mutants": 40,
+            "filesHit": 3,
+            "smallHit": 2,
+            "smallSurvivors": 0,
+            "classes": 7
+          },
+          {
+            "seed": 7,
+            "mutants": 40,
+            "filesHit": 3,
+            "smallHit": 2,
+            "smallSurvivors": 1,
+            "classes": 6
+          },
+          {
+            "seed": 42,
+            "mutants": 40,
+            "filesHit": 1,
+            "smallHit": 0,
+            "smallSurvivors": 0,
+            "classes": 6
+          }
+        ]
+      }
+    }
+  },
+  "b3_churn": {
+    "budgets": [
+      6,
+      10
+    ],
+    "results": {
+      "6": {
+        "wallMs": 629.78,
+        "totalMutants": 6,
+        "hotspotMutants": 1,
+        "hotspotSharePct": 16.67,
+        "hotspotFilesHit": 1,
+        "hotspotFilesTotal": 2,
+        "hotspotRegressionsCaught": 0
+      },
+      "10": {
+        "wallMs": 719.17,
+        "totalMutants": 10,
+        "hotspotMutants": 3,
+        "hotspotSharePct": 30,
+        "hotspotFilesHit": 2,
+        "hotspotFilesTotal": 2,
+        "hotspotRegressionsCaught": 1
+      }
+    },
+    "nonGitFallbackOk": true
+  },
+  "b4_agent_output": {
+    "report": {
+      "text": {
+        "chars": 276,
+        "words": 39,
+        "estTokens": 69
+      },
+      "json": {
+        "chars": 3713,
+        "words": 259,
+        "estTokens": 929
+      },
+      "sarif": {
+        "chars": 1984,
+        "words": 85,
+        "estTokens": 496
+      },
+      "agent": null
+    },
+    "audit": {
+      "text": {
+        "chars": 2977,
+        "words": 408,
+        "estTokens": 745
+      },
+      "json": {
+        "chars": 4622,
+        "words": 379,
+        "estTokens": 1156
+      },
+      "sarif": {
+        "chars": 8537,
+        "words": 608,
+        "estTokens": 2135
+      },
+      "agent": null
+    },
+    "guard": {
+      "text": {
+        "chars": 797,
+        "words": 72,
+        "estTokens": 200
+      },
+      "json": {
+        "chars": 3326,
+        "words": 213,
+        "estTokens": 832
+      },
+      "sarif": {
+        "chars": 9437,
+        "words": 622,
+        "estTokens": 2360
+      },
+      "agent": null
+    },
+    "diff": {
+      "text": {
+        "chars": 744,
+        "words": 105,
+        "estTokens": 186
+      },
+      "json": {
+        "chars": 1959,
+        "words": 192,
+        "estTokens": 490
+      },
+      "agent": null
+    }
+  }
+}

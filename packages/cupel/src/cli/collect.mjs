@@ -23,6 +23,8 @@ import { assertLiveMutationRunner, mutationRequested } from './runner-capabiliti
 import { mutateRuby } from './native-mutation.mjs';
 import { stampCollection } from './collection.mjs';
 import { ReuseBasis, recordBasisFiles, reusableRows, reuseChanges, reuseEnabled, stampBasis } from '../mutate/reuse.mjs';
+import { lookupMutantCache, writeMutantCache } from '../mutate/cache.mjs';
+import { gitChurnScores } from './churn.mjs';
 
 const REAL = {
   collector: { url: new URL('../collect/node/index.mjs', import.meta.url), env: 'CUPEL_TEST_COLLECTOR', exports: ['collectNode'] },
@@ -340,13 +342,22 @@ export async function collectRef({ root, ref, cfg, runs, log, env = process.env 
  * run, and every row of the result gets its basis for the next run.
  */
 export async function mutate(mutator, options) {
-  const { root, cfg, input, log, previous, ownFiles = [] } = options;
+  const { root, cfg, input, log, previous, ownFiles = [], cacheRoot = null, useChurn = true } = options;
   if (!mutationRequested(options.scope)) return null;
   // Each fault's measured time from the earlier input sharpens plan estimates; every run records its own.
   const history = Object.fromEntries((previous?.mutation?.mutants ?? []).filter((m) => Number.isInteger(m.durationMs)).map((m) => [m.id, m.durationMs]));
   // Which tests caught each fault last time: supported runners try them first (order only, never results).
   const catchers = Object.fromEntries((previous?.mutation?.mutants ?? []).filter((m) => m.killedBy?.length).map((m) => [m.id, m.killedBy]));
-  const scope = { ...options.scope, timings: true, ...(Object.keys(history).length ? { history } : {}), ...(Object.keys(catchers).length ? { catchers } : {}) };
+  const churn = options.scope.churn !== undefined
+    ? options.scope.churn
+    : (useChurn ? gitChurnScores(cacheRoot ?? root) : {});
+  const scope = {
+    ...options.scope,
+    timings: true,
+    ...(Object.keys(history).length ? { history } : {}),
+    ...(Object.keys(catchers).length ? { catchers } : {}),
+    ...(churn && Object.keys(churn).length ? { churn } : {}),
+  };
   if (!reuseEnabled(cfg)) {
     const result = await mutateRuns(mutator, { ...options, scope });
     return result && scope.firstCatch && !scope.plan ? { ...result, catches: 'first' } : result;
@@ -354,15 +365,24 @@ export async function mutate(mutator, options) {
   const basis = new ReuseBasis({ root, input, cfg, ownFiles });
   // Rows from a first-catch run have partial catching-test lists: only another first-catch run may reuse them.
   const usable = previous && (previous.mutation?.catches !== 'first' || scope.firstCatch) ? previous : null;
-  const reuse = usable ? reusableRows({ previous: usable, basis }) : {};
+  const fromPrev = usable ? reusableRows({ previous: usable, basis }) : {};
+  const fromCache = cacheRoot
+    ? lookupMutantCache({ cacheRoot, basis, firstCatch: !!scope.firstCatch, existing: fromPrev })
+    : {};
+  const reuse = { ...fromPrev, ...fromCache };
   if (previous) {
-    log(`reuse: ${Object.keys(reuse).length} of ${previous.mutation.mutants.length} earlier fault results still hold`);
-    if (Object.keys(reuse).length < previous.mutation.mutants.length) { const why = reuseChanges(root, previous, basis); if (why) log(why); }
+    log(`reuse: ${Object.keys(fromPrev).length} of ${previous.mutation.mutants.length} earlier fault results still hold`);
+    if (Object.keys(fromPrev).length < previous.mutation.mutants.length) { const why = reuseChanges(root, previous, basis); if (why) log(why); }
   }
+  const cacheHits = Object.keys(fromCache).length;
+  if (cacheHits > 0) log(`cache: ${cacheHits} fault result(s) served from .cupel/cache.json`);
   const result = await mutateRuns(mutator, { ...options, scope: Object.keys(reuse).length ? { ...scope, reuse } : scope });
   if (!result || scope.plan) return result;
   const stamped = stampBasis(scope.firstCatch ? { ...result, catches: 'first' } : result, basis, new Set(Object.keys(reuse)));
-  if (!scope.only) recordBasisFiles(root, stamped, basis);
+  if (!scope.only) {
+    recordBasisFiles(root, stamped, basis);
+    if (cacheRoot) writeMutantCache(cacheRoot, stamped);
+  }
   if (mutationOwners.has(result)) mutationOwners.set(stamped, mutationOwners.get(result));
   return stamped;
 }
@@ -453,7 +473,7 @@ async function mutateRuns(mutator, { root, cfg, input, scope, log, collectorKind
       return mutateRuby({ runner: externalRunner(root, cfg), root, cfg, input, scope: nativeScope });
     }
     const nodeScope = { ...(scope.functions ? { functions: true } : {}), critical: !!scope.critical, changed: scope.changed ?? null, targeted: scope.targeted ?? [],
-      ...Object.fromEntries(['reuse', 'plan', 'only', 'history', 'catchers', 'timings', 'firstCatch'].filter((k) => scope[k] !== undefined).map((k) => [k, scope[k]])) };
+      ...Object.fromEntries(['reuse', 'plan', 'only', 'history', 'catchers', 'timings', 'firstCatch', 'churn'].filter((k) => scope[k] !== undefined).map((k) => [k, scope[k]])) };
     const ordinary = await mutator.mutateNode({ root, config: cfg, input, scope: nodeScope, log, collectorKind, diagnostics });
     // Phase 5: sources the tests run in workerd get their mutants in a scratch copy of the project.
     if (collectorKind || !Object.values(input.sources).some((s) => s.measuredIn)) return ordinary;

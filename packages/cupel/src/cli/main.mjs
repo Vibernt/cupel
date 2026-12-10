@@ -19,6 +19,7 @@ import { checkRef, changedLines, realPath } from './git.mjs';
 import { loadModule, requireCollector, collectTree, collectRef, mutate, confirm, lostSurvivors, mergeMutation } from './collect.mjs';
 import { formatReport } from './human.mjs';
 import { formatSarif } from './sarif.mjs';
+import { formatAgent } from './agent.mjs';
 import { junitToInput } from './junit.mjs';
 import { CargoMutantsError, importCargoMutants } from '../mutate-cargo/import.mjs';
 import { XmlError } from './xml.mjs';
@@ -71,35 +72,35 @@ const COMMANDS = {
     options: { input: S, out: S },
   },
   report: {
-    usage: 'cupel report [--root <dir>] [--input <file>] [--evidence] [--no-mutation] [--reuse <file> | --no-reuse] [--runs N] [--out <file>] [--format text|json|sarif] [--generated-at <text>]',
+    usage: 'cupel report [--root <dir>] [--input <file>] [--evidence] [--no-mutation] [--reuse <file> | --no-reuse] [--no-cache] [--runs N] [--out <file>] [--format text|json|sarif|agent] [--agent] [--generated-at <text>]',
     about: 'score every test and give advice',
-    options: { input: S, out: S, evidence: B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, root: S, format: S },
+    options: { input: S, out: S, evidence: B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, 'no-cache': B, root: S, format: S, agent: B },
   },
   review: {
-    usage: 'cupel review [--root <dir>] [--input FILE] [--config FILE] [--units ID_OR_FILE ...] [--limit N] [--assertions FILE] [--json]',
+    usage: 'cupel review [--root <dir>] [--input FILE] [--config FILE] [--units ID_OR_FILE ...] [--limit N] [--assertions FILE] [--no-cache] [--json]',
     about: 'pack test evidence for an agent to review before changing tests',
-    options: { input: S, units: { type: 'string', multiple: true }, limit: S, assertions: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B, root: S },
+    options: { input: S, units: { type: 'string', multiple: true }, limit: S, assertions: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B, 'no-cache': B, root: S },
   },
   audit: {
-    usage: 'cupel audit [--root <dir>] [--input FILE] [--config FILE] [--limit N] [--no-mutation] [--runs N] [--out FILE] [--format text|json|sarif] [--json]',
+    usage: 'cupel audit [--root <dir>] [--input FILE] [--config FILE] [--limit N] [--no-mutation] [--no-cache] [--runs N] [--out FILE] [--format text|json|sarif|agent] [--agent] [--json]',
     about: 'answer six questions about the suite: wrong tests, tests that catch nothing, overlap, combining, coverage, speed (read-only)',
-    options: { input: S, limit: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B, root: S, format: S },
+    options: { input: S, limit: S, out: S, runs: S, 'no-mutation': B, 'generated-at': S, reuse: S, 'no-reuse': B, 'no-cache': B, root: S, format: S, agent: B },
   },
   diff: {
-    usage: 'cupel diff [--root <dir>] [--base <ref> | --files <file>...] [--input <file>] [--runs N] [--no-mutation] [--max-mutants N] [--reuse <file> | --no-reuse] [--json] [--quiet]',
+    usage: 'cupel diff [--root <dir>] [--base <ref> | --files <file>...] [--input <file>] [--runs N] [--no-mutation] [--max-mutants N] [--reuse <file> | --no-reuse] [--no-cache] [--agent] [--json] [--quiet]',
     about: 'fast, explicitly scoped inner-loop check on changed lines (not a whole-suite guard)',
-    options: { base: S, files: { type: 'string', multiple: true }, input: S, runs: S, 'no-mutation': B, 'max-mutants': S, reuse: S, 'no-reuse': B, root: S },
+    options: { base: S, files: { type: 'string', multiple: true }, input: S, runs: S, 'no-mutation': B, 'max-mutants': S, reuse: S, 'no-reuse': B, 'no-cache': B, root: S, agent: B },
   },
   check: {
-    usage: 'cupel check [--root <dir>] <test ids or files...> [--base <ref> | --base-input <file>] [--input <file>] [--no-mutation] [--reuse <file> | --no-reuse] [--runs N] [--format text|json|sarif]',
+    usage: 'cupel check [--root <dir>] <test ids or files...> [--base <ref> | --base-input <file>] [--input <file>] [--no-mutation] [--reuse <file> | --no-reuse] [--no-cache] [--runs N] [--format text|json|sarif|agent] [--agent]',
     about: 'does a new or changed test add anything?',
-    options: { input: S, 'head-input': S, 'base-input': S, base: S, out: S, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, root: S, format: S },
+    options: { input: S, 'head-input': S, 'base-input': S, base: S, out: S, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, 'no-cache': B, root: S, format: S, agent: B },
     positionals: true,
   },
   guard: {
-    usage: 'cupel guard [--root <dir>] (--base <ref> | --base-input <file>) [--head-input <file>] [--approvals <file>] [--allow-runtime-change] [--no-mutation] [--changed <ref>] [--reuse <file> | --no-reuse] [--out <file>] [--runs N] [--format text|json|sarif]',
+    usage: 'cupel guard [--root <dir>] (--base <ref> | --base-input <file>) [--head-input <file>] [--approvals <file>] [--allow-runtime-change] [--no-mutation] [--changed <ref>] [--reuse <file> | --no-reuse] [--no-cache] [--out <file>] [--runs N] [--format text|json|sarif|agent] [--agent]',
     about: 'fail if coverage or critical mutation score falls',
-    options: { base: S, 'base-input': S, 'head-input': S, approvals: S, 'allow-runtime-change': B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, out: S, changed: S, root: S, format: S },
+    options: { base: S, 'base-input': S, 'head-input': S, approvals: S, 'allow-runtime-change': B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, 'no-cache': B, out: S, changed: S, root: S, format: S, agent: B },
   },
   plan: {
     usage: 'cupel plan [--root <dir>] [--changed <ref> | --changed-lines <file>] [--input <file>] [--runs N]',
@@ -247,12 +248,18 @@ class Context {
     this.runs(); // validates --runs up front, whatever the command reads
     if (this.o['no-reuse'] && this.o.reuse !== undefined) throw usage('use either --reuse or --no-reuse, not both');
     if (SARIF_COMMANDS.has(command) && this.o.format !== undefined) {
-      if (!['text', 'json', 'sarif'].includes(this.o.format)) {
-        throw usage(`--format must be text, json or sarif, got ${JSON.stringify(this.o.format)}`);
+      if (!['text', 'json', 'sarif', 'agent'].includes(this.o.format)) {
+        throw usage(`--format must be text, json, sarif or agent, got ${JSON.stringify(this.o.format)}`);
       }
       if (this.o.json && this.o.format !== 'json') {
         throw usage('use either --json or --format, not both');
       }
+      if (this.o.agent && this.o.format !== 'agent') {
+        throw usage('use either --agent or --format, not both');
+      }
+    }
+    if (this.o.agent && this.o.json) {
+      throw usage('use either --agent or --json, not both');
     }
     if (this.o['generated-at'] !== undefined) this.args.generatedAt = this.o['generated-at'];
   }
@@ -323,6 +330,18 @@ class Context {
     return this._previous;
   }
 
+  /** Project root for `.cupel/cache.json` content-hash cache; null when disabled (--no-cache / --no-reuse / mutate / redirected --out without .cupel/). */
+  cacheRoot() {
+    if (this.o['no-cache'] || this.o['no-reuse'] || this.command === 'mutate') return null;
+    if (this.o.out !== undefined && ['report', 'audit', 'review'].includes(this.command)) {
+      const cupelDir = join(this.root, '.cupel');
+      const outPath = this.path(this.o.out);
+      const insideCupel = outPath === cupelDir || outPath.startsWith(`${cupelDir}${sep}`);
+      if (!insideCupel && !existsSync(cupelDir)) return null;
+    }
+    return this.root;
+  }
+
   /** Cupel's own files for this run (--reuse, --out): never part of a reuse basis. */
   ownFiles() {
     return [this.o.reuse, this.o.out].filter((p) => p !== undefined).map((p) => this.path(p));
@@ -335,10 +354,11 @@ class Context {
     return m;
   }
 
-  emit(result) {
+  emit(result, { input = null } = {}) {
     this.io.result?.(result);
-    const fmt = SARIF_COMMANDS.has(this.command) && this.o.format ? this.o.format : (this.o.json ? 'json' : 'text');
-    if (fmt === 'sarif') this.io.out(`${JSON.stringify(formatSarif(this.command, result.report, { version: version() }), null, 2)}\n`);
+    const fmt = this.o.agent ? 'agent' : (SARIF_COMMANDS.has(this.command) && this.o.format ? this.o.format : (this.o.json ? 'json' : 'text'));
+    if (fmt === 'agent') this.io.out(formatAgent(this.command, result.report, { input }));
+    else if (fmt === 'sarif') this.io.out(`${JSON.stringify(formatSarif(this.command, result.report, { version: version() }), null, 2)}\n`);
     else if (fmt === 'json') this.io.out(`${JSON.stringify(result.report, null, 2)}\n`);
     else this.io.out(formatReport(this.command, result.report, this.io.colour));
     return result.exit;
@@ -362,7 +382,7 @@ async function collectHead(ctx, { collector, mutator, cfg, changed }) {
     const changedScope = cfg.mutation.changedLines ? changed ?? null : null;
     // Guard needs only whether each head fault was caught (G6), so its head stops at the first catch by default.
     const firstCatch = ctx.command === 'guard' && cfg.guard.firstCatch !== false;
-    const m = await mutate(mutator, { previous: ctx.previous(), ownFiles: ctx.ownFiles(), root: ctx.root, cfg, input, scope: { critical: cfg.mutation.critical, changed: changedScope, ...(firstCatch ? { firstCatch } : {}) }, log: ctx.log, collectorKind: collector.kind, diagnostics: ctx.skipped });
+    const m = await mutate(mutator, { previous: ctx.previous(), ownFiles: ctx.ownFiles(), cacheRoot: ctx.cacheRoot(), root: ctx.root, cfg, input, scope: { critical: cfg.mutation.critical, changed: changedScope, ...(firstCatch ? { firstCatch } : {}) }, log: ctx.log, collectorKind: collector.kind, diagnostics: ctx.skipped });
     if (m) input = inheritRunnerParts(input, { ...input, mutation: m });
   }
   return input;
@@ -372,7 +392,7 @@ async function collectHead(ctx, { collector, mutator, cfg, changed }) {
 function collectBase(ctx, { mutator, cfg, ref }) {
   return collectRef({ root: ctx.root, ref, cfg, runs: ctx.runs(), log: ctx.log, env: ctx.env }, async (dir, input, refCollector) => {
     if (!mutator) return input;
-    const m = await mutate(mutator, { previous: ctx.previous(), ownFiles: ctx.ownFiles(), root: dir, cfg, input, scope: { critical: cfg.mutation.critical }, log: ctx.log, collectorKind: refCollector.kind });
+    const m = await mutate(mutator, { previous: ctx.previous(), ownFiles: ctx.ownFiles(), cacheRoot: ctx.cacheRoot(), root: dir, cfg, input, scope: { critical: cfg.mutation.critical }, log: ctx.log, collectorKind: refCollector.kind });
     return m ? inheritRunnerParts(input, { ...input, mutation: m }) : input;
   });
 }
@@ -521,7 +541,7 @@ const commands = {
         const again = await collectTree(collector, { root: ctx.root, cfg, runs: 1, recheck: candidates, log: ctx.log, diagnostics: ctx.skipped });
         input = mergeRecheck(input, again);
         if (cfg.mutation.targeted) {
-          let m = await mutate(mutator, { previous: ctx.previous(), ownFiles: ctx.ownFiles(), root: ctx.root, cfg, input, scope: { critical: false, targeted: candidates }, log: ctx.log, collectorKind: collector.kind });
+          let m = await mutate(mutator, { previous: ctx.previous(), ownFiles: ctx.ownFiles(), cacheRoot: ctx.cacheRoot(), root: ctx.root, cfg, input, scope: { critical: false, targeted: candidates }, log: ctx.log, collectorKind: collector.kind });
           if (m) {
             const survivors = m.mutants.filter((x) => x.status === 'survived').map((x) => x.id);
             m = await confirm(mutator, { ownFiles: ctx.ownFiles(), root: ctx.root, cfg, input, mutation: m, ids: survivors, log: ctx.log, collectorKind: collector.kind });
@@ -532,7 +552,7 @@ const commands = {
       }
     }
     if (got.collected) ctx.writeCollected(input, join(ctx.root, '.cupel', 'input.json'));
-    return ctx.emit(result);
+    return ctx.emit(result, { input });
   },
 
   async review(ctx) {
@@ -557,7 +577,7 @@ const commands = {
     if (pre) return ctx.emit(pre);
     const { input, collected } = await singleInput(ctx, { mutation: true });
     if (collected) ctx.writeCollected(input, join(ctx.root, '.cupel', 'input.json'));
-    return ctx.emit(ctx.engine('audit', { input }, args));
+    return ctx.emit(ctx.engine('audit', { input }, args), { input });
   },
 
   async label(ctx) {
@@ -595,7 +615,7 @@ const commands = {
       : ctx.positionals;
     const tests = expandTests(ctx, requested, head);
     const args = { ...ctx.args, tests };
-    return ctx.emit(ctx.engine('check', base !== undefined ? { base, head } : { input: head }, args));
+    return ctx.emit(ctx.engine('check', base !== undefined ? { base, head } : { input: head }, args), { input: head });
   },
 
   async guard(ctx) {
@@ -612,7 +632,7 @@ const commands = {
     const pre = collecting && ctx.preflight('guard', args);
     if (pre) return ctx.emit(pre);
     const { base, head } = await baseAndHead(ctx, 'head-input');
-    return ctx.emit(ctx.engine('guard', { base, head }, args));
+    return ctx.emit(ctx.engine('guard', { base, head }, args), { input: head });
   },
 
   async clean(ctx) {
