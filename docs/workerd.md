@@ -1,14 +1,14 @@
 # Cloudflare workerd
 
-<p class="lead">Preview support for measuring and fault-testing Cloudflare Worker source files executed inside <code>workerd</code> by your <code>node:test</code> suite—zero config, zero changes to your harness.</p>
+<p class="lead">Core support for measuring and fault-testing Cloudflare Worker source files executed inside <code>workerd</code> by your <code>node:test</code> suite—zero config, file-scoped V8 breakpoints, and warm cache reuse.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-preview">Preview</span>
+  <span class="badge badge-core">Core</span>
   <span class="badge">node:test + Miniflare 5 / wrangler / workerd</span>
   <span class="badge">Loopback 127.0.0.1 only</span>
 </div>
 
-**Preview** (decision D18), within the [support matrix](support.md). When `node:test` tests launch `workerd` (through Miniflare, `wrangler`, or the `workerd` package), Cupel's `node:test` collector automatically attributes per-test coverage to the Worker's own source files.
+**Core** (decision D18), within the [support matrix](support.md). When `node:test` tests launch `workerd` (through Miniflare 5, `wrangler`, or the `workerd` package), Cupel's `node:test` collector automatically attributes per-test coverage to in-scope Worker source files using file-scoped V8 breakpoints (leaving non-target scripts V8-optimized) and supports scratch-mode fault testing with likely-catchers-first early-stop and `.cupel/cache.json` SHA-256 reuse. Support for `@cloudflare/vitest-pool-workers` is planned for `v0.11.0`.
 
 ## How it works (zero config)
 

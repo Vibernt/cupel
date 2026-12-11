@@ -8,16 +8,18 @@ const root = JSON.parse(read('package.json'));
 const npm = JSON.parse(read('packages/cupel/package.json'));
 const python = read('packages/cupel-py/pyproject.toml');
 
-test('npm is at 0.9.2 and the Python collector at 0.5.0, both with MIT metadata', () => {
+test('npm is at 0.10.0 and the Python collector at 0.5.0, both with MIT metadata', () => {
   assert.equal(root.license, 'MIT');
   assert.equal(npm.license, 'MIT');
-  assert.equal(npm.version, '0.9.2');
+  assert.equal(npm.version, '0.10.0');
   assert.match(python, /^version = "0\.5\.0"$/m);
   assert.match(python, /^license = "MIT"$/m);
   assert.match(python, /^license-files = \["LICENSE", "NOTICE"\]$/m);
   assert.equal(root.private, true);
-  assert.equal(npm.private, true);
+  assert.equal(npm.private, undefined);
+  assert.equal(npm.publishConfig?.access, 'public');
   assert.match(python, /^\s*"Private :: Do Not Upload",$/m);
+  assert.ok(npm.files.includes('README.md'));
   assert.ok(npm.files.includes('LICENSE'));
   assert.ok(npm.files.includes('NOTICE'));
 });

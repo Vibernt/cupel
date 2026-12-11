@@ -4,12 +4,11 @@ These offline helpers compare the complete original Jest result with collected
 Cupel rows and capture command stdout, stderr, exit and whole-call cost. They
 neither acquire projects/dependencies nor choose a subject or installed artifact.
 
-Import `ordinaryRows` / `assertCollectionParity` from `compare.mjs`, `command`
-from `command.mjs`, and `pinnedProducer` from `producer.mjs`. Supply explicit
-absolute subject, Node, binary and evidence paths plus the independently
-approved producer hash. A pin mismatch is an error. Execute commands with an
-explicit minimal environment appropriate to the original project, preserving
-its configuration, setup, reporters and documented runtime flags.
+Import `ordinaryRows` / `assertCollectionParity` from `compare.mjs` and `command`
+from `command.mjs`. Supply explicit absolute subject, Node, binary and evidence
+paths. Execute commands with an explicit minimal environment appropriate to the
+original project, preserving its configuration, setup, reporters and documented
+runtime flags.
 
 Run the helper smoke tests with:
 

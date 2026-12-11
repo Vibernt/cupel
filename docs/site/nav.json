@@ -12,17 +12,12 @@
       ]
     },
     {
-      "title": "Core runners",
+      "title": "Core runners (7/7)",
       "pages": [
         { "source": "node.md", "title": "node:test & JSX" },
         { "source": "vitest.md", "title": "Vitest" },
         { "source": "jest.md", "title": "Jest" },
-        { "source": "python.md", "title": "Python & pytest" }
-      ]
-    },
-    {
-      "title": "Preview runners",
-      "pages": [
+        { "source": "python.md", "title": "Python & pytest" },
         { "source": "rust.md", "title": "Rust" },
         { "source": "go.md", "title": "Go" },
         { "source": "ruby.md", "title": "Ruby & Minitest" },
@@ -51,9 +46,8 @@
       ]
     },
     {
-      "title": "Internals & labs",
+      "title": "Contributors",
       "pages": [
-        { "source": "selective-pr.md", "title": "Selective PR (experimental)" },
         { "source": "development.md", "title": "Development & CI" }
       ]
     }

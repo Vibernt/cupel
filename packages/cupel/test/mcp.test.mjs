@@ -106,7 +106,7 @@ test('without --root, mcp selects the enclosing git root', () => {
 
 test('tools/list describes all tools with object input schemas', async () => {
   const { tools } = (await send('tools/list')).result;
-  assert.deepEqual(tools.map((tool) => tool.name), ['cupel_check', 'cupel_report', 'cupel_review', 'cupel_audit', 'cupel_guard', 'cupel_plan', 'cupel_label', 'cupel_diff', 'cupel_doctor', 'cupel_pr_producer', 'cupel_pr_prepare', 'cupel_pr']);
+  assert.deepEqual(tools.map((tool) => tool.name), ['cupel_check', 'cupel_report', 'cupel_review', 'cupel_audit', 'cupel_guard', 'cupel_plan', 'cupel_label', 'cupel_diff', 'cupel_doctor']);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object');
     assert.equal(tool.inputSchema.additionalProperties, false);
@@ -115,9 +115,6 @@ test('tools/list describes all tools with object input schemas', async () => {
     } else if (tool.name === 'cupel_audit') {
       assert.ok(tool.description.includes('Cupel never advises removing tests'));
       assert.match(tool.description, /read-only/);
-    } else if (tool.name.startsWith('cupel_pr')) {
-      assert.ok(tool.description.includes('Cupel never advises removing tests'));
-      assert.match(tool.description, /pin|pinned/);
     } else {
       assert.ok(tool.description.includes('Cupel never advises removing tests'));
       assert.ok(tool.description.includes('no-unique-evidence means a person may review, never delete'));

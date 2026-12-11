@@ -11,7 +11,9 @@ module Cupel
       def self.run(root, test, scratch, seconds, spec: nil)
         file = test.fetch('file')
         name = test.fetch('name').split(' > ').last
-        raise 'mutation requires a Minitest test file' unless file.start_with?('test/') && file.end_with?('_test.rb')
+        base = File.basename(file)
+        valid_test = file.start_with?('test/') && (base.end_with?('_test.rb') || (base.start_with?('test_') && base.end_with?('.rb')))
+        raise 'mutation requires a Minitest test file' unless valid_test
 
         dir = Dir.mktmpdir('run-', scratch)
         prefix = File.join(dir, 'result')

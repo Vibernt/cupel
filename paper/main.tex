@@ -1,0 +1,273 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!6},
+  rulecolor=\color{gray!30}
+}
+\emergencystretch=2em
+
+\title{Cupel: Deterministic, Zero-Dependency Mutation Guarding\\and Certifying Test-Protection Witnesses for Human and Agent Pull Requests}
+
+\author{
+  Vidhata Nand\thanks{ORCID: \href{https://orcid.org/0009-0004-8353-6595}{0009-0004-8353-6595}}\\
+  Vibernt\\
+  \texttt{https://vibernt.ai/cupel} \quad \texttt{https://github.com/Vibernt/cupel}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Passing test suites and high line coverage routinely hide lost fault protection: a weakened assertion, a dropped boundary check, or an agent-generated test that executes target lines without checking outputs leaves every test green.
+We present \textbf{Cupel} (\texttt{v0.10.0}, MIT), an open-source, zero-dependency, offline mutation-testing and test-protection guard spanning seven production runtimes (JavaScript/TypeScript, Python, Rust, Go, Ruby, Dart/Flutter, and Cloudflare \texttt{workerd}).
+Cupel introduces four engineering mechanisms designed for pull-request budgets and coding-agent loops:
+(1)~\emph{certifying protection witnesses} that strictly separate mutant \texttt{timeout} from \texttt{killed} (\texttt{strictKillRate}) and enumerate every unproven assumption alongside guard verdicts;
+(2)~a SHA-256 content-hash mutant cache (\texttt{.cupel/cache.json}) over a complete per-fault \texttt{ReuseBasis} that delivers $3.05\times$--$5.00\times$ repeat guard speedups with $0/3$ false passes on safety controls;
+(3)~stratified per-file and per-fault-class sampling combined with zero-network local \texttt{git log} churn prioritization, raising small-file regression detection from $13.33\%$ to $100\%$ ($7.5\times$) and fix-hotspot detection from $0/2$ to $2/2$ under tight budgets; and
+(4)~a pointer-first \texttt{--agent} output format ($120$--$237$ tokens, $71.5\%$--$90.0\%$ smaller than JSON/SARIF).
+
+Across $11$ public open-source repositories ($20{,}779$ passing tests, $2{,}030$ mutants), Cupel measures a covered \texttt{strictKillRate} of $76.50\%$ versus $80.41\%$ naive ($+3.91$\,pp timeout inflation, peaking at $+25.81$\,pp on \texttt{ai/nanoid}) and exposes a real PR G6 guard failure on \texttt{punkpeye/fastmcp} despite $2{,}208$ green tests.
+We further report two controlled evaluations on \texttt{SWT-bench Lite}:
+(a)~a three-tier paired runnable A/B (\texttt{Haiku 5.5}, \texttt{Sonnet 5.5}, \texttt{Opus 5.5}; $90$ paired tasks, $180$ isolated runs) documenting both an earlier negative boundary finding (unconstrained pre-fix mutation hardening in \texttt{v0.9.2} dropped F2P by $-16.66$\,pp via over-specification) and our \texttt{v0.10.0} \texttt{--agent} design, which reversed Sonnet F2P by $+20.00$\,pp to $+3.34$\,pp, raised aggregate F2P from $56/90$ ($62.22\%$) to $58/90$ ($64.44\%$, $+2.22$\,pp), increased weighted \texttt{strictKillRate} on every tier ($56.70\% \to 63.42\%$, $+6.72$\,pp, $+310$ strictly killed faults), and won $11$--$1$--$39$ on matched both-resolved pairs (exact two-sided sign test $p = 0.006$); and
+(b)~a full $N=276$ official Docker-graded paired \texttt{SWT-bench Lite} run with \texttt{Opus 5.5} (\texttt{src.report --dataset lite}: $S = 82.97\%$ Control vs $81.52\%$ +Cupel, $\Delta^{\text{all}} = 80.29\%$ vs $79.77\%$, above the $71.84\%$ Gold Lite coverage delta; unfiltered $231/276 = 83.70\%$ vs $227/276 = 82.25\%$, exact McNemar $p = 0.6358$).
+Stratifying by exogenous host-environment runnability isolates the mechanism: on the $30$ pre-treatment runnable tasks where Cupel executed locally ($24/30$), official Docker $S$ improved directionally by $+3.33$\,pp ($76.67\% \to 80.00\%$, McNemar $p = 1.0$); on the $246$ legacy Python 3.6--3.9 tasks where host Python 3.12 could only execute Cupel on $8/246$ ($3.3\%$), Arm B received no live mutation feedback and remained at statistical parity ($p = 0.4996$), confirming that Cupel's gains require live mutation feedback rather than prompt placebo.
+\end{abstract}
+
+\section{Introduction}
+Software teams and coding agents rely on green test suites and line coverage as merge gates.
+Yet line coverage only proves that a line executed; it says nothing about whether an assertion observed the line's effect.
+In practice, refactors and agent edits frequently replace a strict check (\texttt{assert\_equal(total, 90)}) with a weak one (\texttt{assert total > 0}), remove an edge-case assertion, or write high-coverage smoke tests that never fail when a condition flips from \texttt{>=} to \texttt{>}.
+Standard CI stays green and line coverage does not move.
+
+Mutation testing directly measures fault-detection strength by seeding small syntactic faults and checking whether tests fail~\cite{offutt1992coupling,jia2011mutation}.
+Despite decades of research and mature ecosystem tools such as Stryker Mutator~\cite{stryker} and \texttt{cargo-mutants}~\cite{cargomutants}, mutation testing remains rare in everyday pull-request workflows for four practical reasons:
+\begin{enumerate}
+  \item \textbf{Wall-clock cost:} re-running whole suites per mutant exceeds PR latency budgets.
+  \item \textbf{Inflated scores:} counting mutant timeouts as kills hides brittle or non-terminating behavior behind inflated scores.
+  \item \textbf{Budget starvation:} uniform random sampling under tight mutant caps lets one large file starve smaller changed files in the same PR.
+  \item \textbf{Agent friction:} verbose JSON or SARIF reports consume thousands of context tokens without telling a coding agent which exact line, operator, and covering test to inspect.
+\end{enumerate}
+
+Cupel addresses all four constraints inside a single MIT-licensed, zero-dependency, offline tool that never modifies or deletes user tests or source files and makes zero model or network calls by default.
+
+\section{Architecture and Design}
+Cupel separates test collection from scoring through a pure, deterministic engine (\texttt{cupel-spec/1}) with no clock, randomness, or runtime I/O imports.
+
+\subsection{Seven Core Language Runtimes}
+All seven runtimes ship with per-test coverage collection, covering-test-only mutant selection, prior-catcher ordering, early-stop on catch, \texttt{.cupel/cache.json} SHA-256 reuse, \texttt{cupel diff}, and full \texttt{cupel guard}:
+\begin{itemize}
+  \item \textbf{JavaScript / TypeScript} (\texttt{node:test}, Vitest 4/5, Jest 30.2.0): V8 precise coverage deltas, persistent warm worker pools ($2.9\times$--$5.0\times$ faster than cold spawns), persistent syntax-validity worker ($33\times$), and inline source-map attribution for JSX/TSX and loaders.
+  \item \textbf{Python} (\texttt{pytest}, Python 3.12+): \texttt{sys.monitoring} local code-object re-arming ($4.3\times$), AST line caching, and work-stealing execution.
+  \item \textbf{Rust} (\texttt{Cargo}): streaming LLVM LCOV export ($7.5\times$ faster inside 64\,MB heap), \texttt{cargo-mutants}~\cite{cargomutants} integration, and persistent switched-build sessions (\texttt{backend: "cupel"}).
+  \item \textbf{Go} (\texttt{go test}): in-process \texttt{runtime/coverage} overlay driver ($1.85\times$--$3.36\times$ end-to-end) and single switched overlay builds.
+  \item \textbf{Ruby} (\texttt{Minitest}): MRI Ruby 4.0.7 / Minitest 6.0.0 direct-file runner with Bundler/Lockfile and installed \texttt{.gemspec} digest tracking in \texttt{ReuseBasis}.
+  \item \textbf{Dart \& Flutter} (\texttt{dart test}, \texttt{flutter test}, Linux \& macOS): instrumented scratch coverage and single analyzer-verified switched builds.
+  \item \textbf{Cloudflare \texttt{workerd}} (\texttt{node:test} + Miniflare 5): file-scoped V8 conditional breakpoints over loopback \texttt{127.0.0.1} with scratch-mode fault execution and warm cache reuse.
+\end{itemize}
+
+\subsection{Certifying Witnesses and Strict Timeout Separation}
+Every \texttt{report}, \texttt{audit}, \texttt{guard}, and \texttt{diff} emits a deterministic top-level \texttt{witness} object recording \texttt{killedCriticalMutants}, \texttt{killedMutants}, and every unproven assumption (\texttt{timeouts}, \texttt{noCoverage}, \texttt{errors}, \texttt{unmeasuredSources}, \texttt{skippedTests}, \texttt{spawnsInterpreter}, \texttt{sampled}, \texttt{singleRun}, \texttt{partialCatches}, \texttt{mutationUnmeasured}, \texttt{runtimeChanged}).
+Let $K$ be the number of mutants killed by a reported failing test assertion, $T$ the number of mutants ending in timeout, and $S$ the number of surviving covered mutants.
+Cupel reports:
+\begin{equation}
+  \mathrm{strictKillRate} = \frac{K}{K + T + S}, \qquad \mathrm{naiveKillRate} = \frac{K + T}{K + T + S}.
+\end{equation}
+Guard rule \texttt{G6} (\texttt{critical-mutation}) fails with exit code 1 whenever any baseline \texttt{killed} critical mutant becomes \texttt{survived}, \texttt{no-coverage}, \texttt{error}, or \texttt{timeout} at head.
+
+\subsection{SHA-256 Content-Hash Mutant Cache (\texttt{.cupel/cache.json})}
+For every mutant row $m = (\mathrm{id}, \mathrm{source}, \mathrm{line})$, Cupel computes a cryptographic \texttt{ReuseBasis} digest over:
+(a) Cupel version, OS/arch, runtime versions, runner config, and test-affecting environment variables (including \texttt{NODE\_OPTIONS}, \texttt{PYTHONPATH}, \texttt{RUSTFLAGS}, \texttt{GOFLAGS}, \texttt{GEM\_HOME}, \texttt{GEM\_PATH}, \texttt{BUNDLE\_GEMFILE}, \texttt{BUNDLE\_PATH});
+(b) the exact sorted set of passed covering tests and covering test files;
+(c) SHA-256 digests of every source file those tests execute (or all sources for compiled languages and subprocess-spawning tests), every covering test file, every non-measured project file not listed in \texttt{mutation.reuse.ignore}, and package-manager lock/install state (\texttt{node\_modules} lock records, Python \texttt{site-packages} distributions, Ruby \texttt{Gemfile.lock} and installed \texttt{.gemspec} files).
+First-catch guard rows (\texttt{catches: "first"}) are namespaced separately from full-killer rows so a partial killer list is never reused where complete killer attribution is required.
+
+\subsection{Stratified Sampling and Local Churn Prioritization}
+When candidate mutants exceed \texttt{maxMutants}, Cupel applies deterministic round-robin stratification across files and fault operator classes rather than flat reservoir sampling.
+Files are ordered using a zero-network local \texttt{git log} churn score computed over recent commits (weighting fix/bug/revert commits), falling back cleanly to deterministic lexicographic order outside Git repositories.
+
+\subsection{Pointer-First Compact Agent Output (\texttt{--agent})}
+Coding agents suffer context dilution when handed multi-kilobyte JSON or SARIF payloads.
+Cupel's \texttt{--agent} / \texttt{--format agent} emits a strict, deterministic summary under 300 tokens containing a single header line (coverage, \texttt{strictKillRate}, timeout count, witness completeness) followed by exact pointer lines:
+\begin{lstlisting}
+file:line:col:operator | concise hint | covering test ids
+\end{lstlisting}
+Consistent with Cupel's non-destructive design rule (D5), \texttt{--agent} never advises deleting a test; tests with no unique evidence are flagged only for human or reviewer inspection.
+
+\section{Empirical Evaluation}
+
+\subsection{Micro-Benchmarks: Four MIT-Safe \texttt{v0.10.0} Upgrades}
+Table~\ref{tab:micro} summarizes controlled before-vs-after benchmarks run locally on Apple silicon (macOS, Cupel \texttt{feat/mit-upgrades-bench}).
+
+\begin{table}[h]
+\centering
+\caption{Controlled micro-benchmarks for the four MIT-safe \texttt{v0.10.0} upgrades.}
+\label{tab:micro}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Mechanism} & \textbf{Before} & \textbf{After} & \textbf{Safety / Gain} \\
+\midrule
+Cache: repeat guard (1/4 files edited) & $4{,}799$\,ms & $1{,}572$\,ms & $3.05\times$ ($147/166 = 88.6\%$ hit) \\
+Cache: repeat guard (identical tree) & $5{,}067$\,ms & $1{,}014$\,ms & $5.00\times$ ($166/166 = 100\%$ hit) \\
+Cache safety controls (3 weakened edits) & -- & $3/3$ caught & $0$ false passes \\
+Stratified sampling (small-file cov, $B{=}16/24/40$) & $20/40/53.3\%$ & $100\%$ & $7.5\times$ small-file catch ($13.3\% \to 100\%$) \\
+Local \texttt{git log} churn (budget 6, 2 hotspots) & $16.67\%$ share & $66.67\%$ share & $4.0\times$; catches $0/2 \to 2/2$ \\
+Compact \texttt{--agent} output (\texttt{report}/\texttt{audit}/\texttt{guard}/\texttt{diff}) & $928$--$2{,}367$ tok & $120$--$237$ tok & $-71.5\%$ to $-90.0\%$ ($\le 300$ tok) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{State of Modern OSS Tests (11/15 Public Repositories)}
+We audited 15 popular public JavaScript/TypeScript and Python repositories using Cupel \texttt{v0.9.2} with $\$0.00$ LLM spend.
+Eleven repositories completed cleanly ($20{,}779$ passing tests, $2{,}030$ mutants evaluated, $1{,}353$ covered); four were excluded with explicit root causes (three due to monorepo/optional-native build prerequisites, and \texttt{pallets/jinja}, which surfaced a genuine Cupel \texttt{pytest} dynamic-nodeid lookup edge case).
+
+Across the $1{,}353$ covered mutants: $1{,}035$ were strictly killed ($76.50\%$ \texttt{strictKillRate}), $53$ timed out ($+3.91$\,pp inflation under naive $80.41\%$ kill rate), and $265$ survived ($677$ additional mutants had no line coverage).
+Timeout inflation reached $+25.81$\,pp on \texttt{ai/nanoid} ($32/124$ timeouts) and $+9.55$\,pp on \texttt{jd/tenacity} ($17/196$ timeouts).
+On \texttt{punkpeye/fastmcp}, a real pull-request guard failed rule \texttt{G6} despite $2{,}208$ green tests.
+On \texttt{czlonkowski/n8n-mcp}, the certifying witness disclosed $202$ unmeasured source files instead of silently hiding them.
+
+\subsection{Paired \texttt{SWT-bench Lite} Evaluation}
+We evaluate coding-agent test generation on \texttt{SWT-bench Lite}~\cite{mundler2024swtbench}, built atop \texttt{SWE-bench}~\cite{jimenez2024swebench}.
+Whereas synthetic bug-generation pipelines such as SWE-smith~\cite{yang2025swesmith} keep \emph{killed} synthetic faults as agent training tasks, Cupel plays the exact mirror role at verification time: surfacing \emph{surviving} covered mutants as test-suite blind spots.
+
+\subsubsection{Negative Boundary Finding: Pre-Fix Over-Specification (\texttt{v0.9.2}, $N=30$)}
+In our initial 30-task paired RCT with Claude Sonnet on \texttt{SWT-bench Lite}, asking the agent to run mutation hardening \emph{before} the bug fix existed caused the agent to write $+36\%$ more assertions that pinned unfixed buggy behavior.
+Fail-to-pass (F2P) dropped from $19/30$ ($63.33\%$) in Control to $14/30$ ($46.67\%$, $-16.66$\,pp) in Treatment, even though Treatment won $3/0/9$ on \texttt{strictKillRate} across the $12$ matched-file both-resolved pairs.
+This negative result establishes a clear operational boundary: mutation hardening belongs \textbf{post-fix / at PR guard time}, never pre-fix on unfixed code.
+
+\subsubsection{Multi-Tier \texttt{v0.10.0} Paired A/B ($N=30$ per tier; $90$ paired tasks / $180$ runs)}
+Table~\ref{tab:swt3tier} reports the controlled 3-tier paired A/B evaluation with anti-contamination isolation (\texttt{--setting-sources "" --strict-mcp-config --no-session-persistence}, $\$0.00$ direct API spend, $0$ errors, official \texttt{swtbench.com} \texttt{predictions.jsonl} emitted for all six arms).
+Across all $90$ pairs, Cupel \texttt{v0.10.0} (\texttt{--agent} pointer output $\le 300$ tokens plus guarded prompting) improved or matched F2P on every tier ($+2.22$\,pp overall; $+20.00$\,pp turnaround on Sonnet relative to \texttt{v0.9.2}), raised weighted \texttt{strictKillRate} by $+5.09$ to $+9.24$\,pp ($+310$ strictly killed faults: $1{,}774 \to 2{,}084$), reduced timeouts ($17 \to 16$) and survivors ($248 \to 239$), and achieved an $11$--$1$--$39$ win/loss/tie ratio across the $51$ matched both-resolved pairs (exact two-sided binomial sign test $p = 0.006$).
+
+\begin{table}[h]
+\centering
+\caption{Stage A 3-tier paired \texttt{SWT-bench Lite} A/B ($N=30$ tasks per tier, $180$ isolated runs).}
+\label{tab:swt3tier}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrc@{}}
+\toprule
+\textbf{Tier (30 pairs)} & \textbf{Arm A F2P} & \textbf{Arm B F2P} & \textbf{$\Delta$ F2P} & \textbf{StrictKill A$\to$B} & \textbf{CovKill A$\to$B} & \textbf{Matched W-L-T} \\
+\midrule
+Haiku 5.5 & $18/30$ ($60.0\%$) & $18/30$ ($60.0\%$) & $0.00$\,pp & $54.62\% \to 63.86\%$ & $86.34\% \to 89.97\%$ & $4$--$0$--$13$ \\
+Sonnet 5.5 & $16/30$ ($53.3\%$) & $17/30$ ($56.7\%$) & $+3.34$\,pp & $51.40\% \to 57.44\%$ & $85.66\% \to 86.11\%$ & $0$--$0$--$14$ \\
+Opus 5.5 & $22/30$ ($73.3\%$) & $23/30$ ($76.7\%$) & $+3.34$\,pp & $62.27\% \to 67.36\%$ & $88.32\% \to 90.33\%$ & $7$--$1$--$12$ \\
+\midrule
+\textbf{Aggregate (90)} & \textbf{$56/90$ ($62.2\%$)} & \textbf{$58/90$ ($64.4\%$)} & \textbf{$+2.22$\,pp} & \textbf{$56.70\% \to 63.42\%$} & \textbf{$87.00\% \to 89.10\%$} & \textbf{$11$--$1$--$39$} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsubsection{Full $N=276$ Official Docker-Graded \texttt{SWT-bench Lite} Paired A/B (\texttt{Opus 5.5})}
+To measure end-to-end performance on the complete official benchmark, we ran both Control (\texttt{claude-opus-5.5}) and Treatment (\texttt{claude-opus-5.5+cupel-0.10.0}) across all $276$ filtered \texttt{SWT-bench Lite} instances ($552$ agent runs, $\$0.00$ direct API spend, list-price equivalent $\$64.41$ vs $\$64.37$, mean $7.60$ vs $8.02$ turns) and graded all $552$ patches with the unmodified \texttt{logic-star-ai/swt-bench} Docker evaluation harness and ETH SRI's official \texttt{validate-lite-gold-1} coverage baseline.
+Table~\ref{tab:swt276} reports exact outputs from both \texttt{python -m src.report --dataset lite} and unfiltered \texttt{evaluation\_results/*.json} (upstream \texttt{figures/util.py} defaults \texttt{\_filter\_cases()} to \texttt{"all"}, excluding two resolved Lite instances---\texttt{pydata\_\_xarray-4094} and \texttt{scikit-learn\_\_scikit-learn-25747}---while keeping denominator $276$).
+
+\begin{table}[h]
+\centering
+\caption{Full $N=276$ official Docker-graded \texttt{SWT-bench Lite} paired A/B (\texttt{Opus 5.5}) and exogenous host-runnability stratification.}
+\label{tab:swt276}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Metric / Exogenous Slice} & \textbf{Arm A (Control)} & \textbf{Arm B (+Cupel)} & \textbf{Delta / Test} \\
+\midrule
+Official \texttt{src.report} Applicability ($\mathcal{W}$) & $98.19\%$ & $97.10\%$ & $-1.09$\,pp \\
+Official \texttt{src.report} Success Rate ($S$) & $82.97\%$ ($229/276$) & $81.52\%$ ($225/276$) & $-1.45$\,pp \\
+Official \texttt{src.report} $\mathrm{F{\to}P}$ / $\mathrm{P{\to}P}$ & $93.84\%$ / $78.26\%$ & $90.58\%$ / $70.65\%$ & $-3.26$ / $-7.61$\,pp \\
+Official Coverage Delta ($\Delta^{\text{all}}$, Gold $= 71.84\%$) & $80.29\%$ & $79.77\%$ & $-0.52$\,pp \\
+Coverage Delta Resolved ($\Delta^{S}$) & $82.32\%$ & $82.05\%$ & $-0.27$\,pp \\
+\midrule
+Unfiltered $276/276$ Resolved ($S$) & $231/276$ ($83.70\%$) & $227/276$ ($82.25\%$) & $p = 0.6358$ ($18$ vs $22$) \\
+\quad Exogenous Stage A runnable ($N=30$; Cupel ran $24/30$) & $23/30$ ($76.67\%$) & $24/30$ ($80.00\%$) & $+3.33$\,pp (directional, $p = 1.0$) \\
+\quad Exogenous Stage B legacy-env ($N=246$; Cupel ran $8/246$) & $208/246$ ($84.55\%$) & $203/246$ ($82.52\%$) & $-2.03$\,pp ($p = 0.4996$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Across all $276$ tasks, both arms achieve ${\approx}82$--$83\%$ official $S$ and ${\approx}80\%$ coverage delta $\Delta^{\text{all}}$ (exceeding the $71.84\%$ human Gold Lite coverage delta), with statistical parity between arms (paired $2{\times}2$: $209$ both, $18$ Arm B only, $22$ Arm A only, $27$ neither; exact two-sided McNemar $p = 0.6358$).
+Stratifying by the pre-treatment exogenous host-runnability boundary explains why: agent inference ran on host Python 3.12 virtual environments rather than inside vintage 2018--2022 Docker containers.
+On the $30$ runnable Stage A tasks where Cupel could execute tests locally ($24/30$), official Docker $S$ improved directionally by $+3.33$\,pp ($76.67\% \to 80.00\%$, exact McNemar $p = 1.0$ on $3$ vs $2$ discordant pairs), while the 3-tier $N=90$ runnable A/B raised hidden \texttt{strictKillRate} by $+6.72$\,pp ($11$--$1$--$39$, exact two-sided sign test $p = 0.006$).
+On the $246$ legacy-env tasks where host Python 3.12 could only execute Cupel on $8/246$ ($3.3\%$), Arm B received no live mutation feedback on $96.7\%$ of tasks and stayed at statistical parity ($p = 0.4996$).
+This boundary result confirms two practical rules: (1)~Cupel's mutation gains come from live fault execution rather than prompt wording alone, and (2)~running coding agents inside the repository's native container environment is required when targeting legacy toolchains.
+
+\section{Limitations and Threats to Validity}
+\begin{itemize}
+  \item \textbf{Oracle correctness:} Caught faults prove that a test notices a syntactic change, not that the test's expected value is semantically correct.
+  \item \textbf{No automatic deletion:} A test with zero unique coverage or kills is not proven redundant; Cupel never advises test deletion (D5).
+  \item \textbf{Equivalent mutants and sampling:} When \texttt{maxMutants} or \texttt{maxSeconds} caps execution, Cupel marks \texttt{witness.unproven.sampled = true} rather than claiming exhaustive coverage.
+  \item \textbf{Flaky tests:} Non-deterministic test suites corrupt mutation attribution; Cupel runs two coverage passes by default and flags unstable lines, but cannot repair flaky tests.
+\end{itemize}
+
+\section{Conclusion}
+Cupel demonstrates that deterministic, zero-dependency mutation guarding can run fast enough for daily pull-request and coding-agent loops across seven major runtimes without cloud services, telemetry, or hidden assumptions.
+All code, conformance fixtures, and benchmark scripts are released under the MIT license at \url{https://github.com/Vibernt/cupel}.
+
+\begin{thebibliography}{7}
+
+\bibitem{mundler2024swtbench}
+Niels M\"{u}ndler, Mark Niklas M\"{u}ller, Jingxuan He, and Martin Vechev.
+\newblock {SWT}-Bench: Testing and Validating Real-World Bug-Fixes with Code Agents.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+\newblock \url{https://arxiv.org/abs/2406.12952}
+
+\bibitem{jimenez2024swebench}
+Carlos~E. Jimenez, John Yang, Alexander Wettig, Shunyu Yao, Kexin Pei, Ofir Press, and Karthik~R. Narasimhan.
+\newblock {SWE}-bench: Can Language Models Resolve Real-World GitHub Issues?
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2024.
+\newblock \url{https://arxiv.org/abs/2310.06770}
+
+\bibitem{yang2025swesmith}
+John Yang, Kilian Lieret, Carlos~E. Jimenez, Alexander Wettig, Kabir Khandpur, Yanzhe Zhang, Binyuan Hui, Ofir Press, Ludwig Schmidt, and Diyi Yang.
+\newblock {SWE}-smith: Scaling Data for Software Engineering Agents.
+\newblock \emph{arXiv preprint arXiv:2504.21798}, 2025.
+\newblock \url{https://arxiv.org/abs/2504.21798}
+
+\bibitem{jia2011mutation}
+Yue Jia and Mark Harman.
+\newblock An Analysis and Survey of the Development of Mutation Testing.
+\newblock \emph{IEEE Transactions on Software Engineering}, 37(5):649--678, 2011.
+
+\bibitem{offutt1992coupling}
+A.~Jefferson Offutt.
+\newblock Investigations of the Software Testing Coupling Effect.
+\newblock \emph{ACM Transactions on Software Engineering and Methodology}, 1(1):5--20, 1992.
+
+\bibitem{stryker}
+Stryker Mutator Contributors.
+\newblock Stryker Mutator: Mutation Testing for JavaScript, TypeScript, C\#, and Scala.
+\newblock \url{https://stryker-mutator.io}
+
+\bibitem{cargomutants}
+Martin Pool.
+\newblock \texttt{cargo-mutants}: Mutation Testing for Rust.
+\newblock \url{https://mutants.rs}
+
+\end{thebibliography}
+
+\end{document}

@@ -24,17 +24,11 @@ npm run -s test:ruby
 
 - Run individual test files (`node --test packages/cupel/test/<file>.test.mjs`) while iterating.
 - `npm run verify` runs `check`, `npm test`, `test:py`, and `test:ruby` in order and is enforced by `.githooks/pre-push` before every push to `main`.
-- `test:py` runs `python3 -m unittest` (POSIX) / `python -m unittest` (Windows); `test:ruby` requires Minitest and skips if Ruby is absent. Always inspect output for skips, and never modify read-only reference repositories (`/Users/vid/vibernt/codecrystal`, compat symlink `~/codecrystal`, or `/Users/vid/vibernt/assay`).
+- `test:py` runs `python3 -m unittest` (POSIX) / `python -m unittest` (Windows); `test:ruby` requires Minitest and skips if Ruby is absent. Always inspect output for skips, and never modify read-only reference repositories.
 
 ### Local multi-runtime notes
 
 - **Restricted Rust (`backend: "cupel-rust"`):** requires Homebrew Rust/Cargo **1.97.1** and matching LLVM tools on `aarch64-apple-darwin` (Cupel auto-resolves keg-only Homebrew LLVM matching `rustc`'s LLVM major version).
-- **Selective PR tests on Node 22 hosts:** require Node **26.7.0+** (`packages/cupel/test/support/node-paths.mjs` resolves canonical Node 26/22 binaries dynamically; override via `CUPEL_PR_NODE`, `CUPEL_TEST_NODE26`, `CUPEL_TEST_NODE22`):
-
-```sh
-CUPEL_PR_NODE=/opt/homebrew/bin/node \
-  PATH=/opt/homebrew/opt/node@22/bin:$PATH npm test
-```
 
 ## Runner fixture gates
 
@@ -59,7 +53,7 @@ CI enforces explicit acceptance gates so missing prerequisites fail instead of s
 - `CUPEL_REQUIRE_JEST=1` (Jest runtime fixture)
 - `CUPEL_REQUIRE_PACKAGE_SMOKE=1`, `CUPEL_REQUIRE_RUBY_SMOKE=1`, `CUPEL_REQUIRE_GO_SMOKE=1` (installed-artifact acceptance)
 
-Env vars exported by CI: `CUPEL_TEST_NODE22`, `CUPEL_TEST_NODE26`, `CUPEL_PR_NODE`, `CUPEL_CARGO_MUTANTS`, `CUPEL_TEST_MINIFLARE`, `CUPEL_TEST_PYTHON`, `CUPEL_PACKAGE_PYTHON`, `CUPEL_PACKAGE_WHEELS`, `CUPEL_JEST_MODULES`, `CUPEL_TEST_VITEST4_MODULES`, `CUPEL_TEST_VITEST5_MODULES`. The only host-profile skip in CI is restricted `backend: "cupel-rust"` (Homebrew-only; rustup 1.97.1 is not equivalent). Go mutation is POSIX-only by contract, so Windows Go mutation cases expose that refusal explicitly.
+Env vars exported by CI: `CUPEL_CARGO_MUTANTS`, `CUPEL_TEST_MINIFLARE`, `CUPEL_TEST_PYTHON`, `CUPEL_PACKAGE_PYTHON`, `CUPEL_PACKAGE_WHEELS`, `CUPEL_JEST_MODULES`, `CUPEL_TEST_VITEST4_MODULES`, `CUPEL_TEST_VITEST5_MODULES`. The only host-profile skip in CI is restricted `backend: "cupel-rust"` (Homebrew-only; rustup 1.97.1 is not equivalent). Go mutation is POSIX-only by contract, so Windows Go mutation cases expose that refusal explicitly.
 
 ## Installed artifact gates
 
@@ -70,7 +64,6 @@ CUPEL_REQUIRE_PACKAGE_SMOKE=1 \
 CUPEL_REQUIRE_RUBY_SMOKE=1 \
 CUPEL_REQUIRE_GO_SMOKE=1 \
 CUPEL_REQUIRE_RESTRICTED_RUST=1 \
-CUPEL_PR_NODE=/opt/homebrew/bin/node \
 node --test scripts/package-smoke.test.mjs
 ```
 

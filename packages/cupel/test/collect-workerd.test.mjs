@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isWorkerd, sameSource } from '../src/collect/node/workerd.mjs';
+import { WorkerdCoverage, isWorkerd, sameSource } from '../src/collect/node/workerd.mjs';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const miniflare = process.env.CUPEL_TEST_MINIFLARE;
@@ -21,6 +21,19 @@ test('workerd command lines and Miniflare source copies are recognised exactly',
   assert.equal(sameSource('a();\n\n//# sourceURL=file:///w/src/a.mjs\n', 'a();\n'), true);
   assert.equal(sameSource('a();\nextra();\n', 'a();\n'), false);
   assert.equal(sameSource('/* bundled */a();\n', 'a();\n'), false);
+});
+
+test('WorkerdCoverage file-scoped shouldInstrument filter skips non-target scripts without placing breakpoints', () => {
+  const notes = { scripts: 0, skipped: 0, transformed: 0 };
+  const cov = new WorkerdCoverage({
+    port: 0,
+    relOf: (url) => (url === 'file:///app/src/worker.mjs' ? 'src/worker.mjs' : url === 'file:///app/src/other.mjs' ? 'src/other.mjs' : null),
+    sourceText: () => 'export default { fetch() { return new Response("ok"); } };\n',
+    notes,
+    shouldInstrument: (rel) => rel === 'src/worker.mjs',
+  });
+  assert.equal(cov.shouldInstrument('src/worker.mjs'), true);
+  assert.equal(cov.shouldInstrument('src/other.mjs'), false);
 });
 
 test('each test gets exactly the Worker lines it ran in workerd; two runs agree', { skip: !miniflare && 'set CUPEL_TEST_MINIFLARE to a package.json with miniflare 5', timeout: 300_000 }, () => {
@@ -63,5 +76,17 @@ test('faults in Worker code are tested inside workerd through a scratch copy; th
     assert.ok(rows.filter((m) => m.line === 9).every((m) => m.status === 'killed' && m.killedBy.join() === G));
     assert.equal(readFileSync(join(root, 'src/worker.mjs'), 'utf8'), before);
     assert.equal(existsSync(join(root, '.scratch')), false);
+
+    // Warm repeat run with .cupel/cache.json reuses scratch-mode Worker fault results cleanly.
+    const coldCache = spawnSync(process.execPath, [join(repo, 'packages/cupel/bin/cupel.mjs'), 'report', '--runs', '1', '--json'],
+      { cwd: root, env: { ...process.env, CUPEL_TEST_MINIFLARE: miniflare }, encoding: 'utf8', timeout: 580_000, maxBuffer: 64 << 20 });
+    assert.equal(coldCache.status, 0, coldCache.stderr);
+    assert.equal(existsSync(join(root, '.cupel/cache.json')), true);
+    const warmCache = spawnSync(process.execPath, [join(repo, 'packages/cupel/bin/cupel.mjs'), 'report', '--runs', '1', '--json'],
+      { cwd: root, env: { ...process.env, CUPEL_TEST_MINIFLARE: miniflare }, encoding: 'utf8', timeout: 580_000, maxBuffer: 64 << 20 });
+    assert.equal(warmCache.status, 0, warmCache.stderr);
+    const warmRows = JSON.parse(readFileSync(join(root, '.cupel/input.json'), 'utf8')).mutation.mutants;
+    assert.ok(warmRows.length >= 10);
+    assert.ok(warmRows.every((m) => m.reused === true), JSON.stringify(warmRows));
   } finally { rmSync(root, { recursive: true, force: true }); rmSync(outDir, { recursive: true, force: true }); }
 });

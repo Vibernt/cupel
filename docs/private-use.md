@@ -3,12 +3,11 @@
 <p class="lead">The practical day-to-day workflow for using Cupel in a repository: configure once, audit your suite, iterate quickly on changed lines, and guard every pull request against lost protection.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">Core: JS · TS · Python</span>
-  <span class="badge badge-preview">Preview: Rust · Go · Ruby · Dart · workerd</span>
-  <span class="badge">CLI v0.9.2</span>
+  <span class="badge badge-core">Core (7/7): JS/TS · Python · Rust · Go · Ruby · Dart · workerd</span>
+  <span class="badge">CLI v0.10.0</span>
 </div>
 
-The [support matrix](support.md) defines JS/TS/Python core ordinary full guard and bounded Go/Ruby/Rust/Dart preview. Full `guard` is the whole-suite protection path. Experimental selective PR commands remain outside the supported first release; their scoped results always have `wholeGuardPass: false`, Node 22 selective execution refuses, and no generic CI speedup is claimed.
+The [support matrix](support.md) defines all seven Core runtimes (`JS/TS`, `Python`, `Rust`, `Go`, `Ruby Minitest`, `Dart & Flutter`, and `Cloudflare workerd`). Full `guard` is the whole-suite protection path; `cupel diff` is an explicitly scoped inner-loop check (`wholeGuardPass: false`) that never replaces `cupel guard`.
 
 ## Daily workflow
 
@@ -100,13 +99,13 @@ For pytest projects, use Python **3.12+** with `pytest` and the installed `viber
 
 <div class="callout callout-info">
   <strong>Source release vs. installed artifact</strong>
-  The owner authorized public GitHub source publication under MIT on <strong>2026-10-26</strong>; npm and PyPI remain unpublished. The current source version is <strong>0.9.2</strong> (Python collector <strong>0.5.0</strong>). See <a href="https://github.com/Vibernt/cupel/blob/main/CHANGELOG.md#092---2026-12-08">CHANGELOG.md</a> for verified <code>0.9.2</code>, <code>0.9.1</code>, <code>0.9.0</code>, and <code>0.1.0</code> archive SHA-256 digests.
+  The owner authorized public GitHub source publication under MIT on <strong>2026-10-26</strong>; npm and PyPI remain unpublished. The current source version is <strong>0.10.0</strong> (Python collector <strong>0.5.0</strong>). See <a href="https://github.com/Vibernt/cupel/blob/main/CHANGELOG.md">CHANGELOG.md</a> for verified archive SHA-256 digests.
 </div>
 
 <details>
 <summary>Maintainer retained install path &amp; historical provenance records (0.0.0 / 0.1.0)</summary>
 
-Build/install the current **0.9.2 source release** using [the local installation guide](install.md), which installs to `.scratch/local-install`. To use a maintainer's retained local installation:
+Build/install the current **0.10.0 source release** using [the local installation guide](install.md), which installs to `.scratch/local-install`. To use a maintainer's retained local installation:
 
 ```sh
 CUPEL="$CUPEL_REPO/.scratch/cupel-install/node_modules/.bin/cupel"
@@ -117,7 +116,7 @@ Check the version and corresponding handoff before relying on that stable path�
 
 The earlier `.scratch/private-candidate/handoff-scope-ALquxx/handoff.json` describes a **historical private 0.0.0 artifact**. Its Jest-accepted tarball hash is `c17c2e3814015e277c882addeeb0e1416004fe78051b87360f6500594435c15f`. It passed **615 Node outcomes on each of Node 26 and Node 22**, **45 Python tests, no skips**, and **35 Ruby tests / 148 assertions**. Its predecessor is retained in that handoff's `previous-install/`; the preceding grid handoff is `.scratch/private-candidate/handoff-grid-IGHL17/handoff.json`. These records remain historical after the source version/licence changes. Current source and artifact gates belong in [the support contract](support.md) and [HANDOFF.md](../plans/HANDOFF.md).
 
-The [real-repository ordinary Jest acceptance](../packages/cupel/test/fixtures/jest-acceptance/2026-10-26-jest-acceptance.md) passed on the complete original **51 tests / 4 files**, with **11 valid unsampled critical mutants killed**, a weakened-assertion negative control, and exact live CLI/MCP parity. Native preview fixture acceptance does not establish native real-repository acceptance. Hosted Action checks/branch protection remain unverified. [Selective PR evidence](selective-pr.md) belongs to the separate experiment and does not expand first-release support.
+The [real-repository ordinary Jest acceptance](../packages/cupel/test/fixtures/jest-acceptance/2026-10-26-jest-acceptance.md) passed on the complete original **51 tests / 4 files**, with **11 valid unsampled critical mutants killed**, a weakened-assertion negative control, and exact live CLI/MCP parity. Hosted Action checks/branch protection remain unverified.
 
 The historical filename (`private-use.md`) is preserved so existing documentation links remain valid.
 

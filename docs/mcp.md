@@ -15,7 +15,7 @@ The [support matrix](support.md) defines **JS/TS/Python core full guard**, **bou
 
 ## Connect your coding agent
 
-The npm package remains unpublished (`private: true`); point your client at your installed `cupel` binary or local `node /path/to/packages/cupel/bin/cupel.mjs mcp`.
+Install `@vibernt/cupel` globally (`npm install -g @vibernt/cupel`), run via `npx -y @vibernt/cupel mcp`, or point your client at an offline-installed `cupel` binary or local `node /path/to/packages/cupel/bin/cupel.mjs mcp`.
 
 ### Claude Code
 
@@ -113,11 +113,4 @@ Ordinary `cupel_report` calls are always fresh. To page through a large report w
 
 Snapshots live strictly in memory inside the server process, bound to its Git root (max 8 reports / 32 MiB UTF-8 total, LRU-evicted; lost on server restart). A replay is a **historical view**, never fresh evidence—always run a fresh `cupel_guard` before approving a change.
 
-## Experimental selective PR tools
-
-<div class="callout callout-exp">
-  <strong>Outside the supported first release</strong>
-  Experimental selective PR tools require independent trust pins, return scoped results (<code>wholeGuardPass: false</code>), and refuse on Node 22.
-</div>
-
-Outside the supported first release, `cupel_pr_producer`, `cupel_pr_prepare`, and `cupel_pr` expose the experimental Node 26.7.0+ selective profile. See [Selective PR checks](selective-pr.md) for the exact preparation and request contract.
+The former experimental selective PR tools (`cupel_pr_producer`, `cupel_pr_prepare`, `cupel_pr`) were retired in `v0.10.0`. Use `cupel_diff` while iterating and `cupel_guard` before committing.

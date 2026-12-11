@@ -1,15 +1,15 @@
 # Rust
 
-<p class="lead">Bounded preview runner for Cargo workspaces: portable per-test LLVM coverage via streaming LCOV export, fault testing through <code>cargo-mutants</code> or Cupel's own persistent switched-build runner (<code>backend: "cupel"</code>).</p>
+<p class="lead">Core runner for Cargo workspaces: portable per-test LLVM coverage via streaming LCOV export, fault testing through <code>cargo-mutants</code> or Cupel's own persistent switched-build runner (<code>backend: "cupel"</code>).</p>
 
 <div class="meta-bar">
-  <span class="badge badge-preview">Bounded preview</span>
+  <span class="badge badge-core">Core</span>
   <span class="badge">Rust 1.94.1 · 1.97.1</span>
   <span class="badge">cargo-mutants 27.1.0</span>
   <span class="badge">Streaming LCOV</span>
 </div>
 
-**Bounded preview**, within the [support matrix](support.md). Coverage runs on any OS with rustup or Homebrew `rustc` and matching LLVM tools; mutation runs through the user's installed [cargo-mutants](https://mutants.rs) by default (D19) or `backend: "cupel"`. **Real-repository acceptance is unrun** as a recorded gate (coverage matched plain LLVM line for line on one private 5,828-line workspace, and mutation has been exercised on two private workspaces). Native selective PR execution is unsupported.
+**Core**, within the [support matrix](support.md). Coverage runs on any OS with rustup or Homebrew `rustc` and matching LLVM tools; mutation runs through the user's installed [cargo-mutants](https://mutants.rs) by default (D19) or `backend: "cupel"` persistent switched sessions, with `.cupel/cache.json` SHA-256 reuse, `cupel diff`, and full `cupel guard`. The optional built-in `backend: "cupel-rust"` remains bounded to its closed-grammar profile.
 
 ## Quick start & configuration
 
@@ -122,6 +122,6 @@ The legacy restricted backend (`"mutants": { "backend": "cupel-rust" }`) runs so
 
 - Runs `cargo test --offline --locked -- --test-threads=1` in fresh scratch Cargo/home/target directories with a checked `RUSTC_WRAPPER` (original sources unchanged).
 - Admits one dependency-free `src/lib.rs` library (edition 2021/2024, ≤ 64 ASCII `.rs` files, isolated `mod name;` lines, canonical `sha256:` hashes, closed primitive grammar and standard macro whitelist; refuses workspaces, dependencies, generics, `use`, `async`, loops, `match`, custom macros, symlinks).
-- Equal-width comparison, logical, and `+`/`-` replacements; survivors confirmed twice; explicit changed ranges validated. Source and installed CLI/MCP fixture gates pass; real-repository acceptance remains unrun. See [support matrix](support.md) and [HANDOFF.md](../plans/HANDOFF.md).
+- Equal-width comparison, logical, and `+`/`-` replacements; survivors confirmed twice; explicit changed ranges validated. Source and installed CLI/MCP fixture gates pass (`backend: "cupel-rust"` remains bounded to this closed-grammar profile). See [support matrix](support.md) and [HANDOFF.md](../plans/HANDOFF.md).
 
 </details>

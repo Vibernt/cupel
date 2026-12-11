@@ -39,20 +39,6 @@ jobs:
       # The owner may pin every third-party action below to a reviewed commit SHA.
       - uses: actions/checkout@v4
 
-      - name: Prepare Node 26 experiment runtime
-        uses: actions/setup-node@v4
-        with:
-          node-version: '26.7.0'
-      - name: Record Node 26 paths
-        run: node -e 'require("node:fs").appendFileSync(process.env.GITHUB_ENV, "CUPEL_PR_NODE=" + process.execPath + "\nCUPEL_TEST_NODE26=" + process.execPath + "\n")'
-
-      - name: Prepare Node 22 reference runtime
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22.23.3'
-      - name: Record Node 22 path
-        run: node -e 'require("node:fs").appendFileSync(process.env.GITHUB_ENV, "CUPEL_TEST_NODE22=" + process.execPath + "\n")'
-
       - name: Select matrix Node
         uses: actions/setup-node@v4
         with:
@@ -159,8 +145,6 @@ jobs:
           mkdir -p .scratch/ci-output
           {
             node --version
-            "$CUPEL_TEST_NODE22" --version
-            "$CUPEL_TEST_NODE26" --version
             go version
             ruby --version
             ruby -e 'require "minitest"; puts "Minitest #{Minitest::VERSION}"'

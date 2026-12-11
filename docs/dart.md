@@ -1,15 +1,15 @@
 # Dart & Flutter
 
-<p class="lead">Bounded preview runner for Dart 3.14.1 and Flutter 3.50.1 on macOS and Linux: per-test instrumented coverage in one process and resolved single-build fault testing.</p>
+<p class="lead">Core runner for Dart 3.14.1 and Flutter 3.50.1 on macOS and Linux: per-test instrumented coverage in one process, resolved single-build fault testing, and SHA-256 cache reuse.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-preview">Bounded preview</span>
+  <span class="badge badge-core">Core</span>
   <span class="badge">Dart 3.14.1 · Flutter 3.50.1</span>
   <span class="badge">package:analyzer 14.x</span>
   <span class="badge">Linux · macOS (refuses Windows)</span>
 </div>
 
-**Bounded preview**, within the [support matrix](support.md): one runner (`dart`) handles both plain Dart (`dart test`, `package:test` **1.33.0**) and Flutter (`flutter test`, detected when `pubspec.yaml` depends on `flutter: sdk: flutter`). Design status and open work live in [HANDOFF.md](../plans/HANDOFF.md#open-items).
+**Core**, within the [support matrix](support.md): one runner (`dart`) handles both plain Dart (`dart test`, `package:test` **1.33.0**) and Flutter (`flutter test`, detected when `pubspec.yaml` depends on `flutter: sdk: flutter`), with full `cupel guard`, `.cupel/cache.json` reuse, and `cupel diff`. Real-repository runs on PetitParser (pure Dart) and wger (Flutter) are recorded alongside hosted CI on Linux and macOS. Design status and open work live in [HANDOFF.md](../plans/HANDOFF.md#open-items).
 
 ## Quick start
 

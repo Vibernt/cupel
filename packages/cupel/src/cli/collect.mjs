@@ -457,17 +457,19 @@ async function mutateRuns(mutator, { root, cfg, input, scope, log, collectorKind
       if (!go) throw environment('Go mutation module is not available');
       return await go.mutateGo({ root, config: cfg, input, scope, log });
     }
-    if (input.runtime.name === 'rust') return await rustMutation('mutate', { root, cfg, input, scope, log, environment: runEnvironment });
+    if (input.runtime.name === 'rust') {
+      const rustScope = scope.changed
+        ? { ...scope, changed: Object.fromEntries(Object.entries(scope.changed).filter(([path]) => Object.hasOwn(input.sources, path))) }
+        : scope;
+      return await rustMutation('mutate', { root, cfg, input, scope: rustScope, log, environment: runEnvironment });
+    }
     if (input.runtime.name === 'dart') {
       const dart = await loadModule('dartMutator');
       if (!dart) throw environment('Dart mutation module is not available');
       return await dart.mutateDart({ root, config: cfg, input, scope, log });
     }
     if (input.runtime.name === 'ruby') {
-      // Ruby consumes catchers and firstCatch, but K15 reuse is withheld until the basis includes
-      // installed gems and Bundler/Gem path selectors; project lockfiles alone cannot prove parity.
-      const { reuse: _reuse, ...rubyScope } = scope;
-      const nativeScope = { ...rubyScope,
+      const nativeScope = { ...scope,
         changed: Object.fromEntries(Object.entries(scope.changed ?? {}).filter(([path]) => Object.hasOwn(input.sources, path))),
         targeted: scope.targeted ?? [] };
       return mutateRuby({ runner: externalRunner(root, cfg), root, cfg, input, scope: nativeScope });

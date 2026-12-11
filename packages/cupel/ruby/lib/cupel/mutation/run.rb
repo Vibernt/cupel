@@ -76,25 +76,41 @@ module Cupel
         catchers = scope.fetch('catchers', {})
         raise 'scope.catchers must be an object' unless catchers.is_a?(Hash)
         raise 'scope.catchers values must be arrays' unless catchers.values.all? { |ids| ids.is_a?(Array) }
+        reuse = scope.fetch('reuse', {})
+        raise 'scope.reuse must be an object' unless reuse.is_a?(Hash)
         results = {}
         scratch_root = File.join(root, '.scratch')
         Dir.mkdir(scratch_root, 0o700) unless Dir.exist?(scratch_root)
         Dir.mktmpdir('cupel-rubymut-', scratch_root) do |scratch|
           assessment = Assessment.new(root, scratch, deadline)
           selected.each do |site|
+            is_targeted = targeted?(site, own)
+            if !is_targeted && reuse.key?(site.id) && reuse[site.id].is_a?(Hash)
+              results[site.id] = reuse[site.id].merge('reused' => true)
+              next
+            end
             break if ::Process.clock_gettime(::Process::CLOCK_MONOTONIC) >= deadline
             result = assessment.assess(sources.fetch(site.source), site, Policy.select(input, site),
                                        first_catch: scope['firstCatch'] == true,
-                                       targeted: targeted?(site, own),
+                                       targeted: is_targeted,
                                        catchers: catchers.fetch(site.id, []))
             results[site.id] = result if result
           end
         end
         sources.each_value(&:assert_fresh!)
-        mutants = sites.filter_map { |site| entry(site, results[site.id]) if results[site.id] }
+        mutants = sites.filter_map do |site|
+          outcome = results[site.id]
+          next unless outcome
+          outcome.is_a?(Hash) ? outcome : entry(site, outcome)
+        end
         complete = own.filter_map do |id, paths|
           mine = sites.select { |site| paths.fetch(site.source, Set.new).include?(site.line) }
-          id if mine.all? { |site| results[site.id] && results[site.id][0] != 'error' }
+          id if mine.all? do |site|
+            outcome = results[site.id]
+            next false unless outcome
+            status = outcome.is_a?(Hash) ? outcome['status'] : outcome[0]
+            status != 'error'
+          end
         end.sort
         { 'mutants' => mutants, 'targeted' => complete, 'seed' => seed,
           'sampled' => sites.any? { |site| !results.key?(site.id) } }

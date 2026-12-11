@@ -1,14 +1,51 @@
 {
   "name": "@vibernt/cupel",
-  "version": "0.9.2",
-  "private": true,
-  "description": "Know which tests protect you. CLI and MCP for people and coding agents.",
+  "version": "0.10.0",
+  "description": "Know what your tests actually protect, and catch lost protection before it merges. Zero-dependency offline mutation guard and MCP server for humans and coding agents.",
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22" },
-  "bin": { "cupel": "bin/cupel.mjs" },
-  "exports": { ".": "./src/index.mjs" },
-  "files": ["bin", "src", "schemas", "ruby", "dart", "LICENSE", "NOTICE"],
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://vibernt.github.io/cupel/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vibernt/cupel.git",
+    "directory": "packages/cupel"
+  },
+  "bugs": {
+    "url": "https://github.com/Vibernt/cupel/issues"
+  },
+  "keywords": [
+    "mutation-testing",
+    "testing",
+    "coverage",
+    "mcp",
+    "coding-agents",
+    "ci",
+    "guard",
+    "offline",
+    "zero-dependencies"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "cupel": "bin/cupel.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "schemas",
+    "ruby",
+    "dart",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
   "scripts": {
     "test": "node --test --test-reporter=dot \"test/**/*.test.mjs\""
   }

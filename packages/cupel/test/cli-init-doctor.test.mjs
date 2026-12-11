@@ -86,6 +86,21 @@ test('cupel doctor validates a healthy project and catches invalid configs', asy
   const bad = await runCli(['doctor', '--root', p.root, '--json'], p.root);
   assert.equal(bad.exit, 1);
   assert.equal(JSON.parse(bad.out).ok, false);
+
+  // --check-updates is strictly human opt-in: refused with --json and skipped in CI (zero network).
+  const refused = await runCli(['doctor', '--root', p.root, '--check-updates', '--json'], p.root);
+  assert.equal(refused.exit, 2);
+  assert.match(refused.err, /interactive human checks only/);
+
+  writeFileSync(join(p.root, 'cupel.json'), JSON.stringify({ runners: { node: { tests: 'tests/**/*.test.mjs' } } }));
+  let ciOut = '';
+  let ciErr = '';
+  const ciExit = await main(['doctor', '--root', p.root, '--check-updates'], {
+    cwd: p.root, env: { ...process.env, NO_COLOR: '1', CI: 'true' }, colour: false,
+    out: (s) => { ciOut += s; }, err: (s) => { ciErr += s; },
+  });
+  assert.equal(ciExit, 0, ciErr);
+  assert.match(ciOut, /skipped in CI/);
 });
 
 test('ValiditySession reuses one persistent worker across ESM and CJS checks', async () => {

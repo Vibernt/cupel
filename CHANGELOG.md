@@ -4,6 +4,32 @@ All notable changes to Cupel (`@vibernt/cupel` CLI/engine and `vibernt-cupel` Py
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Release digests and verification evidence are recorded per tag on GitHub Releases and summarized below.
 
+## [0.10.0] - 2026-12-11
+
+CLI `@vibernt/cupel` **0.10.0** (public npm with OIDC provenance), Python collector `vibernt-cupel` **0.5.0** (GitHub Releases wheel). Release: [v0.10.0][0.10.0].
+
+### Added
+- **Content-hash mutant cache (`.cupel/cache.json` + `--no-cache`)**: SHA-256 keyed cache over `ReuseBasis` fingerprints (source bytes, covering test files, non-measured project files, runtime/env/lockfiles, and `firstCatch` mode). Measured **3.05×** faster on single-file repeat `guard` (`4,799 ms -> 1,572 ms`, `147/166` = `88.6%` cache hit) and **5.00×** faster on identical-tree repeat runs (`5,067 ms -> 1,014 ms`, `166/166` = `100%` hit), with `3/3` negative safety controls catching weakened edits, shared-helper edits, and untouched-source test weakenings (`0` false passes).
+- **Stratified per-file & per-fault-class sampling (`src/mutate/sample.mjs`, `vibernt_cupel/mutation_run.py`)**: Balances mutant budgets across files and fault operator classes instead of letting one large file consume the cap. On a skewed 1-large + 3-small PR under budgets `16`/`24`/`40` across 5 seeds, small-file coverage rose from `20%/40%/53.33%` to `100%`, small-file regression catch rose from `13.33%` to `100%` (`7.5×`), and operator diversity rose from `5.0–6.4` to `7.0`.
+- **Local `git log` churn prioritization (`src/cli/churn.mjs`)**: Zero-network, zero-dependency local commit-history scorer that prioritizes recently touched and fix-commit hotspot files when budgets are tight (`16.67% -> 66.67%` hotspot share and `0/2 -> 2/2` hotspot regressions caught at budget `6`; graceful `{}` fallback outside Git).
+- **Compact pointer-first agent output (`--agent` / `--format agent`, `src/cli/agent.mjs`)**: Deterministic, D5-compliant `<= 300`-token format emitting exact `file:line:col:op | hint | tests` pointers across `report` (`218` tok, `-76.5%` vs JSON), `audit` (`215` tok, `-81.4%` vs JSON / `-89.9%` vs SARIF), `guard` (`237` tok, `-71.5%` vs JSON / `-90.0%` vs SARIF), `check`, and `diff` (`120` tok, `-75.5%` vs JSON).
+- **Ruby (`Minitest`) safe cache & reuse (`src/mutate/reuse.mjs`, `ruby/lib/cupel/mutation/run.rb`)**: `ReuseBasis` now hashes `Gemfile.lock`, `BUNDLE_GEMFILE`/`BUNDLE_PATH`/`GEM_HOME`/`GEM_PATH`/`RUBYLIB`, and installed `.gemspec` digests so Ruby fault testing reuses unchanged outcomes via `--reuse` and `.cupel/cache.json` and invalidates immediately on any gem or lockfile change.
+- **Cloudflare `workerd` file-scoped V8 breakpoints (`src/collect/node/workerd.mjs`, `src/collect/node/hook.mjs`)**: `WorkerdCoverage` accepts a `shouldInstrument` predicate so non-target Worker scripts avoid breakpoint overhead and stay V8-optimized, alongside verified scratch-mode `.cupel/cache.json` reuse and early-stop.
+- **Explicit human opt-in `cupel doctor --check-updates`**: Checks `@vibernt/cupel` latest version on npm with a 3-second timeout and prints the GitHub Releases URL only when explicitly invoked by a human; refused with `--json`/`--agent` and skipped in `CI`. All default commands remain 100% offline with zero network calls.
+- **Benchmarks & reproducible harness (`bench/`)**: Added `bench/state-of-ai-tests/` (11/15 public OSS audit: `20,779` green tests, `76.50%` covered `strictKillRate` vs `80.41%` naive) and `bench/swt-bench-ab/` (paired 3-tier `N = 90` runnable `SWT-bench Lite` A/B plus full `N = 276` official Docker-graded paired A/B via `eval_docker.py`).
+
+### Fixed
+- **Go mutation `go vet` compatibility (`src/mutate-go/runner.mjs`)**: Passed `-vet=off` to `go test -c` / `go test -json` so `go vet`'s `suspect and` analyzer no longer aborts valid `|| -> &&` Go mutants on real OSS repositories.
+- **Rust `guard --changed` non-source diff filtering (`src/cli/collect.mjs`)**: Filtered `scope.changed` to measured Rust sources (`Object.hasOwn(input.sources, path)`) so non-source files like `Cargo.lock` in `git diff` no longer abort Rust mutation runs.
+- **Ruby Minitest `test_*.rb` file support (`packages/cupel-ruby/lib/cupel/mutation/process.rb`)**: Accepted both `test/**/*_test.rb` and `test/**/test_*.rb` Minitest naming conventions during fault execution.
+
+### Changed
+- **All 7 runtimes graduated to Core (0 Preview, 0 Experimental)**: JavaScript/TypeScript (`node:test`, Vitest, Jest), Python (`pytest`), Rust (`Cargo` + `cargo-mutants` / persistent sessions), Go (`go test` + `runtime/coverage`), Ruby (`Minitest`), Dart & Flutter (`dart test` / `flutter test`, Linux & macOS), and Cloudflare `workerd` (`node:test` + Miniflare 5) all ship at Core support with recorded real-repository acceptance and fast-PR cache/diff/guard verification.
+- **CLI help footer**: Added 1-line attribution footer (`Cupel v0.10.0 · MIT · Vibernt (https://vibernt.ai/cupel)`).
+
+### Removed
+- **Retired experimental Selective PR (`node-readonly-files-v2`)**: Removed the private experimental `pr-producer`, `pr-prepare`, and `pr` CLI commands, `cupel_pr_producer` / `cupel_pr_prepare` / `cupel_pr` MCP tools, `src/pr/`, `pr-result.schema.json`, and `docs/selective-pr.md`. Whole-suite `cupel guard` paired with `.cupel/cache.json` and `cupel diff` replaces it across all 7 Core runtimes without Node 26-only runtime pins or refusal fragility.
+
 ## [0.9.2] - 2026-12-08
 
 CLI `@vibernt/cupel` **0.9.2**, Python collector `vibernt-cupel` **0.5.0** (unchanged). Release: [v0.9.2][0.9.2] (tag commit `e22da72`; `vibernt-cupel-0.9.2.tgz` sha256 `2ecc079b29342ad9250535d1c7ff3a33d38ee861cccc61912a6a37772dd7d664`; `vibernt_cupel-0.5.0-py3-none-any.whl` sha256 `8e1fd6b1c36e62ac91694a492906109e5353911c9b547bc79e7b31a902e28fa8`).
@@ -155,6 +181,7 @@ CLI `@vibernt/cupel` **0.1.0**, Python collector `vibernt-cupel` **0.1.0**. Rele
 ### Added
 - Initial public MIT source release: pure deterministic `cupel-spec/1` engine, `report`, `review`, `check`, `guard`, `plan`, `label`, `import`, `validate`, `conformance`, local stdio MCP server (`cupel mcp`), core `node:test`, Vitest, Jest 30.2.0, and Python/pytest runners, and bounded Go/Ruby/Rust previews.
 
+[0.10.0]: https://github.com/Vibernt/cupel/releases/tag/v0.10.0
 [0.9.2]: https://github.com/Vibernt/cupel/releases/tag/v0.9.2
 [0.9.1]: https://github.com/Vibernt/cupel/releases/tag/v0.9.1
 [0.9.0]: https://github.com/Vibernt/cupel/releases/tag/v0.9.0

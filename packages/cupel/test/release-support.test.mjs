@@ -12,7 +12,7 @@ const support = read('docs/support.md');
 const entrypoints = [
   'README.md', 'docs/README.md', 'docs/private-use.md', 'docs/cli.md',
   'docs/mcp.md', 'docs/install.md', 'docs/jest.md', 'docs/go.md',
-  'docs/ruby.md', 'docs/rust.md', 'docs/selective-pr.md',
+  'docs/ruby.md', 'docs/rust.md', 'docs/dart.md', 'docs/workerd.md',
   'plans/DECISIONS.md', 'plans/HANDOFF.md',
 ];
 const normalized = (text) => text.replace(/\s+/g, ' ');
@@ -28,13 +28,19 @@ for (const path of entrypoints) {
   });
 }
 
-test('core full-guard matrix names every first-release runner and exact tested versions', () => {
+test('core full-guard matrix names all 7 Core runtimes and exact tested versions with 0 Preview and 0 Experimental', () => {
   const core = rows.filter((row) => /\*\*Core/.test(row));
+  assert.equal(rows.some((row) => /Preview|Experimental/i.test(row)), false, 'v0.10.0 must have 0 Preview and 0 Experimental rows');
   for (const [runner, version] of [
     [/node:test/, /22\.23\.3.*26\.7\.0/],
     [/Vitest/, /4\.1\.11.*5\.0\.1/],
     [/Jest/, /30\.2\.0/],
     [/pytest/, /3\.12\+.*3\.14\.8.*9\.1\.1/],
+    [/Cargo/, /1\.97\.1.*27\.1\.0/],
+    [/Go/, /1\.27\.1/],
+    [/Ruby/, /4\.0\.7.*6\.0\.0/],
+    [/Dart and Flutter/, /3\.14\.1.*3\.50\.1/],
+    [/workerd/, /Miniflare 5/],
   ]) {
     const row = core.find((candidate) => runner.test(candidate));
     assert.ok(row, `missing core runner ${runner}`);
@@ -73,49 +79,23 @@ test('core full-guard matrix names every first-release runner and exact tested v
   assert.match(jest, /Native ESM test files.*transforms remain unsupported/);
 });
 
-test('native support remains bounded preview with fixture evidence and unrun real-repository gates', () => {
-  for (const [runner, version] of [
-    ['Go', /1\.27\.1/], ['Ruby', /4\.0\.7.*6\.0\.0/], ['Rust', /1\.97\.1/],
-  ]) {
-    const row = rows.find((candidate) => candidate.includes(`Bounded preview — ${runner}`));
-    assert.ok(row, `${runner} must have a bounded preview row`);
-    assert.match(row, version);
-    assert.match(row, /installed fixture acceptance pass/);
-    assert.match(row, /Real-repository acceptance is unrun/);
-    const doc = normalized(read(`docs/${runner.toLowerCase()}.md`));
-    assert.match(doc, /Bounded preview/);
-    assert.match(doc, /real-repository.*acceptance is unrun/i);
-  }
+test('retired selective PR docs and commands are cleanly removed', () => {
+  assert.equal(existsSync(resolve(ROOT, 'docs/selective-pr.md')), false);
+  assert.equal(existsSync(resolve(ROOT, 'packages/cupel/src/cli/pr.mjs')), false);
+  assert.equal(existsSync(resolve(ROOT, 'packages/cupel/schemas/pr-result.schema.json')), false);
 });
 
-test('experimental selection is retained outside supported first-release claims', () => {
-  const selection = rows.find((row) => /Experimental.*selective PR/.test(row));
-  assert.ok(selection);
-  assert.match(selection, /26\.7\.0/);
-  assert.match(selection, /Outside the supported first release/);
-  assert.match(selection, /Node 22 selective execution refuses/);
-  for (const path of ['README.md', 'docs/selective-pr.md', 'docs/cli.md', 'docs/mcp.md']) {
-    const text = normalized(read(path));
-    assert.match(text, /experimental/i, path);
-    assert.match(text, /outside the supported first release/i, path);
-  }
-  const cli = read('docs/cli.md');
-  const mcp = read('docs/mcp.md');
-  for (const command of ['pr-producer', 'pr-prepare', 'pr']) assert.ok(cli.includes(`\`${command}\``));
-  for (const tool of ['cupel_pr_producer', 'cupel_pr_prepare', 'cupel_pr']) assert.ok(mcp.includes(`\`${tool}\``));
-  assert.match(read('docs/selective-pr.md'), /wholeGuardPass: false/);
-  assert.doesNotMatch(read('README.md'), /Selective PR execution is not shipped/);
-});
-
-test('support freeze retains unpublished package guards, refusals and unverified hosted enforcement', () => {
+test('support freeze retains PyPI private guard, refusals and unverified hosted enforcement', () => {
   const text = normalized(support);
   assert.match(text, /public GitHub source publication is authorized/);
-  assert.match(text, /npm and PyPI remain unpublished/);
+  assert.match(text, /PyPI remains unpublished/);
   assert.match(text, /Hosted required-check enforcement and branch protection remain unverified/);
   assert.match(text, /No automatic fallback/);
   assert.match(text, /no generic CI speedup is claimed/);
-  assert.match(text, /Registry uploads.*publishing tags\/releases.*social posting.*separate explicit owner approval/);
-  assert.equal(JSON.parse(read('packages/cupel/package.json')).private, true);
+  assert.match(text, /@vibernt\/cupel.*npm/);
+  const cupelPkg = JSON.parse(read('packages/cupel/package.json'));
+  assert.equal(cupelPkg.private, undefined);
+  assert.equal(cupelPkg.publishConfig?.access, 'public');
   assert.match(read('packages/cupel-py/pyproject.toml'), /Private :: Do Not Upload/);
 });
 
@@ -123,6 +103,7 @@ const currentDocs = [
   'README.md', 'CONTRIBUTING.md', 'docs/README.md', 'docs/install.md',
   'docs/private-use.md', 'docs/support.md', 'docs/development.md',
   'docs/cli.md', 'docs/mcp.md', 'docs/python.md', 'docs/vitest.md',
+  'docs/rust.md', 'docs/go.md', 'docs/ruby.md', 'docs/dart.md', 'docs/workerd.md',
 ];
 
 test('current documentation distinguishes the versioned MIT source from historical artifacts', () => {
@@ -133,10 +114,10 @@ test('current documentation distinguishes the versioned MIT source from historic
   for (const text of [readme, install, support, read('docs/private-use.md')]) {
     assert.ok(text.includes(manifest.version), 'current source version must be discoverable');
   }
-  assert.equal(manifest.version, '0.9.2');
+  assert.equal(manifest.version, '0.10.0');
   assert.equal(manifest.license, 'MIT');
   assert.equal(rootManifest.license, manifest.license);
-  assert.match(readme, /\[MIT\]\(LICENSE\)/);
+  assert.match(readme, /\[MIT\]\(LICENSE\)|href="LICENSE">MIT/);
   assert.match(read('LICENSE'), /^MIT License/);
   assert.match(read('docs/private-use.md'), /historical private 0\.0\.0 artifact/);
   assert.match(install, new RegExp(`vibernt-cupel-${manifest.version.replaceAll('.', '\\.')}\\.tgz`));
@@ -144,7 +125,6 @@ test('current documentation distinguishes the versioned MIT source from historic
   assert.match(install, new RegExp(`vibernt_cupel-${pythonVersion.replaceAll('.', '\\.')}-py3-none-any\\.whl`));
   assert.match(install, /npm pack --offline --ignore-scripts/);
   assert.match(install, /npm install --offline --ignore-scripts --no-audit --no-fund/);
-  assert.doesNotMatch(readme, /^\s*(?:npm|pnpm|yarn) (?:install|add).*@vibernt\/cupel\s*$/m);
   assert.match(readme, /Node \*\*22\+/);
   assert.match(readme, /Python \*\*3\.12\+/);
 });
@@ -167,7 +147,7 @@ test('owner GitHub source authorization preserves separate package and posting d
 test('documentation index exposes usage, runner, extension and verification routes', () => {
   const index = read('docs/README.md');
   for (const path of ['install.md', 'private-use.md', 'support.md', 'cli.md', 'mcp.md',
-    'jest.md', 'vitest.md', 'python.md', 'go.md', 'ruby.md', 'rust.md',
+    'jest.md', 'vitest.md', 'python.md', 'go.md', 'ruby.md', 'rust.md', 'dart.md', 'workerd.md',
     'extending/README.md', 'development.md']) {
     assert.ok(index.includes(`](${path})`), `docs index missing ${path}`);
   }
@@ -177,7 +157,6 @@ test('documentation index exposes usage, runner, extension and verification rout
     'CUPEL_REQUIRE_RESTRICTED_RUST']) {
     assert.ok(development.includes(flag), `missing explicit gate ${flag}`);
   }
-  assert.match(development, /CUPEL_PR_NODE/);
   assert.match(development, /Hosted CI/);
   assert.match(development, /Ubuntu, macOS\s+and\s+Windows/);
   assert.match(development, /Node \*\*22\.23\.3\*\* and \*\*26\.7\.0\*\*/);

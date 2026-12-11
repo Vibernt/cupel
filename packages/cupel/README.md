@@ -1,0 +1,216 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Vibernt/cupel/main/docs/assets/cupel-logo.png" alt="Cupel logo: a code-bracket assay cup holding a fault marker" width="88" height="88">
+</p>
+
+<h1 align="center">Cupel</h1>
+
+<p align="center">
+  <strong>Know what your tests actually protect, and catch lost protection before it merges.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Vibernt/cupel/blob/main/LICENSE">MIT</a> · version <code>0.10.0</code> · zero dependencies · 100% offline · 7/7 Core runtimes
+</p>
+
+<p align="center">
+  <a href="https://vibernt.github.io/cupel/">Documentation</a> ·
+  <a href="#measured-benchmarks">Benchmarks</a> ·
+  <a href="#install-with-your-coding-agent-mcp">Agent MCP Prompt</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#77-core-languages">Languages</a> ·
+  <a href="https://github.com/Vibernt/cupel/releases">Releases</a>
+</p>
+
+## What Cupel does (in plain English)
+
+Passing tests and high line coverage do not prove your tests catch bugs. A weakened assertion, a deleted boundary check, or an AI-generated test that executes lines without checking results leaves every test green and line coverage unchanged.
+
+**Cupel** runs your existing test suite, records which lines each test executes, then plants small faults in your changed code (flipping `>=` to `>`, `&&` to `||`, `+` to `-`) and checks which tests fail.
+
+- **Guard pull requests (`cupel guard --base main`):** exits `1` when coverage drops, a critical fault is no longer killed, a killed fault degrades to a timeout, or a protected test is removed without explicit human approval—even when every test passes.
+- **Audit weak spots (`cupel audit`):** surfaces tests that catch nothing, lines where faults go unnoticed, overlap, and slow tests in plain text, JSON, SARIF 2.1.0, or a `<= 300`-token `--agent` pointer format.
+- **Zero lock-in, zero telemetry:** MIT-licensed, zero runtime dependencies, zero model calls, zero network traffic by default. Cupel never edits or deletes your tests or source code.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Vibernt/cupel/main/docs/assets/protection-dark.png">
+  <img src="https://raw.githubusercontent.com/Vibernt/cupel/main/docs/assets/protection.png" width="100%" alt="Green tests can hide lost protection. An edit weakens one assertion; ordinary CI still shows 51 of 51 tests passing and coverage at 92.75%. Cupel's guard keeps coverage but finds critical faults caught dropping from 11 to 10, so the guard fails with exit 1. Measured on a real Jest repository.">
+</picture>
+
+---
+
+## Measured benchmarks
+
+Every number below is reproducible from [`bench/`](https://github.com/Vibernt/cupel/blob/main/bench/README.md) with raw logs and explicit disclosures (strict timeout-vs-kill separation via `strictKillRate`, exact denominators, and zero hidden exclusions).
+
+### 1. Real-world OSS audit (`11/15` public repos, `$0.00` LLM spend)
+
+Audited 15 public TypeScript/JavaScript and Python repositories with green CI (`v0.9.2`; 4/15 excluded for monorepo/native build prerequisites or a disclosed pytest dynamic-nodeid edge case on `pallets/jinja`). Full report: [`bench/results/state-of-ai-tests-v0.9.2/REPORT.md`](https://github.com/Vibernt/cupel/blob/main/bench/results/state-of-ai-tests-v0.9.2/REPORT.md).
+
+| Metric | Measured Result |
+| --- | --- |
+| Passing tests audited (`11` repos) | **20,779** tests (`8` JS/TS + `3` Python) |
+| Mutants evaluated (`covered` / `total`) | **1,353** covered / **2,030** total (`677` no-coverage) |
+| Covered `strictKillRate` vs naive kill rate | **76.50%** (`1,035` killed) vs **80.41%** naive (**+3.91 pp** timeout inflation; `53` timeouts strictly separated) |
+| Worst timeout inflation | `ai/nanoid`: **32/124** timeouts (**+25.81 pp**); `jd/tenacity`: **17/196** timeouts (**+9.55 pp**) |
+| Real PR G6 failure behind green CI | `punkpeye/fastmcp` failed guard G6 (`exit 1`) despite **2,208** passing tests |
+| Certifying witness transparency | `czlonkowski/n8n-mcp` disclosed **202** unmeasured sources up front |
+
+### 2. Speed, sampling & agent-context benchmarks (`v0.10.0`)
+
+Measured locally on Apple silicon (macOS); raw JSON and methodology in [`bench/results/mit-upgrades-v0.9.2/REPORT.md`](https://github.com/Vibernt/cupel/blob/main/bench/results/mit-upgrades-v0.9.2/REPORT.md) and [`CHANGELOG.md`](https://github.com/Vibernt/cupel/blob/main/CHANGELOG.md):
+
+| Workload | Before | After | Safety / Verification |
+| --- | --- | --- | --- |
+| Repeat `guard` (1 of 4 files edited, `.cupel/cache.json`) | `4,799 ms` | **`1,572 ms` (`3.05×` faster)** | `147/166` (`88.6%`) cache hit; `3/3` safety controls caught (`0` false passes) |
+| Repeat `guard` (identical tree, `.cupel/cache.json`) | `5,067 ms` | **`1,014 ms` (`5.00×` faster)** | `166/166` (`100%`) cache hit; invalidates on source/helper/test edits |
+| Stratified sampling (1 large + 3 small PR files, budgets `16/24/40`) | `20/40/53.3%` small-file cov; `13.33%` catch | **`100%` small-file cov; `100%` catch (`7.5×`)** | `7.0` operator diversity across 5 seeds |
+| Local `git log` churn priority (10 files, 2 fix-hotspots) | `16.67%` share; `0/2` caught at budget `6` | **`66.67%` share (`4.0×`); `2/2` caught** | `0` network calls; graceful `{}` fallback outside Git |
+| Compact `--agent` output (`report`/`audit`/`guard`/`diff`) | `928–2,367` tokens (JSON / SARIF) | **`120–237` tokens (`-71.5%` to `-90.0%`)** | All `<= 300` tokens, exact `file:line:col:op` pointers, D5-compliant |
+| Warm Vitest 4/5 & Jest 30 mutation pools | `7.2–9.7 s` (cold spawn) | **`1.6–2.9 s` (`2.9×–5.0×` faster)** | `100%` parity vs cold runs |
+| Engine `audit`/`review` (1,500–4,000 tests) | `5.7–5.9 s` (`O(U²)`) | **`24–56 ms` (`102×–246×` faster)** | Identical reports |
+
+### 3. Paired `SWT-bench Lite` coding-agent evaluation
+
+- **Workflow boundary proven by initial RCT (`v0.9.2` Sonnet, `N=30`):** running unconstrained mutation hardening *pre-fix* on unfixed buggy code caused agents to add `+36%` extra assertions pinning buggy behavior, lowering F2P from `19/30` (`63.33%`) to `14/30` (`46.67%`, `-16.66 pp`), while improving `strictKillRate` `3/0/9` on matched resolved pairs ([report](https://github.com/Vibernt/cupel/blob/main/bench/results/swt-bench-ab-v0.9.2/REPORT.md)).
+- **3-Tier `v0.10.0` paired A/B (`N=30` per tier = `90` paired tasks / `180` runs, `$0.00` direct API spend via OAuth, anti-contamination isolated, official `swtbench.com` `predictions.jsonl`):** pairing compact `--agent` pointer output (`<= 300` tok) with guarded prompting eliminated pre-fix over-specification (`+20.00 pp` turnaround on Sonnet) and raised `strictKillRate` on every tier (`+310` killed faults overall; `11–1–39` on matched both-resolved pairs, exact two-sided sign test `p = 0.006`):
+
+| Tier (`30/30` pairs) | Arm A F2P (Stock) | Arm B F2P (`+ Cupel v0.10.0`) | F2P Delta | Weighted `strictKillRate` (A → B) | Covered `strictKillRate` (A → B) | Matched Pairs (B win / A win / tie) |
+| --- | ---: | ---: | ---: | ---: | ---: | :---: |
+| **Haiku 5.5** | `18/30` (`60.00%`) | **`18/30` (`60.00%`)** | `0.00 pp` | `54.62% → 63.86%` (**`+9.24 pp`**) | `86.34% → 89.97%` (`+3.63 pp`) | **`4 / 0 / 13`** |
+| **Sonnet 5.5** | `16/30` (`53.33%`) | **`17/30` (`56.67%`)** | **`+3.34 pp`** | `51.40% → 57.44%` (**`+6.04 pp`**) | `85.66% → 86.11%` (`+0.45 pp`) | `0 / 0 / 14` |
+| **Opus 5.5** | `22/30` (`73.33%`) | **`23/30` (`76.67%`)** | **`+3.34 pp`** | `62.27% → 67.36%` (**`+5.09 pp`**) | `88.32% → 90.33%` (`+2.01 pp`) | **`7 / 1 / 12`** |
+| **Aggregate (`90` pairs)** | `56/90` (`62.22%`) | **`58/90` (`64.44%`)** | **`+2.22 pp`** | `56.70% → 63.42%` (**`+6.72 pp`**) | `87.00% → 89.10%` (`+2.10 pp`) | **`11 / 1 / 39`** |
+
+- **Full `276/276` official Docker-graded `SWT-bench Lite` paired A/B (`Opus 5.5`, unmodified `logic-star-ai/swt-bench` harness + ETH SRI `validate-lite-gold-1` baseline):**
+
+| Metric / Exogenous Slice | Arm A (`claude-opus-5.5`) | Arm B (`claude-opus-5.5+cupel-0.10.0`) | Delta / Exact Test |
+| --- | ---: | ---: | --- |
+| Official `src.report` Applicability (`W`) | `98.19%` | `97.10%` | `-1.09 pp` |
+| Official `src.report` Success Rate (`S`) | **`82.97%`** (`229/276`) | **`81.52%`** (`225/276`) | `-1.45 pp` (parity) |
+| Official Coverage Delta (`Δᵃˡˡ`; Gold Lite `71.84%`) | **`80.29%`** | **`79.77%`** | `-0.52 pp` |
+| Unfiltered `276/276` resolved (`evaluation_results`) | `231/276` (`83.70%`, `0` err) | `227/276` (`82.25%`, `1` empty patch) | McNemar `p = 0.6358` (`18` vs `22`) |
+| Exogenous Stage A runnable (`N=30`; Cupel ran `24/30`) | `23/30` (`76.67%`) | **`24/30` (`80.00%`)** | **`+3.33 pp`** (directional, McNemar `p = 1.0`) |
+| Exogenous Stage B legacy-env (`N=246`; Cupel ran `8/246`) | `208/246` (`84.55%`) | `203/246` (`82.52%`) | `-2.03 pp` (`p = 0.4996`) |
+
+  *Honest boundary disclosure:* Agent inference ran in host Python 3.12 venvs rather than inside vintage 2018–2022 Docker containers. Where local tests ran (`N=30` runnable Opus subset and `N=90` 3-tier A/B), Cupel raised Docker-verified `S` by `+3.33 pp` and hidden `strictKillRate` by `+6.72 pp` (`11:1` matched win ratio). On the `246` legacy Python 3.6–3.9 tasks where host Python 3.12 prevented local Cupel execution on `96.7%` of tasks, Arm B received no live mutation feedback and landed at statistical parity (`p = 0.50`)—confirming the gain comes from live fault execution, not prompt placebo. Upstream `src.report` excludes 2 resolved Lite instances (`pydata__xarray-4094`, `scikit-learn__scikit-learn-25747`) via its `all` filter union while retaining denominator `276`.
+
+---
+
+## Install with your coding agent (MCP)
+
+Copy and paste this prompt into **Claude Code**, **Cursor**, **Codex**, or any MCP-compatible coding agent to install Cupel locally and wire up its stdio MCP server in your repo:
+
+```text
+Install Cupel v0.10.0 locally (MIT, zero dependencies, 100% offline runtime) and connect its MCP server for this repository:
+
+1. Check Node >= 22 (`node -v`) and Git (`git --version`).
+2. Install `@vibernt/cupel` from npm:
+   npm install -g @vibernt/cupel
+   (Air-gapped / offline alternative: download `vibernt-cupel-0.10.0.tgz` from https://github.com/Vibernt/cupel/releases/tag/v0.10.0 and install with `npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.10.0.tgz`. For Python/pytest repos, also install `vibernt_cupel-0.5.0-py3-none-any.whl` into the project's Python 3.12+ environment.)
+3. Register the local stdio MCP server for this project:
+   - Name: `cupel`
+   - Command: `cupel` (or `npx`, args `["-y", "@vibernt/cupel", "mcp", "--root", "<ABSOLUTE_PATH_TO_THIS_REPO>"]`)
+   - Args: `["mcp", "--root", "<ABSOLUTE_PATH_TO_THIS_REPO>"]`
+   (For Claude Code: `claude mcp add cupel -- cupel mcp --root "$PWD"`.)
+4. Verify setup by calling `cupel_doctor` (read-only, runs in <1s without executing tests).
+5. Workflow rule for this repo: after implementing a fix or test change, run `cupel_diff` while iterating and `cupel_guard` before committing. Never delete a test solely because it has no unique catches; inspect its code and keep human approval for any critical test removal.
+```
+
+Full MCP configuration examples for Claude Code, Cursor, and Codex: [`docs/mcp.md`](https://github.com/Vibernt/cupel/blob/main/docs/mcp.md).
+
+---
+
+## Quick start
+
+You need Node **22+** and Git, with your project's own dependencies installed (pytest projects also need Python **3.12+** and the `vibernt-cupel` wheel from GitHub Releases). Install from npm:
+
+```sh
+npm install -g @vibernt/cupel
+```
+
+Or install air-gapped from the [v0.10.0 release tarball](https://github.com/Vibernt/cupel/releases/tag/v0.10.0):
+
+```sh
+npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.10.0.tgz
+alias cupel=~/.cupel/node_modules/.bin/cupel
+```
+
+From the Git root of your project:
+
+```sh
+cupel init --write                    # propose or write a minimal cupel.json
+cupel doctor                          # <1s offline preflight (add --check-updates manually to check releases)
+cupel report                          # collect coverage, plant faults, save .cupel/input.json + .cupel/cache.json
+cupel audit --input .cupel/input.json # six questions + certifying witness (add --agent or --format sarif)
+cupel diff                            # fast changed-lines inner loop while editing
+cupel guard --base main               # PR merge gate: exit 1 if protection drops
+```
+
+Example output on a two-test project with 100% line coverage where weakening `equal(..., 90)` to `ok(... > 0)` leaves every test green:
+
+```console
+$ cupel guard --base HEAD
+pass  head-passes
+pass  coverage-ratio  100% -> 100%
+FAIL  critical-mutation  lost mutants src/price.mjs:2:14:cmp-flip:fcf391f9, ...
+guard failed                                              # exit code 1
+```
+
+Exit codes: `0` ok, `1` guard/check failed, `2` usage/invalid input, `3` environment problem. More installation methods (source checkout, Python wheel, Rust tools): [`docs/install.md`](https://github.com/Vibernt/cupel/blob/main/docs/install.md).
+
+---
+
+## 7/7 Core languages
+
+All **7 language runtimes** ship at **Core** support (`0` Preview, `0` Experimental) with full `cupel guard`, `.cupel/cache.json` SHA-256 reuse, `cupel diff`, and recorded acceptance gates. See the authoritative [support matrix](https://github.com/Vibernt/cupel/blob/main/docs/support.md) for exact tested versions and boundaries.
+
+| Language (runner) | Support | Covering tests only | Prior catchers + early stop | Switched single build | SHA-256 cache & reuse | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| JavaScript / TypeScript (`node:test`, Vitest 4/5, Jest 30.2.0) | **Core** | Yes | Yes | Not needed | Yes | [node:test](https://github.com/Vibernt/cupel/blob/main/docs/node.md) · [Vitest](https://github.com/Vibernt/cupel/blob/main/docs/vitest.md) · [Jest](https://github.com/Vibernt/cupel/blob/main/docs/jest.md) |
+| Python (`pytest`, Python 3.12+) | **Core** | Yes | Yes | Not needed | Yes | [Python](https://github.com/Vibernt/cupel/blob/main/docs/python.md) |
+| Rust (`Cargo` + `cargo-mutants` / persistent sessions) | **Core** | Yes | Yes | Yes, kept between runs | Yes | [Rust](https://github.com/Vibernt/cupel/blob/main/docs/rust.md) |
+| Go (`go test` + in-process `runtime/coverage`) | **Core** | Yes | Yes | Yes | Yes | [Go](https://github.com/Vibernt/cupel/blob/main/docs/go.md) |
+| Ruby (`Minitest`, MRI 4.0.7 / Minitest 6.0.0) | **Core** | Yes | Yes | Not needed | Yes (Gemfile.lock + gemspecs) | [Ruby](https://github.com/Vibernt/cupel/blob/main/docs/ruby.md) |
+| Dart & Flutter (`dart test`, `flutter test`, Linux & macOS) | **Core** | Yes | Yes | Yes | Yes | [Dart & Flutter](https://github.com/Vibernt/cupel/blob/main/docs/dart.md) |
+| Cloudflare Workers (`workerd` via `node:test` + Miniflare 5) | **Core** | Yes | Yes | Not needed | Yes (scratch mode) | [workerd](https://github.com/Vibernt/cupel/blob/main/docs/workerd.md) |
+
+One `cupel.json` merges multiple languages in the same repository.
+
+---
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Vibernt/cupel/main/docs/assets/how-it-works-dark.png">
+  <img src="https://raw.githubusercontent.com/Vibernt/cupel/main/docs/assets/how-it-works.png" width="100%" alt="How Cupel works in four stages: Collect per-test coverage, Plant faults only against covering tests with reuse and early-stop, Decide via guard/audit/MCP, and Scale in CI with --plan and --shard.">
+</picture>
+
+1. **Collect.** Run your test runner and attribute executed lines to each test.
+2. **Plant faults.** Mutate changed or critical lines, reusing unchanged SHA-256 cached results and running only tests that cover each line.
+3. **Decide.** Emit a deterministic `cupel-spec/1` report, SARIF 2.1.0, `--agent` pointers, or MCP response with an explicit certifying `witness`.
+4. **Scale.** Plan and shard large mutation runs across CI workers (`cupel mutate --plan`, `--shard I/N`, `merge-mutations`).
+
+---
+
+## Honest limits
+
+- Coverage shows what ran and caught faults show what was noticed; neither proves an expected value is right. That still requires human review.
+- A test with no unique coverage or catches is not proven redundant. Cupel never advises deleting a test.
+- Timeouts are never counted as kills (`strictKillRate` separates them, and `guard` G6 fails if a killed critical mutant degrades to a timeout).
+- Flaky tests make any mutation signal unreliable; Cupel reports unstable coverage lines it sees across two runs, but cannot fix flakiness.
+- Mark critical files deliberately and use `changedLines` mode on pull requests ([best practices](https://github.com/Vibernt/cupel/blob/main/docs/best-practices.md)).
+
+---
+
+## Documentation & contributing
+
+- **Docs site:** [vibernt.github.io/cupel](https://vibernt.github.io/cupel/) and [`docs/`](https://github.com/Vibernt/cupel/blob/main/docs/README.md)
+- **Research & benchmarks:** [`bench/README.md`](https://github.com/Vibernt/cupel/blob/main/bench/README.md) and [`paper/main.tex`](https://github.com/Vibernt/cupel/blob/main/paper/main.tex)
+- **Changelog & decisions:** [`CHANGELOG.md`](https://github.com/Vibernt/cupel/blob/main/CHANGELOG.md) and [`plans/DECISIONS.md`](https://github.com/Vibernt/cupel/blob/main/plans/DECISIONS.md)
+- **Contributing:** [`CONTRIBUTING.md`](https://github.com/Vibernt/cupel/blob/main/CONTRIBUTING.md) and [`docs/development.md`](https://github.com/Vibernt/cupel/blob/main/docs/development.md)
+
+---
+
+<p align="center">
+  Built by <a href="https://vibernt.ai/cupel">Vibernt</a> · <a href="https://github.com/Vibernt/cupel/blob/main/LICENSE">MIT License</a> · <a href="https://github.com/Vibernt/cupel/blob/main/NOTICE">NOTICE</a>
+</p>

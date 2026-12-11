@@ -15,7 +15,7 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { basename, delimiter, dirname, join, relative, sep } from 'node:path';
 import { anyGlobMatches } from '../engine/match.mjs';
 import { lines as parseLines } from '../engine/lines.mjs';
 import { cmp } from '../engine/order.mjs';
@@ -26,7 +26,8 @@ const SKIP_DIRS = new Set(['.git', '.hg', '.svn', 'node_modules', 'target', '.cu
 const OWN_DIRS = new Set(['.cupel', '.scratch']);
 const ENV_KEYS = ['NODE_OPTIONS', 'NODE_ENV', 'NODE_PATH', 'PYTHONPATH', 'PYTHONHASHSEED', 'PYTHONOPTIMIZE',
   'PYTHONWARNINGS', 'PYTEST_ADDOPTS', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTDOCFLAGS', 'CARGO_BUILD_RUSTFLAGS',
-  'GOFLAGS', 'GOOS', 'GOARCH', 'CGO_ENABLED', 'RUBYOPT', 'DART_VM_OPTIONS', 'FLUTTER_ROOT', 'PUB_CACHE', 'CI', 'TZ',
+  'GOFLAGS', 'GOOS', 'GOARCH', 'CGO_ENABLED', 'RUBYOPT', 'RUBYLIB', 'BUNDLE_GEMFILE', 'BUNDLE_PATH',
+  'BUNDLE_WITHOUT', 'BUNDLE_WITH', 'GEM_HOME', 'GEM_PATH', 'DART_VM_OPTIONS', 'FLUTTER_ROOT', 'PUB_CACHE', 'CI', 'TZ',
   'LANG', 'LC_ALL'];
 // Languages whose compiler copies code across files (constants, macros, generics, inlining):
 // coverage cannot say which sources a test depends on, so every source is part of the basis. Dart's constants
@@ -148,13 +149,72 @@ export function fileHashes(root, files = projectFiles(root), { ignore = [], excl
   return out;
 }
 
+function findSpecDirs(dir, depth, out) {
+  if (depth < 0) return;
+  let entries;
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    if (!e.isDirectory()) continue;
+    const full = join(dir, e.name);
+    if (e.name === 'specifications') out.add(full);
+    else if (depth > 0) findSpecDirs(full, depth - 1, out);
+  }
+}
+
+function addRubyOutsideState(out, real, env, ruby) {
+  const hasRubyManifest = existsSync(join(real, 'Gemfile')) || existsSync(join(real, 'Gemfile.lock'));
+  const hasRubyEnv = Boolean(env.BUNDLE_GEMFILE || env.BUNDLE_PATH || env.GEM_HOME || env.GEM_PATH);
+  if (!ruby && !hasRubyManifest && !hasRubyEnv) return;
+  if (env.BUNDLE_GEMFILE) {
+    for (const candidate of [env.BUNDLE_GEMFILE, `${env.BUNDLE_GEMFILE}.lock`]) {
+      let st; try { st = statSync(candidate); } catch { continue; }
+      if (st.isFile()) {
+        const h = hashFile(candidate, st);
+        if (h) out.set(`<deps>/ruby-bundler/${basename(candidate)}`, h);
+      }
+    }
+  }
+  const specDirs = new Set();
+  if (env.GEM_HOME) specDirs.add(join(env.GEM_HOME, 'specifications'));
+  if (env.GEM_PATH) {
+    for (const dir of String(env.GEM_PATH).split(delimiter).filter(Boolean)) specDirs.add(join(dir, 'specifications'));
+  }
+  if (env.BUNDLE_PATH) findSpecDirs(env.BUNDLE_PATH, 4, specDirs);
+  if (existsSync(join(real, 'vendor', 'bundle'))) findSpecDirs(join(real, 'vendor', 'bundle'), 4, specDirs);
+  if (ruby) {
+    const r = spawnSync('ruby', ['-e', 'puts Gem.path.join("\\n")'], { cwd: real, env, encoding: 'utf8', timeout: 5000 });
+    if (!r.error && r.status === 0) {
+      for (const dir of r.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)) specDirs.add(join(dir, 'specifications'));
+    }
+  }
+  const resolved = new Set();
+  for (const dir of [...specDirs].sort(cmp)) {
+    let realDir;
+    try { realDir = realpathSync(dir); } catch { continue; }
+    if (resolved.has(realDir)) continue;
+    resolved.add(realDir);
+    let entries;
+    try { entries = readdirSync(realDir).filter((n) => n.endsWith('.gemspec')).sort(cmp); } catch { continue; }
+    const digest = createHash('sha256');
+    for (const name of entries) {
+      const full = join(realDir, name);
+      let st; try { st = statSync(full); } catch { continue; }
+      if (!st.isFile()) continue;
+      const h = hashFile(full, st);
+      if (h) digest.update(`${name}\0${h}\n`);
+    }
+    out.set(`<deps>/ruby-gems/${sha(realDir).slice(0, 16)}`, digest.digest('hex'));
+  }
+}
+
 /**
  * State outside the project's own files that changes test results: installed dependencies
- * (package managers' records, Python virtual environments' installed distributions), and,
- * for a project inside a larger repository, the files directly in each enclosing folder up
- * to the repository root (shared manifests, lock files and tool configs).
+ * (package managers' records, Python virtual environments' installed distributions, Ruby
+ * Bundler manifests and installed gem specifications), and, for a project inside a larger
+ * repository, the files directly in each enclosing folder up to the repository root
+ * (shared manifests, lock files and tool configs).
  */
-export function outsideState(root, env = process.env) {
+export function outsideState(root, env = process.env, { ruby = false } = {}) {
   const out = new Map();
   const real = realpathSync(root);
   for (const rel of DEPENDENCY_RECORDS) {
@@ -175,6 +235,7 @@ export function outsideState(root, env = process.env) {
       }
     }
   }
+  addRubyOutsideState(out, real, env, ruby);
   const top = gitTop(root);
   if (top && top !== real && real.startsWith(`${top}${sep}`)) {
     for (let dir = dirname(real); dir.length >= top.length; dir = dirname(dir)) {
@@ -224,7 +285,8 @@ export class ReuseBasis {
     this.hashes = hashes ?? fileHashes(root, projectFiles(root), { ignore: this.ignore, exclude: ownRels });
     if (hashes) for (const rel of ownRels) this.hashes.delete(rel);
     const envKeys = [...new Set([...ENV_KEYS, ...reuseOption(cfg, 'env')])].sort(cmp);
-    for (const [key, hash] of outsideState(root, env)) this.hashes.set(key, hash);
+    const isRuby = input?.runtime?.name === 'ruby' || Boolean(input?.runtimes?.some((r) => r.name === 'ruby'));
+    for (const [key, hash] of outsideState(root, env, { ruby: isRuby })) this.hashes.set(key, hash);
     this.context = JSON.stringify({
       format: 'cupel-reuse/1', cupel: VERSION, platform: process.platform, arch: process.arch,
       runtime: input.runtime ?? null, runtimes: input.runtimes ?? null, runners: cfg?.runners ?? {},

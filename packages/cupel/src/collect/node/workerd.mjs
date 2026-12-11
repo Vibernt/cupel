@@ -103,8 +103,9 @@ const DRAIN = `(() => { const s = ${HITS}; if (!s) return "[]"; const a = [...s]
  * drained and removed, so hot code stops paying for them; each take restores them.
  */
 export class WorkerdCoverage {
-  constructor({ port, relOf, sourceText, notes, wasmOf = () => null }) {
+  constructor({ port, relOf, sourceText, notes, wasmOf = () => null, shouldInstrument = () => true }) {
     this.port = port; this.relOf = relOf; this.sourceText = sourceText; this.notes = notes; this.wasmOf = wasmOf;
+    this.shouldInstrument = shouldInstrument;
     this.loads = new Set(); this.reported = new Set(); this.wasmSeen = new Set();
     this.sessions = new Map(); this.points = new Map(); this.next = 0; this.window = new Set(); this.removed = new Set();
     this.timer = null;
@@ -152,6 +153,7 @@ export class WorkerdCoverage {
       for (const script of scripts) {
         const rel = this.relOf(script.url);
         if (!rel) { if (/^file:/.test(script.url)) this.notes.unmatched = (this.notes.unmatched ?? 0) + 1; continue; }
+        if (!this.shouldInstrument(rel)) { this.notes.skipped = (this.notes.skipped ?? 0) + 1; continue; }
         const { scriptSource } = await session.send('Debugger.getScriptSource', { scriptId: script.scriptId });
         const text = this.sourceText(rel);
         if (!sameSource(scriptSource, text)) { this.notes.transformed++; continue; }

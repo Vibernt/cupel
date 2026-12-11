@@ -1,0 +1,71 @@
+name: Release npm (@vibernt/cupel)
+
+# OIDC Trusted Publisher provenance workflow for @vibernt/cupel (MIT).
+# Runs on version tags (v*) or manual workflow_dispatch (with optional dry_run).
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v0.10.0)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Run npm publish --dry-run instead of publishing'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish-npm:
+    name: Publish @vibernt/cupel to npm (OIDC provenance)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve release ref
+        id: ref
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+            echo "dry_run=${{ inputs.dry_run }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.tag }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.3'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Verify package version matches release tag
+        run: |
+          pkg_ver="$(node -p 'require("./packages/cupel/package.json").version')"
+          tag_ver="${{ steps.ref.outputs.tag }}"
+          tag_ver="${tag_ver#v}"
+          if [ "$pkg_ver" != "$tag_ver" ]; then
+            echo "Version mismatch: package.json=${pkg_ver} tag=${tag_ver}" >&2
+            exit 1
+          fi
+
+      - name: Pack and verify tarball contents
+        working-directory: packages/cupel
+        run: npm pack --dry-run --ignore-scripts
+
+      - name: Publish @vibernt/cupel with OIDC provenance
+        working-directory: packages/cupel
+        run: |
+          if [ "${{ steps.ref.outputs.dry_run }}" = "true" ]; then
+            npm publish --dry-run --provenance --access public --ignore-scripts
+          else
+            npm publish --provenance --access public --ignore-scripts
+          fi

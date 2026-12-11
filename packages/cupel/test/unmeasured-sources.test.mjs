@@ -173,18 +173,6 @@ test('reasons carry no machine paths and no line breaks', async () => {
   assert.equal(causeText(new Error('Unterminated regex\nat offset 3')), 'Unterminated regex at offset 3');
 });
 
-test('the experimental Node PR profile names JSX as the reason it refuses a .tsx, and ignores .jsx as before', async () => {
-  const { profileSources } = await import('../src/pr/profiles/node/input-lines.mjs');
-  const root = project({ 'src/typed.tsx': 'export const n: number = 1;\n' });
-  try {
-    const files = { ...FILES, 'src/typed.tsx': 'export const n: number = 1;\n' };
-    const manifest = Object.fromEntries(Object.keys(files).map((f) => [f, sha(files[f])]));
-    assert.throws(() => profileSources(root, manifest, new Set(['tests/price.test.mjs'])), /cannot measure JSX source: src\/view\.tsx/);
-    const { 'src/view.tsx': _v, ...rest } = manifest;
-    assert.deepEqual([...profileSources(root, rest, new Set(['tests/price.test.mjs'])).keys()], ['src/price.mjs', 'src/typed.tsx']);
-  } finally { rmSync(root, { recursive: true, force: true }); }
-});
-
 test('tests that start another interpreter are counted in the audit and named in the report text (issue 21)', () => {
   const base = JSON.parse(readFileSync(join(repo, 'spec/conformance/cases/001-report-minimal/input.json'), 'utf8'));
   const plain = { colour: false };

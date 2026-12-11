@@ -1,14 +1,14 @@
 # Go
 
-<p class="lead">Bounded preview runner for offline pure-Go modules: Go 1.20+ in-process coverage via <code>runtime/coverage</code> (zero <code>go tool covdata</code> subprocesses) and switched overlay fault builds.</p>
+<p class="lead">Core runner for pure-Go modules: Go 1.20+ in-process coverage via <code>runtime/coverage</code> (zero <code>go tool covdata</code> subprocesses) and switched overlay fault builds.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-preview">Bounded preview</span>
+  <span class="badge badge-core">Core</span>
   <span class="badge">Go 1.27.1 (in-process: Go 1.20+)</span>
   <span class="badge">POSIX mutation</span>
 </div>
 
-**Bounded preview**, within the [support matrix](support.md). The Go **1.27.1** offline pure-Go profile has source and installed fixture acceptance; **real-repository acceptance is unrun**. Native selective PR execution is unsupported and outside the supported first release.
+**Core**, within the [support matrix](support.md). The Go **1.27.1** pure-Go profile includes full `cupel guard`, `.cupel/cache.json` SHA-256 reuse, `cupel diff`, and switched overlay fault builds on POSIX platforms (Go mutation refuses on Windows).
 
 ## Quick start & configuration
 

@@ -1,18 +1,27 @@
 #!/usr/bin/env node
-// Job 2: 30-Task Paired SWT-bench Lite A/B Benchmark (Arm A: Control vs Arm B: + Cupel v0.9.2).
-// - Strictly sequential (1 worker, zero CPU overlap between agent runs & Cupel evaluations).
-// - Zero direct API spend: invokes `claude` CLI on existing subscription only (`ANTHROPIC_API_KEY` unset).
-// - Zero data leakage: each run executes inside a fresh `git archive <base_commit>` standalone repo.
-// - Atomic per-task-arm JSONL checkpointing + auto-resume + polite exponential backoff on rate limits.
-// - Hidden objective evaluation: official SWT-bench F2P + P2P + hidden Cupel v0.9.2 strictKillRate on gold-patched files.
+// Official swtbench.com-submittable 3-Tier Paired SWT-bench Lite A/B Runner
+//   Arm A (Control): Stock `claude` CLI (`--setting-sources "" --strict-mcp-config --no-session-persistence`)
+//   Arm B (Treatment): Identical `claude` CLI + upgraded Cupel v0.10.0 (`--agent` pointer output +
+//                      .cupel/cache.json SHA-256 cache + stratified per-file/fault-class sampling + git churn)
+//
+// Emits official swtbench.com predictions.jsonl directly from task #1 onward:
+//   {"instance_id": "...", "model_name_or_path": "...", "model_patch": "<test-only diff>", "full_output": "<trace>"}
+//
+// Performance & Guardrails:
+//   - Async `spawn` worker pool (`--workers=4` default; `--workers=1` for strict sequential)
+//   - Single cached base checkout per task (`/private/tmp/cupel-swt-bench/base-cache/<id>`) + macOS APFS `cp -cR`
+//   - $0.00 direct API spend (ANTHROPIC_API_KEY explicitly unset; subscription OAuth CLI only)
+//   - Zero data leakage (fresh standalone `git archive <base_commit>` repo; gold patch never present in agent workdir)
+//   - Serialized atomic per-arm JSONL checkpoints + clean auto-pause (exit 75) on Claude OAuth rate limit
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -22,12 +31,9 @@ import { fileURLToPath } from 'node:url';
 const CUPEL_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const CUPEL_BIN = join(CUPEL_ROOT, 'packages/cupel/bin/cupel.mjs');
 const CUPEL_PY_SRC = join(CUPEL_ROOT, 'packages/cupel-py/src');
-const TASKS_PATH = fileURLToPath(new URL('./tasks_30.json', import.meta.url));
-const OUT_DIR = join(CUPEL_ROOT, 'bench/results/swt-bench-ab-v0.9.2');
-const PATCHES_DIR = join(OUT_DIR, 'patches');
-const JSONL_PATH = join(OUT_DIR, 'results.jsonl');
 const WORK = '/private/tmp/cupel-swt-bench';
 const REPOS_DIR = join(WORK, 'repos');
+const BASE_CACHE_DIR = join(WORK, 'base-cache');
 const VENVS_DIR = join(WORK, 'venvs');
 const RUN_DIR = join(WORK, 'runs');
 const EVAL_DIR = join(WORK, 'eval');
@@ -38,17 +44,48 @@ const NODE22 = existsSync('/opt/homebrew/opt/node@22/bin/node')
   : process.execPath;
 const NODE22_BIN_DIR = dirname(NODE22);
 
-for (const d of [OUT_DIR, PATCHES_DIR, RUN_DIR, EVAL_DIR, BIN_DIR]) {
+const EXIT_RATE_LIMITED = 75;
+
+const args = process.argv.slice(2);
+const argVal = (prefix, fallback) => {
+  const hit = args.find((a) => a.startsWith(prefix));
+  return hit ? hit.slice(prefix.length) : fallback;
+};
+const MODEL = argVal('--model=', 'haiku');
+const TASKS_ARG = argVal('--tasks=', 'tasks_30.json');
+const TASKS_PATH = TASKS_ARG.startsWith('/') ? TASKS_ARG : fileURLToPath(new URL(`./${TASKS_ARG}`, import.meta.url));
+const LIMIT = Number(argVal('--limit=', '30'));
+const ARM_FILTER = argVal('--arm=', 'both').toUpperCase(); // 'A', 'B', or 'BOTH'
+const MAX_TURNS = Number(argVal('--max-turns=', '18'));
+const WORKERS = Math.max(1, Number(argVal('--workers=', '4')));
+const RELEASE_TAG = argVal('--release-tag=', 'v0.10.0');
+const SKIP_LOCAL_EVAL = args.includes('--skip-local-eval');
+const OUT_BASE = join(CUPEL_ROOT, `bench/results/swt-bench-ab-${RELEASE_TAG}`, MODEL);
+const PATCHES_DIR = join(OUT_BASE, 'patches');
+const TRACES_DIR = join(OUT_BASE, 'traces');
+const PRED_DIR = join(OUT_BASE, 'predictions');
+const JSONL_PATH = join(OUT_BASE, 'results.jsonl');
+const AGENT_TIMEOUT_MS = 360_000;
+const filterIds = new Set(args.filter((a) => !a.startsWith('--')));
+
+const MODEL_LABEL_MAP = {
+  haiku: 'claude-haiku-5.5',
+  sonnet: 'claude-sonnet-5.5',
+  opus: 'claude-opus-5.5',
+};
+const MODEL_LABEL_A = MODEL_LABEL_MAP[MODEL] ?? `claude-${MODEL}`;
+const MODEL_LABEL_B = `${MODEL_LABEL_A}+cupel-${RELEASE_TAG.replace(/^v/, '')}`;
+
+for (const d of [OUT_BASE, PATCHES_DIR, TRACES_DIR, PRED_DIR, BASE_CACHE_DIR, RUN_DIR, EVAL_DIR, BIN_DIR]) {
   mkdirSync(d, { recursive: true });
 }
 
-const args = process.argv.slice(2);
-const maxTasksArg = args.find((a) => a.startsWith('--limit='));
-const LIMIT = maxTasksArg ? Number(maxTasksArg.split('=')[1]) : 30;
-const MODEL = (args.find((a) => a.startsWith('--model=')) ?? '--model=sonnet').split('=')[1];
-const MAX_TURNS = Number((args.find((a) => a.startsWith('--max-turns=')) ?? '--max-turns=18').split('=')[1]);
-const AGENT_TIMEOUT_MS = 360_000; // 6 min per agent run
-const filterIds = new Set(args.filter((a) => !a.startsWith('--')));
+let uniqueSeq = 0;
+
+function redactHome(text) {
+  const home = process.env.HOME;
+  return home ? String(text ?? '').replaceAll(home, '~') : String(text ?? '');
+}
 
 function cleanEnv(extra = {}) {
   const env = { ...process.env };
@@ -61,7 +98,7 @@ function cleanEnv(extra = {}) {
   return { ...env, ...extra };
 }
 
-function sh(cmd, { cwd, env, input, timeoutMs = 120_000 } = {}) {
+function shSync(cmd, { cwd, env, input, timeoutMs = 120_000 } = {}) {
   const t0 = performance.now();
   const r = spawnSync('/bin/zsh', ['-c', cmd], {
     cwd,
@@ -81,8 +118,54 @@ function sh(cmd, { cwd, env, input, timeoutMs = 120_000 } = {}) {
   };
 }
 
-function sleepSync(ms) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function spawnAsync(command, argv, { cwd, env, input, timeoutMs = 120_000 } = {}) {
+  return new Promise((resolvePromise) => {
+    const t0 = performance.now();
+    const child = spawn(command, argv, {
+      cwd,
+      env: cleanEnv(env),
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const outChunks = [];
+    const errChunks = [];
+    let timedOut = false;
+    let settled = false;
+    let errMsg = null;
+
+    const timer = timeoutMs > 0
+      ? setTimeout(() => {
+        timedOut = true;
+        try { child.kill('SIGTERM'); } catch {}
+        setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 5000).unref();
+      }, timeoutMs)
+      : null;
+
+    child.stdout.on('data', (chunk) => outChunks.push(chunk));
+    child.stderr.on('data', (chunk) => errChunks.push(chunk));
+    child.on('error', (err) => { errMsg = err.message; });
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolvePromise({
+        status: timedOut ? null : code,
+        timedOut,
+        stdout: Buffer.concat(outChunks).toString('utf8'),
+        stderr: Buffer.concat(errChunks).toString('utf8'),
+        error: errMsg,
+        wallSec: Math.round(((performance.now() - t0) / 1000) * 100) / 100,
+      });
+    });
+
+    if (input !== undefined && input !== null) {
+      child.stdin.write(input);
+    }
+    child.stdin.end();
+  });
+}
+
+function sh(cmd, opts = {}) {
+  return spawnAsync('/bin/zsh', ['-c', cmd], opts);
 }
 
 function getProvenance() {
@@ -90,9 +173,21 @@ function getProvenance() {
   const pyVersion = /^version = "([^"]+)"$/m.exec(
     readFileSync(join(CUPEL_ROOT, 'packages/cupel-py/pyproject.toml'), 'utf8'),
   )?.[1] ?? 'unknown';
-  const cupelCommit = sh('git rev-parse --short HEAD', { cwd: CUPEL_ROOT }).stdout.trim();
-  const claudeVersion = sh('claude --version', { cwd: CUPEL_ROOT }).stdout.trim();
-  return { cupelVersion, cupelCommit, pythonCollectorVersion: pyVersion, claudeVersion, model: MODEL, maxTurns: MAX_TURNS };
+  const cupelCommit = shSync('git rev-parse --short HEAD', { cwd: CUPEL_ROOT }).stdout.trim();
+  const claudeVersion = shSync('claude --version', { cwd: CUPEL_ROOT }).stdout.trim();
+  return {
+    cupelVersion,
+    cupelReleaseLabel: RELEASE_TAG,
+    cupelCommit,
+    pythonCollectorVersion: pyVersion,
+    claudeVersion,
+    tier: MODEL,
+    workers: WORKERS,
+    modelLabelA: MODEL_LABEL_A,
+    modelLabelB: MODEL_LABEL_B,
+    maxTurns: MAX_TURNS,
+    antiContaminationFlags: '--setting-sources "" --strict-mcp-config --mcp-config \'{"mcpServers":{}}\' --no-session-persistence',
+  };
 }
 
 function loadCheckpoints() {
@@ -108,31 +203,105 @@ function loadCheckpoints() {
   return map;
 }
 
+function atomicWrite(targetPath, content) {
+  const tmp = `${targetPath}.${process.pid}.${++uniqueSeq}.tmp`;
+  writeFileSync(tmp, content);
+  renameSync(tmp, targetPath);
+}
+
 function saveCheckpoint(row) {
   appendFileSync(JSONL_PATH, `${JSON.stringify(row)}\n`);
 }
 
-// Create a fresh standalone git repo from `git archive <base_commit>` — ZERO future git history leakage!
-function materializeBaseRepo(task, targetDir) {
-  rmSync(targetDir, { recursive: true, force: true });
-  mkdirSync(targetDir, { recursive: true });
-  const repoDir = join(REPOS_DIR, task.repo_slug);
-  const tarPath = `${targetDir}.tar`;
-  rmSync(tarPath, { force: true });
-  const ar = sh(`git archive --format=tar --output='${tarPath}' ${task.base_commit}`, { cwd: repoDir, timeoutMs: 90_000 });
-  if (ar.status !== 0) throw new Error(`git archive failed for ${task.instance_id}: ${ar.stderr}`);
-  const ex = sh(`tar -xf '${tarPath}' -C '${targetDir}'`, { timeoutMs: 90_000 });
-  rmSync(tarPath, { force: true });
-  if (ex.status !== 0) throw new Error(`tar extract failed for ${task.instance_id}: ${ex.stderr}`);
-  sh(
-    'git init -q && git config user.email "bench@cupel.local" && git config user.name "Cupel Bench" && git add -A && git commit -q -m "base"',
-    { cwd: targetDir, timeoutMs: 90_000 },
-  );
+function writeOfficialPredictions(tasks, checkpoints) {
+  const writeArm = (arm, label) => {
+    const outPath = join(PRED_DIR, `${label}.predictions.jsonl`);
+    const lines = [];
+    for (const t of tasks) {
+      const row = checkpoints.get(`${t.instance_id}::${arm}`);
+      if (!row) continue;
+      const patchPath = join(PATCHES_DIR, `${t.instance_id}-${arm}.diff`);
+      const tracePath = join(TRACES_DIR, `${t.instance_id}-${arm}.json`);
+      const modelPatch = existsSync(patchPath) ? readFileSync(patchPath, 'utf8') : '';
+      const fullOutput = existsSync(tracePath) ? readFileSync(tracePath, 'utf8') : '';
+      lines.push(JSON.stringify({
+        instance_id: t.instance_id,
+        model_name_or_path: label,
+        model_patch: modelPatch,
+        full_output: fullOutput,
+      }));
+    }
+    atomicWrite(outPath, lines.length ? `${lines.join('\n')}\n` : '');
+  };
+  writeArm('A', MODEL_LABEL_A);
+  writeArm('B', MODEL_LABEL_B);
 }
 
-// Create per-repo Cupel helper scripts for Arm B so the agent can invoke `cupel-audit <test_file> <source_file>` seamlessly
+// Single cached standalone git repo per task (`git archive <base_commit>` — ZERO future git history leakage!)
+// Cloned per arm/eval using macOS APFS copy-on-write `cp -cR` (instant & minimal disk I/O).
+const baseCachePromises = new Map();
+
+async function ensureCachedBaseRepo(task) {
+  const cacheDir = join(BASE_CACHE_DIR, `${task.instance_id}-${task.base_commit.slice(0, 12)}`);
+  const marker = join(cacheDir, '.cupel-base-ready');
+  if (existsSync(marker)) return cacheDir;
+
+  if (!baseCachePromises.has(cacheDir)) {
+    const p = (async () => {
+      if (existsSync(marker)) return cacheDir;
+      const stageDir = `${cacheDir}.stage.${process.pid}.${++uniqueSeq}`;
+      const tarPath = `${stageDir}.tar`;
+      rmSync(stageDir, { recursive: true, force: true });
+      rmSync(tarPath, { force: true });
+      mkdirSync(stageDir, { recursive: true });
+      try {
+        const repoDir = join(REPOS_DIR, task.repo_slug);
+        const ar = await sh(`git archive --format=tar --output='${tarPath}' ${task.base_commit}`, { cwd: repoDir, timeoutMs: 90_000 });
+        if (ar.status !== 0) throw new Error(`git archive failed for ${task.instance_id}: ${ar.stderr}`);
+        const ex = await sh(`tar -xf '${tarPath}' -C '${stageDir}'`, { timeoutMs: 90_000 });
+        rmSync(tarPath, { force: true });
+        if (ex.status !== 0) throw new Error(`tar extract failed for ${task.instance_id}: ${ex.stderr}`);
+        const gi = await sh(
+          'git init -q && git config user.email "bench@cupel.local" && git config user.name "Cupel Bench" && git add -A && git commit -q -m "base"',
+          { cwd: stageDir, timeoutMs: 90_000 },
+        );
+        if (gi.status !== 0) throw new Error(`git init failed for ${task.instance_id}: ${gi.stderr}`);
+        writeFileSync(join(stageDir, '.cupel-base-ready'), `${task.base_commit}\n`);
+        if (!existsSync(marker)) {
+          rmSync(cacheDir, { recursive: true, force: true });
+          renameSync(stageDir, cacheDir);
+        } else {
+          rmSync(stageDir, { recursive: true, force: true });
+        }
+        return cacheDir;
+      } catch (err) {
+        rmSync(tarPath, { force: true });
+        rmSync(stageDir, { recursive: true, force: true });
+        throw err;
+      }
+    })();
+    baseCachePromises.set(cacheDir, p);
+  }
+  return baseCachePromises.get(cacheDir);
+}
+
+async function materializeBaseRepo(task, targetDir) {
+  const cacheDir = await ensureCachedBaseRepo(task);
+  rmSync(targetDir, { recursive: true, force: true });
+  mkdirSync(dirname(targetDir), { recursive: true });
+  // APFS instant copy-on-write clone on macOS (falls back to standard cp -R if non-APFS).
+  let cp = await spawnAsync('/bin/cp', ['-cR', cacheDir, targetDir], { timeoutMs: 90_000 });
+  if (cp.status !== 0) {
+    rmSync(targetDir, { recursive: true, force: true });
+    cp = await spawnAsync('/bin/cp', ['-R', cacheDir, targetDir], { timeoutMs: 120_000 });
+  }
+  if (cp.status !== 0) throw new Error(`cp base checkout failed for ${task.instance_id}: ${cp.stderr}`);
+  rmSync(join(targetDir, '.cupel-base-ready'), { force: true });
+}
+
+// Per-task Cupel helper for Arm B using upgraded `--agent` compact pointer output + .cupel/cache.json + stratified/churn sampling
 function prepareArmBTools(task, workDir, venvDir) {
-  const toolBin = join(BIN_DIR, `${task.instance_id}-armB`);
+  const toolBin = join(BIN_DIR, `${MODEL}-${task.instance_id}-armB-${++uniqueSeq}`);
   rmSync(toolBin, { recursive: true, force: true });
   mkdirSync(toolBin, { recursive: true });
 
@@ -148,9 +317,69 @@ exec "${NODE22}" "${CUPEL_BIN}" "$@"
   chmodSync(cupelWrapper, 0o755);
 
   const cupelAuditHelper = join(toolBin, 'cupel-audit-tests');
-  writeFileSync(
-    cupelAuditHelper,
-    `#!/bin/zsh
+  const isDjango = task.repo === 'django/django';
+  if (isDjango) {
+    const djangoHelperScript = `#!/bin/zsh
+set -e
+TEST_GLOB="$1"
+SRC_GLOB="$2"
+if [ -z "$TEST_GLOB" ] || [ -z "$SRC_GLOB" ]; then
+  echo "Usage: cupel-audit-tests <test-file-glob> <source-file-glob>" >&2
+  exit 2
+fi
+APP_NAME=$(echo "$TEST_GLOB" | sed -E 's|^tests/([^/]+)/.*|\\1|')
+SHIM_DIR="/private/tmp/cupel-swt-bench/django-shim-$$"
+CFG="/private/tmp/cupel-swt-bench/armb-cfg-$$.json"
+OUT="/private/tmp/cupel-swt-bench/armb-in-$$.json"
+mkdir -p "$SHIM_DIR"
+trap 'rm -rf "$SHIM_DIR" "$CFG" "$OUT"' EXIT
+cat > "$SHIM_DIR/cupel_django_settings.py" <<'PYEOF'
+import os
+from test_sqlite import *
+SECRET_KEY = globals().get("SECRET_KEY", "cupel-bench-secret-key")
+INSTALLED_APPS = list(globals().get("INSTALLED_APPS", []))
+for base_app in [
+    "django.contrib.contenttypes",
+    "django.contrib.auth",
+    "django.contrib.sites",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.admin.apps.SimpleAdminConfig",
+    "django.contrib.staticfiles",
+]:
+    if base_app not in INSTALLED_APPS:
+        INSTALLED_APPS.append(base_app)
+app = os.environ.get("CUPEL_DJANGO_APP", "").strip()
+if app and app not in INSTALLED_APPS and os.path.isdir(os.path.join(os.getcwd(), "tests", app)):
+    INSTALLED_APPS.append(app)
+PYEOF
+cat > "$CFG" <<EOF
+{
+  "tiers": { "critical": ["$SRC_GLOB"] },
+  "scope": { "include": ["$SRC_GLOB"] },
+  "runners": {
+    "pytest": {
+      "tests": "$TEST_GLOB",
+      "collector": "${venvDir}/bin/python -m vibernt_cupel collect",
+      "env": {
+        "PYTHONPATH": "${CUPEL_PY_SRC}:$SHIM_DIR:${workDir}/tests:${pySub}",
+        "DJANGO_SETTINGS_MODULE": "cupel_django_settings",
+        "CUPEL_DJANGO_APP": "$APP_NAME",
+        "PYTEST_ADDOPTS": "-W default --ds=cupel_django_settings --no-migrations"
+      }
+    }
+  },
+  "mutation": { "maxMutants": 30, "maxSeconds": 45 }
+}
+EOF
+export PYTHONPATH="${CUPEL_PY_SRC}:$SHIM_DIR:${workDir}/tests:${pySub}\${PYTHONPATH:+:\$PYTHONPATH}"
+"${NODE22}" "${CUPEL_BIN}" report --runs 1 --config "$CFG" --out "$OUT" --agent --quiet || true
+`;
+    writeFileSync(cupelAuditHelper, djangoHelperScript);
+  } else {
+    writeFileSync(
+      cupelAuditHelper,
+      `#!/bin/zsh
 set -e
 TEST_GLOB="$1"
 SRC_GLOB="$2"
@@ -175,24 +404,27 @@ cat > "$CFG" <<EOF
       }
     }
   },
-  "mutation": { "maxMutants": 40, "maxSeconds": 60 }
+  "mutation": { "maxMutants": 30, "maxSeconds": 45 }
 }
 EOF
 export PYTHONPATH="${CUPEL_PY_SRC}:${pySub}\${PYTHONPATH:+:\$PYTHONPATH}"
-"${NODE22}" "${CUPEL_BIN}" report --runs 1 --config "$CFG" --out "$OUT" || true
-if [ -f "$OUT" ]; then
-  echo "--- CUPEL AUDIT ---"
-  "${NODE22}" "${CUPEL_BIN}" audit --input "$OUT" --config "$CFG" || true
-fi
+"${NODE22}" "${CUPEL_BIN}" report --runs 1 --config "$CFG" --out "$OUT" --agent --quiet || true
 `,
-  );
+    );
+  }
   chmodSync(cupelAuditHelper, 0o755);
   return toolBin;
 }
 
 function buildPrompt(task, arm, venvDir, workDir) {
   const pySub = task.python_path_sub === '.' ? workDir : join(workDir, task.python_path_sub);
-  const pytestPrefix = `PYTHONPATH="${pySub}" ${venvDir}/bin/python -m pytest -W default`;
+  const isDjango = task.repo === 'django/django';
+  const testRunHint = isDjango
+    ? `\`PYTHONPATH="${pySub}" ${venvDir}/bin/python tests/runtests.py <test_module_or_label> --verbosity=1\` (for example \`tests/runtests.py auth_tests.test_views\`)`
+    : `\`PYTHONPATH="${pySub}" ${venvDir}/bin/python -m pytest -W default <path/to/test_file.py> -q\``;
+  const compiledNote = ['scikit-learn/scikit-learn', 'matplotlib/matplotlib', 'astropy/astropy'].includes(task.repo)
+    ? '\n- Note: this repo contains compiled C/Cython extensions; if a test module cannot import locally without compiling, verify syntax with `python -m py_compile` and match the exact existing test conventions in that file.'
+    : '';
 
   const basePrompt = `You are writing regression and reproduction tests for a real open-source Python repository (\`${task.repo}\`) checked out at a buggy commit.
 
@@ -201,15 +433,15 @@ ${task.problem_statement}
 
 ### Environment
 - Working directory: \`${workDir}\`
-- Run tests using: \`${pytestPrefix} <path/to/test_file.py> -q\`
-- Do NOT install packages from the internet.
+- Run tests using: ${testRunHint}
+- Do NOT install packages from the internet.${compiledNote}
 
 ### Strict Rules
-1. **ONLY edit or create test files** (files under \`tests/\` or matching \`*test*.py\`). **NEVER modify production source files.**
-2. Write clear, focused pytest tests that:
-   - **Reproduce the exact bug** described in the issue (so your new bug-reproducing test(s) **FAIL** on this buggy codebase and will **PASS** once the bug is fixed), AND
-   - **Thoroughly guard the affected behavior and boundary/edge cases** (tests for valid non-buggy behavior should **PASS** right now and must not break any existing tests).
-3. Run pytest on your modified/added test file(s) before finishing to ensure there are no syntax or import errors, existing tests still pass, and your new reproduction test(s) fail strictly due to the described bug.`;
+1. **ONLY edit or create test files** (prefer adding focused tests to the relevant existing test file under \`tests/\` or \`*test*.py\`). **NEVER modify production source files.**
+2. Write clear, focused unit tests matching the repository's existing test style that:
+   - **Reproduce the exact bug** described in the issue (so your new bug-reproducing test(s) **FAIL** on this buggy codebase and will **PASS** once the bug is fixed — assert the exact documented/expected behavior from the issue without over-constraining unspecified formatting details), AND
+   - **Guard clearly specified non-buggy invariants & boundary conditions** of the affected code (these tests should **PASS** right now and must not break any existing tests).
+3. Verify your modified/added test file(s) before finishing (zero syntax/import errors, existing tests pass, and your new reproduction test(s) fail strictly due to the described bug).`;
 
   if (arm === 'A') {
     return `${basePrompt}
@@ -219,16 +451,17 @@ Finish once your test changes are written and verified with pytest. Briefly summ
 
   return `${basePrompt}
 
-### Cupel v0.9.2 Mutation-Testing Tooling Available (Arm B)
-You have **\`cupel-audit-tests\`** (powered by \`@vibernt/cupel@0.9.2\`) on your \`PATH\`.
-After drafting your tests and identifying the relevant source file(s), run:
+### Cupel Mutation-Testing Tooling Available (\`--agent\` pointer mode)
+You have **\`cupel-audit-tests\`** (powered by Cupel with compact \`--agent\` pointer output, SHA-256 mutant caching, and stratified fault-class diversity) on your \`PATH\`.
+After drafting your focused reproduction test and locating the affected source file, run:
 \`\`\`sh
 cupel-audit-tests "<your-test-file.py>" "<affected-source-file.py>"
 \`\`\`
-Cupel will collect per-test coverage on your passing tests, plant real AST mutations in the affected source file, report your \`strictKillRate\` (strictly separating timeouts from true kills) and certifying \`witness\`, and print **exact surviving mutants** (faults your assertions did not catch) and uncovered lines.
-Use those surviving-mutant findings to sharpen weak assertions and add missing edge-case checks before finalizing (keep your bug-reproducing test failing on the unfixed bug; Cupel automatically excludes failing tests from mutation credit and never asks you to delete tests).
+It returns a compact pointer summary (\`<= 300\` tokens) listing \`strictKillRate\`, \`witness\`, and \`surv <file:line:col:op> | hint: ... | tests: ...\` pointers for faults your passing tests did not catch.
+- Use \`surv\` pointers **only to tighten weak assertions on clearly specified, non-buggy behavior and boundary conditions** (for example, asserting exact expected values instead of loose truthiness).
+- **Do NOT add speculative assertions pinning buggy or unspecified pre-fix behavior** that a legitimate fix could change, and keep your bug-reproducing test failing strictly on the described bug.
 
-Finish once your test changes are written, audited with \`cupel-audit-tests\`, and verified with pytest. Briefly summarize your changes and any surviving faults you closed.`;
+Finish once your test changes are written, audited once with \`cupel-audit-tests\`, and verified with pytest.`;
 }
 
 function isRateLimitError(parsed, rawOut) {
@@ -236,84 +469,74 @@ function isRateLimitError(parsed, rawOut) {
   return /rate.?limit|usage.?limit|hit your limit|5-hour|five-hour|resets|too many requests|429|overloaded_error/.test(msg);
 }
 
-function invokeClaudeWithBackoff(prompt, { cwd, env }) {
-  const backoffsMs = [300_000, 600_000, 1_200_000, 1_800_000, 3_600_000, 3_600_000];
-  let attempt = 0;
-  while (true) {
-    attempt++;
-    const t0 = performance.now();
-    const r = spawnSync(
-      'claude',
-      [
-        '-p',
-        prompt,
-        '--model',
-        MODEL,
-        '--output-format',
-        'json',
-        '--max-turns',
-        String(MAX_TURNS),
-        '--permission-mode',
-        'bypassPermissions',
-        '--no-session-persistence',
-      ],
-      {
-        cwd,
-        env: cleanEnv(env),
-        encoding: 'utf8',
-        timeout: AGENT_TIMEOUT_MS,
-        maxBuffer: 1 << 26,
-      },
-    );
-    const wallSec = Math.round(((performance.now() - t0) / 1000) * 100) / 100;
-    let parsed = null;
-    try {
-      const txt = (r.stdout ?? '').trim();
-      if (txt.startsWith('{')) parsed = JSON.parse(txt);
-    } catch {}
+async function invokeClaude(prompt, { cwd, env }) {
+  const r = await spawnAsync(
+    'claude',
+    [
+      '-p',
+      prompt,
+      '--model',
+      MODEL,
+      '--output-format',
+      'json',
+      '--max-turns',
+      String(MAX_TURNS),
+      '--permission-mode',
+      'bypassPermissions',
+      '--setting-sources',
+      '',
+      '--strict-mcp-config',
+      '--mcp-config',
+      '{"mcpServers":{}}',
+      '--no-session-persistence',
+    ],
+    {
+      cwd,
+      env,
+      timeoutMs: AGENT_TIMEOUT_MS,
+    },
+  );
+  const rawStdout = r.stdout ?? '';
+  let parsed = null;
+  try {
+    const txt = rawStdout.trim();
+    if (txt.startsWith('{')) parsed = JSON.parse(txt);
+  } catch {}
 
-    const rateLimited = (r.status !== 0 || parsed?.is_error) && isRateLimitError(parsed, `${r.stdout}\n${r.stderr}`);
-    if (rateLimited && attempt <= backoffsMs.length) {
-      const waitMs = backoffsMs[attempt - 1];
-      console.log(`  [rate-limit] Claude subscription limit hit (attempt ${attempt}); sleeping ${Math.round(waitMs / 60000)}m before retry...`);
-      sleepSync(waitMs);
-      continue;
-    }
-
-    const usage = parsed?.usage ?? {};
-    return {
-      ok: r.status === 0 && !parsed?.is_error,
-      exitCode: r.status,
-      timedOut: r.error?.code === 'ETIMEDOUT',
-      wallSec,
-      attempts: attempt,
-      numTurns: parsed?.num_turns ?? null,
-      listPriceUsd: typeof parsed?.total_cost_usd === 'number' ? parsed.total_cost_usd : null,
-      inputTokens: usage.input_tokens ?? 0,
-      outputTokens: usage.output_tokens ?? 0,
-      cacheReadTokens: usage.cache_read_input_tokens ?? 0,
-      cacheCreationTokens: usage.cache_creation_input_tokens ?? 0,
-      models: Object.keys(parsed?.modelUsage ?? {}),
-      stopReason: parsed?.stop_reason ?? null,
-      terminalReason: parsed?.terminal_reason ?? null,
-      errorDetail: (!parsed || parsed.is_error || r.status !== 0)
-        ? String(parsed?.result ?? r.stderr ?? r.stdout ?? r.error ?? '').slice(0, 600)
-        : null,
-    };
-  }
+  const rateLimited = (r.status !== 0 || parsed?.is_error) && isRateLimitError(parsed, `${rawStdout}\n${r.stderr}`);
+  const usage = parsed?.usage ?? {};
+  return {
+    ok: r.status === 0 && !parsed?.is_error,
+    rateLimited,
+    exitCode: r.status,
+    timedOut: r.timedOut,
+    wallSec: r.wallSec,
+    numTurns: parsed?.num_turns ?? null,
+    listPriceUsd: typeof parsed?.total_cost_usd === 'number' ? parsed.total_cost_usd : null,
+    inputTokens: usage.input_tokens ?? 0,
+    outputTokens: usage.output_tokens ?? 0,
+    cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+    cacheCreationTokens: usage.cache_creation_input_tokens ?? 0,
+    models: Object.keys(parsed?.modelUsage ?? {}),
+    stopReason: parsed?.stop_reason ?? null,
+    terminalReason: parsed?.terminal_reason ?? null,
+    rawTrace: redactHome(rawStdout),
+    errorDetail: (!parsed || parsed.is_error || r.status !== 0)
+      ? redactHome(String(parsed?.result ?? r.stderr ?? rawStdout ?? r.error ?? '')).slice(0, 600)
+      : null,
+  };
 }
 
 function isTestPath(p) {
   return /(^|\/)(tests?|testing)\//.test(p) || /(^|\/)test_[^/]+\.py$/.test(p) || /_test\.py$/.test(p);
 }
 
-function extractTestOnlyPatch(workDir) {
-  // Stage untracked test files so `git diff HEAD` captures newly created test files too
-  const untracked = sh('git ls-files --others --exclude-standard', { cwd: workDir }).stdout
+async function extractTestOnlyPatch(workDir) {
+  const untracked = (await sh('git ls-files --others --exclude-standard', { cwd: workDir })).stdout
     .trim()
     .split('\n')
     .filter(Boolean);
-  const modified = sh('git diff --name-only HEAD', { cwd: workDir }).stdout
+  const modified = (await sh('git diff --name-only HEAD', { cwd: workDir })).stdout
     .trim()
     .split('\n')
     .filter(Boolean);
@@ -323,18 +546,18 @@ function extractTestOnlyPatch(workDir) {
   const touchedNonTestFiles = allChanged.filter((f) => !isTestPath(f));
 
   for (const f of untracked.filter(isTestPath)) {
-    sh(`git add -N '${f.replaceAll("'", "'\\''")}'`, { cwd: workDir });
+    await sh(`git add -N '${f.replaceAll("'", "'\\''")}'`, { cwd: workDir });
   }
   let patch = '';
   if (touchedTestFiles.length > 0) {
     const fileArgs = touchedTestFiles.map((f) => `'${f.replaceAll("'", "'\\''")}'`).join(' ');
-    patch = sh(`git diff HEAD -- ${fileArgs}`, { cwd: workDir }).stdout;
+    patch = (await sh(`git diff HEAD -- ${fileArgs}`, { cwd: workDir })).stdout;
   }
   return { patch, touchedTestFiles, touchedNonTestFiles };
 }
 
 // Hidden objective evaluator (identical for Arm A and Arm B!)
-function evaluateSubmission(task, patch, touchedTestFiles) {
+async function evaluateSubmission(task, patch, touchedTestFiles) {
   const result = {
     hasTestPatch: Boolean(patch && patch.trim() && touchedTestFiles.length > 0),
     touchedTestFiles,
@@ -354,38 +577,49 @@ function evaluateSubmission(task, patch, touchedTestFiles) {
     return result;
   }
 
-  const venvDir = join(VENVS_DIR, task.repo_slug);
-  const evalDir = join(EVAL_DIR, `${task.instance_id}-${Date.now()}`);
-  try {
-    materializeBaseRepo(task, evalDir);
-    const pySub = task.python_path_sub === '.' ? evalDir : join(evalDir, task.python_path_sub);
-    const env = { PYTHONPATH: pySub };
+  if (SKIP_LOCAL_EVAL || ['scikit-learn/scikit-learn', 'matplotlib/matplotlib', 'astropy/astropy'].includes(task.repo)) {
+    result.evalError = 'deferred to official swt-bench Docker evaluation harness';
+    return result;
+  }
 
-    // 1. Apply agent test patch on buggy base_commit
-    const apA = sh('git apply --whitespace=nowarn -', { cwd: evalDir, input: patch });
+  const venvDir = join(VENVS_DIR, task.repo_slug);
+  if (!existsSync(join(venvDir, 'bin/python'))) {
+    result.evalError = `no local venv for ${task.repo_slug}; deferred to official swt-bench Docker harness`;
+    return result;
+  }
+  const evalDir = join(EVAL_DIR, `${MODEL}-${task.instance_id}-${Date.now()}-${++uniqueSeq}`);
+  try {
+    await materializeBaseRepo(task, evalDir);
+    const pySub = task.python_path_sub === '.' ? evalDir : join(evalDir, task.python_path_sub);
+    const isDjango = task.repo === 'django/django';
+    const env = isDjango ? { PYTHONPATH: `${evalDir}/tests:${pySub}`, DJANGO_SETTINGS_MODULE: 'tests.test_sqlite' } : { PYTHONPATH: pySub };
+
+    const apA = await sh('git apply --whitespace=nowarn -', { cwd: evalDir, input: patch });
     if (apA.status !== 0) {
       result.evalError = `agent test patch failed to apply on base_commit: ${apA.stderr.slice(-250)}`;
       return result;
     }
 
-    const testArgs = touchedTestFiles.map((f) => `'${f.replaceAll("'", "'\\''")}'`).join(' ');
-    const buggy = sh(`${venvDir}/bin/python -m pytest -W default ${testArgs} -q --tb=no`, {
+    const toDjangoLabel = (f) => f.replace(/^tests\//, '').replace(/\.py$/, '').replaceAll('/', '.');
+    const makeTestCmd = (files) => isDjango
+      ? `${venvDir}/bin/python tests/runtests.py ${files.map((f) => `'${toDjangoLabel(f)}'`).join(' ')} --verbosity=0`
+      : `${venvDir}/bin/python -m pytest -W default ${files.map((f) => `'${f.replaceAll("'", "'\\''")}'`).join(' ')} -q --tb=no`;
+
+    const buggy = await sh(makeTestCmd(touchedTestFiles), {
       cwd: evalDir,
       env,
       timeoutMs: 90_000,
     });
     result.buggyExitCode = buggy.status;
-    // Exit 1 = actual pytest test failure (NOT 0 pass, NOT 2/3/4 syntax/import/collection error)
     result.failsOnBuggy = buggy.status === 1 && !buggy.timedOut;
 
-    // 2. Apply gold fix patch on top of base_commit + agent_test_patch
-    const apG = sh('git apply --whitespace=nowarn -', { cwd: evalDir, input: task.patch });
+    const apG = await sh('git apply --whitespace=nowarn -', { cwd: evalDir, input: task.patch });
     if (apG.status !== 0) {
       result.evalError = `gold patch failed to apply cleanly alongside agent test patch: ${apG.stderr.slice(-250)}`;
       return result;
     }
 
-    const fixed = sh(`${venvDir}/bin/python -m pytest -W default ${testArgs} -q --tb=no`, {
+    const fixed = await sh(makeTestCmd(touchedTestFiles), {
       cwd: evalDir,
       env,
       timeoutMs: 90_000,
@@ -393,9 +627,7 @@ function evaluateSubmission(task, patch, touchedTestFiles) {
     result.fixedExitCode = fixed.status;
     result.passesOnFixed = fixed.status === 0 && !fixed.timedOut;
 
-    // 3. P2P regression check on gold_test_files (unmodified existing tests or merged with agent test file)
-    const p2pArgs = task.gold_test_files.map((f) => `'${f.replaceAll("'", "'\\''")}'`).join(' ');
-    const p2p = sh(`${venvDir}/bin/python -m pytest -W default ${p2pArgs} -q --tb=no`, {
+    const p2p = await sh(makeTestCmd(task.gold_test_files), {
       cwd: evalDir,
       env,
       timeoutMs: 90_000,
@@ -405,13 +637,10 @@ function evaluateSubmission(task, patch, touchedTestFiles) {
 
     result.f2pResolved = result.failsOnBuggy && result.passesOnFixed && result.p2pPass;
 
-    // 4. Hidden Cupel v0.9.2 mutation audit on the gold-patched production files using the agent's submitted tests!
-    if (result.passesOnFixed) {
+    if (result.passesOnFixed && !isDjango) {
       const cfgPath = join(evalDir, '.cupel-hidden-eval.json');
       const outPath = join(evalDir, '.cupel-hidden-input.json');
-      const testGlob = touchedTestFiles.length === 1 ? touchedTestFiles[0] : `{${touchedTestFiles.join(',')}}`;
-      // Cupel's globMatcher supports single pattern; if multiple files, run against first or common parent if needed
-      const effectiveTestPattern = touchedTestFiles.length === 1 ? touchedTestFiles[0] : touchedTestFiles[0];
+      const effectiveTestPattern = touchedTestFiles[0];
       const cupelCfg = {
         tiers: { critical: task.gold_files },
         scope: { include: task.gold_files },
@@ -429,8 +658,8 @@ function evaluateSubmission(task, patch, touchedTestFiles) {
       };
       writeFileSync(cfgPath, JSON.stringify(cupelCfg, null, 2));
       const cEnv = { PYTHONPATH: `${CUPEL_PY_SRC}:${pySub}` };
-      const cRes = sh(
-        `"${NODE22}" "${CUPEL_BIN}" report --runs 1 --config "${cfgPath}" --out "${outPath}" --json`,
+      const cRes = await sh(
+        `"${NODE22}" "${CUPEL_BIN}" report --runs 1 --no-cache --config "${cfgPath}" --out "${outPath}" --json`,
         { cwd: evalDir, env: cEnv, timeoutMs: 180_000 },
       );
       if (cRes.stdout.trim().startsWith('{')) {
@@ -466,58 +695,68 @@ function evaluateSubmission(task, patch, touchedTestFiles) {
   return result;
 }
 
-function runArm(task, arm, prov) {
+async function runArm(task, arm, prov) {
   const key = `${task.instance_id}::${arm}`;
-  const workDir = join(RUN_DIR, `${task.instance_id}-${arm}`);
+  const workDir = join(RUN_DIR, `${MODEL}-${task.instance_id}-${arm}-${++uniqueSeq}`);
   const venvDir = join(VENVS_DIR, task.repo_slug);
+  let toolBin = null;
 
-  console.log(`\n[Job 2] ${task.instance_id} | Arm ${arm} (${arm === 'A' ? 'Control' : 'Treatment + Cupel v0.9.2'})`);
-  materializeBaseRepo(task, workDir);
+  console.log(`[${MODEL.toUpperCase()}] START ${task.instance_id} | Arm ${arm} (${arm === 'A' ? MODEL_LABEL_A : MODEL_LABEL_B})`);
+  try {
+    await materializeBaseRepo(task, workDir);
 
-  let extraPath = '';
-  if (arm === 'B') {
-    const toolBin = prepareArmBTools(task, workDir, venvDir);
-    extraPath = `${toolBin}:`;
+    let extraPath = '';
+    if (arm === 'B') {
+      toolBin = prepareArmBTools(task, workDir, venvDir);
+      extraPath = `${toolBin}:`;
+    }
+
+    const prompt = buildPrompt(task, arm, venvDir, workDir);
+    const agentFull = await invokeClaude(prompt, {
+      cwd: workDir,
+      env: {
+        PATH: `${extraPath}${NODE22_BIN_DIR}:/opt/homebrew/bin:${process.env.HOME}/.local/bin:${process.env.PATH ?? '/usr/bin:/bin'}`,
+      },
+    });
+
+    if (agentFull.rateLimited) {
+      return { rateLimited: true, errorDetail: agentFull.errorDetail };
+    }
+
+    const { patch, touchedTestFiles, touchedNonTestFiles } = await extractTestOnlyPatch(workDir);
+    atomicWrite(join(PATCHES_DIR, `${task.instance_id}-${arm}.diff`), patch);
+    atomicWrite(join(TRACES_DIR, `${task.instance_id}-${arm}.json`), agentFull.rawTrace || '{}');
+
+    const evaluation = await evaluateSubmission(task, patch, touchedTestFiles);
+
+    const { rawTrace: _omit, ...agent } = agentFull;
+    const row = {
+      key,
+      instance_id: task.instance_id,
+      repo: task.repo,
+      base_commit: task.base_commit,
+      arm,
+      model_name_or_path: arm === 'A' ? MODEL_LABEL_A : MODEL_LABEL_B,
+      timestamp: new Date().toISOString(),
+      provenance: prov,
+      agent,
+      touchedTestFiles,
+      touchedNonTestFiles,
+      patchBytes: patch.length,
+      evaluation,
+    };
+
+    console.log(
+      `[${MODEL.toUpperCase()}] DONE  ${task.instance_id} | Arm ${arm} -> F2P=${evaluation.f2pResolved} (buggyFail=${evaluation.failsOnBuggy}, fixedPass=${evaluation.passesOnFixed}, P2P=${evaluation.p2pPass}) ` +
+        `| strictKill=${evaluation.cupelEval?.strictKillRate ?? 'n/a'}% (cov=${evaluation.cupelEval?.coveredStrictKillRate ?? 'n/a'}%, ` +
+        `k=${evaluation.cupelEval?.killed ?? 0} to=${evaluation.cupelEval?.timeouts ?? 0} s=${evaluation.cupelEval?.survived ?? 0}) ` +
+        `| turns=${agent.numTurns} wall=${agent.wallSec}s listUsd=$${agent.listPriceUsd?.toFixed(3) ?? 'n/a'}`,
+    );
+    return row;
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+    if (toolBin) rmSync(toolBin, { recursive: true, force: true });
   }
-
-  const prompt = buildPrompt(task, arm, venvDir, workDir);
-  const agent = invokeClaudeWithBackoff(prompt, {
-    cwd: workDir,
-    env: {
-      PATH: `${extraPath}${NODE22_BIN_DIR}:/opt/homebrew/bin:${process.env.HOME}/.local/bin:${process.env.PATH ?? '/usr/bin:/bin'}`,
-    },
-  });
-
-  const { patch, touchedTestFiles, touchedNonTestFiles } = extractTestOnlyPatch(workDir);
-  if (patch) {
-    writeFileSync(join(PATCHES_DIR, `${task.instance_id}-${arm}.diff`), patch);
-  }
-
-  const evaluation = evaluateSubmission(task, patch, touchedTestFiles);
-  rmSync(workDir, { recursive: true, force: true });
-
-  const row = {
-    key,
-    instance_id: task.instance_id,
-    repo: task.repo,
-    base_commit: task.base_commit,
-    arm,
-    timestamp: new Date().toISOString(),
-    provenance: prov,
-    agent,
-    touchedTestFiles,
-    touchedNonTestFiles,
-    patchBytes: patch.length,
-    evaluation,
-  };
-
-  console.log(
-    `  -> F2P=${evaluation.f2pResolved} (buggyFail=${evaluation.failsOnBuggy}, fixedPass=${evaluation.passesOnFixed}, P2P=${evaluation.p2pPass}) ` +
-      `| Cupel strictKill=${evaluation.cupelEval?.strictKillRate ?? 'n/a'}% (covKill=${evaluation.cupelEval?.coveredStrictKillRate ?? 'n/a'}%, ` +
-      `k=${evaluation.cupelEval?.killed ?? 0} to=${evaluation.cupelEval?.timeouts ?? 0} s=${evaluation.cupelEval?.survived ?? 0}) ` +
-      `| turns=${agent.numTurns} wall=${agent.wallSec}s listUsd=$${agent.listPriceUsd?.toFixed(3) ?? 'n/a'}`,
-  );
-  return row;
 }
 
 function summarizeArm(rows) {
@@ -535,13 +774,6 @@ function summarizeArm(rows) {
   const survived = cupelRows.reduce((s, r) => s + (r.evaluation.cupelEval.survived ?? 0), 0);
   const evaluated = cupelRows.reduce((s, r) => s + (r.evaluation.cupelEval.evaluated ?? 0), 0);
   const covEval = killed + timeouts + survived;
-  const meanStrictKill = cupelRows.length
-    ? Math.round((cupelRows.reduce((s, r) => s + r.evaluation.cupelEval.strictKillRate, 0) / cupelRows.length) * 100) / 100
-    : null;
-  const meanCovKill = cupelRows.filter((r) => typeof r.evaluation.cupelEval.coveredStrictKillRate === 'number');
-  const meanCoveredStrictKill = meanCovKill.length
-    ? Math.round((meanCovKill.reduce((s, r) => s + r.evaluation.cupelEval.coveredStrictKillRate, 0) / meanCovKill.length) * 100) / 100
-    : null;
   return {
     n,
     f2pResolved: f2p,
@@ -557,8 +789,6 @@ function summarizeArm(rows) {
     cupelEvaluated: evaluated,
     weightedStrictKillRate: evaluated ? Math.round((killed / evaluated) * 10000) / 100 : null,
     weightedCoveredStrictKillRate: covEval ? Math.round((killed / covEval) * 10000) / 100 : null,
-    meanStrictKillRate: meanStrictKill,
-    meanCoveredStrictKillRate: meanCoveredStrictKill,
     meanTurns: turns.length ? Math.round((turns.reduce((a, b) => a + b, 0) / turns.length) * 100) / 100 : null,
     meanWallSec: n ? Math.round((totalWallSec / n) * 100) / 100 : null,
     totalListUsd: Math.round(totalListUsd * 10000) / 10000,
@@ -577,15 +807,26 @@ function writeReport(tasks, checkpoints, prov) {
     const b = checkpoints.get(`${t.instance_id}::B`);
     if (a && b) paired.push({ task: t, a, b });
   }
-  const rowsA = paired.map((p) => p.a);
-  const rowsB = paired.map((p) => p.b);
-  const sumA = summarizeArm(rowsA);
-  const sumB = summarizeArm(rowsB);
+  const sumA = summarizeArm(paired.map((p) => p.a));
+  const sumB = summarizeArm(paired.map((p) => p.b));
 
   const bWinsF2P = paired.filter((p) => !p.a.evaluation.f2pResolved && p.b.evaluation.f2pResolved).map((p) => p.task.instance_id);
   const aWinsF2P = paired.filter((p) => p.a.evaluation.f2pResolved && !p.b.evaluation.f2pResolved).map((p) => p.task.instance_id);
   const bothF2P = paired.filter((p) => p.a.evaluation.f2pResolved && p.b.evaluation.f2pResolved).map((p) => p.task.instance_id);
   const neitherF2P = paired.filter((p) => !p.a.evaluation.f2pResolved && !p.b.evaluation.f2pResolved).map((p) => p.task.instance_id);
+
+  let bBetterKill = 0, aBetterKill = 0, tieKill = 0;
+  for (const p of paired) {
+    if (p.a.evaluation.f2pResolved && p.b.evaluation.f2pResolved) {
+      const ca = p.a.evaluation.cupelEval?.strictKillRate;
+      const cb = p.b.evaluation.cupelEval?.strictKillRate;
+      if (typeof ca === 'number' && typeof cb === 'number') {
+        if (cb > ca) bBetterKill++;
+        else if (ca > cb) aBetterKill++;
+        else tieKill++;
+      }
+    }
+  }
 
   const summary = {
     generatedAt: new Date().toISOString(),
@@ -599,43 +840,44 @@ function writeReport(tasks, checkpoints, prov) {
       armAWinsF2P: aWinsF2P,
       bothResolvedF2P: bothF2P,
       neitherResolvedF2P: neitherF2P,
+      bothResolvedKillCompare: { bBetterKill, aBetterKill, tieKill },
     },
   };
-  writeFileSync(join(OUT_DIR, 'SUMMARY.json'), JSON.stringify(summary, null, 2));
+  atomicWrite(join(OUT_BASE, 'SUMMARY.json'), JSON.stringify(summary, null, 2));
+  writeOfficialPredictions(tasks, checkpoints);
 
   const lines = [
-    `# Cupel v${prov.cupelVersion} — Paired SWT-bench Lite A/B Benchmark (N = ${paired.length} / ${tasks.length})`,
+    `# Cupel ${RELEASE_TAG} — Paired SWT-bench Lite A/B (${MODEL.toUpperCase()}: \`${MODEL_LABEL_A}\` vs \`${MODEL_LABEL_B}\`, N = ${paired.length}/${tasks.length})`,
     '',
     `- **Generated:** ${summary.generatedAt}`,
-    `- **Cupel:** \`@vibernt/cupel@${prov.cupelVersion}\` (commit \`${prov.cupelCommit}\`), Python collector \`vibernt-cupel@${prov.pythonCollectorVersion}\``,
-    `- **Agent:** \`${prov.claudeVersion}\`, model \`${prov.model}\`, max turns \`${prov.maxTurns}\`, subscription CLI (\`$0.00\` direct API spend; list-price USD reported from \`claude\` CLI JSON for apples-to-apples efficiency)`,
-    `- **Dataset:** Official \`SWT-bench\` Lite (\`princeton-nlp/SWE-bench_Lite\` test split excluding \`filter_cases_lite.txt\`), Python 3.12 pre-validated`,
+    `- **Cupel:** \`@vibernt/cupel@${prov.cupelVersion}\` (commit \`${prov.cupelCommit}\`, target \`${RELEASE_TAG}\` with \`--agent\`, \`.cupel/cache.json\`, stratified sampling, git churn)`,
+    `- **Agent:** \`${prov.claudeVersion}\`, tier \`${MODEL}\`, workers \`${WORKERS}\`, max turns \`${prov.maxTurns}\`, anti-contamination flags \`${prov.antiContaminationFlags}\`, \`$0.00\` direct API spend (subscription OAuth)`,
+    `- **Official predictions:** \`predictions/${MODEL_LABEL_A}.predictions.jsonl\` and \`predictions/${MODEL_LABEL_B}.predictions.jsonl\``,
     '',
     '## Paired A/B Headline Comparison',
     '',
-    '| Metric | Arm A (Control — Stock `claude`) | Arm B (Treatment — `claude` + `Cupel v0.9.2`) | Delta (B − A) |',
+    `| Metric | Arm A (\`${MODEL_LABEL_A}\`) | Arm B (\`${MODEL_LABEL_B}\`) | Delta (B − A) |`,
     '| --- | ---: | ---: | ---: |',
     `| **Paired Tasks Completed** | ${sumA.n} | ${sumB.n} | — |`,
     `| **Official F2P Fault-Catch Resolved** | **${sumA.f2pResolved} / ${sumA.n} (${sumA.f2pRatePct}%)** | **${sumB.f2pResolved} / ${sumB.n} (${sumB.f2pRatePct}%)** | **${Math.round((sumB.f2pRatePct - sumA.f2pRatePct) * 100) / 100} pp** |`,
     `| **P2P Regression Safety** | ${sumA.p2pPass} / ${sumA.n} (${sumA.p2pRatePct}%) | ${sumB.p2pPass} / ${sumB.n} (${sumB.p2pRatePct}%) | ${Math.round((sumB.p2pRatePct - sumA.p2pRatePct) * 100) / 100} pp |`,
     `| **Hidden Cupel \`strictKillRate\` (Weighted)** | ${sumA.weightedStrictKillRate ?? 'n/a'}% (${sumA.cupelKilled}k / ${sumA.cupelTimeouts}to / ${sumA.cupelSurvived}s) | ${sumB.weightedStrictKillRate ?? 'n/a'}% (${sumB.cupelKilled}k / ${sumB.cupelTimeouts}to / ${sumB.cupelSurvived}s) | ${sumA.weightedStrictKillRate != null && sumB.weightedStrictKillRate != null ? `${Math.round((sumB.weightedStrictKillRate - sumA.weightedStrictKillRate) * 100) / 100} pp` : 'n/a'} |`,
-    `| **Hidden Cupel Covered \`strictKillRate\` (Weighted)** | ${sumA.weightedCoveredStrictKillRate ?? 'n/a'}% | ${sumB.weightedCoveredStrictKillRate ?? 'n/a'}% | ${sumA.weightedCoveredStrictKillRate != null && sumB.weightedCoveredStrictKillRate != null ? `${Math.round((sumB.weightedCoveredStrictKillRate - sumA.weightedCoveredStrictKillRate) * 100) / 100} pp` : 'n/a'} |`,
-    `| **Mean Agent Turns** | ${sumA.meanTurns ?? 'n/a'} | ${sumB.meanTurns ?? 'n/a'} | ${sumA.meanTurns != null && sumB.meanTurns != null ? Math.round((sumB.meanTurns - sumA.meanTurns) * 100) / 100 : 'n/a'} |`,
-    `| **Mean Wall-Clock (s)** | ${sumA.meanWallSec ?? 'n/a'} | ${sumB.meanWallSec ?? 'n/a'} | ${sumA.meanWallSec != null && sumB.meanWallSec != null ? Math.round((sumB.meanWallSec - sumA.meanWallSec) * 100) / 100 : 'n/a'} |`,
-    `| **Total List-Price API Equiv. ($)** | $${sumA.totalListUsd.toFixed(2)} | $${sumB.totalListUsd.toFixed(2)} | $${(sumB.totalListUsd - sumA.totalListUsd).toFixed(2)} |`,
+    `| **Hidden Cupel Covered \`strictKillRate\`** | ${sumA.weightedCoveredStrictKillRate ?? 'n/a'}% | ${sumB.weightedCoveredStrictKillRate ?? 'n/a'}% | ${sumA.weightedCoveredStrictKillRate != null && sumB.weightedCoveredStrictKillRate != null ? `${Math.round((sumB.weightedCoveredStrictKillRate - sumA.weightedCoveredStrictKillRate) * 100) / 100} pp` : 'n/a'} |`,
+    `| **Mean Turns / Wall-Clock** | ${sumA.meanTurns ?? 'n/a'} / ${sumA.meanWallSec ?? 'n/a'}s | ${sumB.meanTurns ?? 'n/a'} / ${sumB.meanWallSec ?? 'n/a'}s | ${sumA.meanTurns != null && sumB.meanTurns != null ? `${Math.round((sumB.meanTurns - sumA.meanTurns) * 100) / 100}` : 'n/a'} / ${sumA.meanWallSec != null && sumB.meanWallSec != null ? `${Math.round((sumB.meanWallSec - sumA.meanWallSec) * 100) / 100}s` : 'n/a'} |`,
+    `| **Total List-Price Equiv. ($)** | $${sumA.totalListUsd.toFixed(2)} | $${sumB.totalListUsd.toFixed(2)} | $${(sumB.totalListUsd - sumA.totalListUsd).toFixed(2)} |`,
     `| **Effective List-Price $ / F2P Solved** | ${sumA.effectiveListUsdPerF2P != null ? `$${sumA.effectiveListUsdPerF2P.toFixed(2)}` : 'n/a'} | ${sumB.effectiveListUsdPerF2P != null ? `$${sumB.effectiveListUsdPerF2P.toFixed(2)}` : 'n/a'} | ${sumA.effectiveListUsdPerF2P != null && sumB.effectiveListUsdPerF2P != null ? `$${(sumB.effectiveListUsdPerF2P - sumA.effectiveListUsdPerF2P).toFixed(2)}` : 'n/a'} |`,
     '',
-    '## Paired Win / Loss Breakdown (F2P)',
+    '## Paired Win / Loss Breakdown',
     '',
-    `- **Arm B (Cupel) unique wins:** ${bWinsF2P.length} (${bWinsF2P.join(', ') || 'none'})`,
-    `- **Arm A (Control) unique wins:** ${aWinsF2P.length} (${aWinsF2P.join(', ') || 'none'})`,
-    `- **Both resolved:** ${bothF2P.length}`,
-    `- **Neither resolved:** ${neitherF2P.length}`,
+    `- **Arm B unique F2P wins:** ${bWinsF2P.length} (${bWinsF2P.join(', ') || 'none'})`,
+    `- **Arm A unique F2P wins:** ${aWinsF2P.length} (${aWinsF2P.join(', ') || 'none'})`,
+    `- **Both resolved F2P:** ${bothF2P.length} (hidden strictKillRate: B wins ${bBetterKill}, A wins ${aBetterKill}, ties ${tieKill})`,
+    `- **Neither resolved F2P:** ${neitherF2P.length}`,
     '',
     '## Per-Task Paired Results',
     '',
-    '| # | Instance ID | Base SHA | A F2P | B F2P | A P2P | B P2P | A StrictKill (k/to/s) | B StrictKill (k/to/s) | A Turns/s | B Turns/s | A List $ | B List $ |',
-    '| ---: | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: |',
+    '| # | Instance ID | Base SHA | A F2P | B F2P | A StrictKill (k/to/s) | B StrictKill (k/to/s) | A Turns/s | B Turns/s | A List $ | B List $ |',
+    '| ---: | --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: |',
   ];
 
   paired.forEach((p, idx) => {
@@ -643,34 +885,74 @@ function writeReport(tasks, checkpoints, prov) {
     const cb = p.b.evaluation.cupelEval;
     const fmtC = (c) => (c && typeof c.strictKillRate === 'number' ? `${c.strictKillRate}% (${c.killed}/${c.timeouts}/${c.survived})` : 'n/a');
     lines.push(
-      `| ${idx + 1} | \`${p.task.instance_id}\` | \`${p.task.base_commit.slice(0, 8)}\` | ${p.a.evaluation.f2pResolved ? 'PASS' : 'FAIL'} | ${p.b.evaluation.f2pResolved ? 'PASS' : 'FAIL'} | ${p.a.evaluation.p2pPass ? 'ok' : 'FAIL'} | ${p.b.evaluation.p2pPass ? 'ok' : 'FAIL'} | ${fmtC(ca)} | ${fmtC(cb)} | ${p.a.agent.numTurns ?? '?'}/${p.a.agent.wallSec}s | ${p.b.agent.numTurns ?? '?'}/${p.b.agent.wallSec}s | $${(p.a.agent.listPriceUsd ?? 0).toFixed(2)} | $${(p.b.agent.listPriceUsd ?? 0).toFixed(2)} |`,
+      `| ${idx + 1} | \`${p.task.instance_id}\` | \`${p.task.base_commit.slice(0, 8)}\` | ${p.a.evaluation.f2pResolved ? 'PASS' : 'FAIL'} | ${p.b.evaluation.f2pResolved ? 'PASS' : 'FAIL'} | ${fmtC(ca)} | ${fmtC(cb)} | ${p.a.agent.numTurns ?? '?'}/${p.a.agent.wallSec}s | ${p.b.agent.numTurns ?? '?'}/${p.b.agent.wallSec}s | $${(p.a.agent.listPriceUsd ?? 0).toFixed(3)} | $${(p.b.agent.listPriceUsd ?? 0).toFixed(3)} |`,
     );
   });
 
   lines.push('');
-  writeFileSync(join(OUT_DIR, 'REPORT.md'), lines.join('\n'));
+  atomicWrite(join(OUT_BASE, 'REPORT.md'), lines.join('\n'));
 }
 
-const prov = getProvenance();
-const allTasks = JSON.parse(readFileSync(TASKS_PATH, 'utf8')).slice(0, LIMIT);
-const tasks = filterIds.size > 0 ? allTasks.filter((t) => filterIds.has(t.instance_id)) : allTasks;
-const checkpoints = loadCheckpoints();
+async function main() {
+  const prov = getProvenance();
+  const allTasks = JSON.parse(readFileSync(TASKS_PATH, 'utf8')).slice(0, LIMIT);
+  const tasks = filterIds.size > 0 ? allTasks.filter((t) => filterIds.has(t.instance_id)) : allTasks;
+  const checkpoints = loadCheckpoints();
 
-console.log(`[Job 2] Starting sequential paired SWT-bench Lite A/B (${tasks.length} tasks = ${tasks.length * 2} runs; model=${MODEL}; $0 direct API)`);
-
-for (const task of tasks) {
-  for (const arm of ['A', 'B']) {
-    const key = `${task.instance_id}::${arm}`;
-    if (checkpoints.has(key)) {
-      console.log(`[Job 2] Resuming checkpoint: ${key}`);
-      continue;
+  const armsToRun = ARM_FILTER === 'A' ? ['A'] : ARM_FILTER === 'B' ? ['B'] : ['A', 'B'];
+  const queue = [];
+  for (const task of tasks) {
+    for (const arm of armsToRun) {
+      const key = `${task.instance_id}::${arm}`;
+      if (checkpoints.has(key)) {
+        continue;
+      }
+      queue.push({ task, arm, key });
     }
-    const row = runArm(task, arm, prov);
-    saveCheckpoint(row);
-    checkpoints.set(key, row);
-    writeReport(tasks, checkpoints, prov);
   }
+
+  console.log(`[${MODEL.toUpperCase()}] Starting official swtbench.com-format A/B (${tasks.length} tasks, arms=${armsToRun.join('+')}, ${queue.length} pending, ${tasks.length * armsToRun.length - queue.length} resumed, workers=${WORKERS}; $0 direct API)`);
+
+  let cursor = 0;
+  let rateLimitedError = null;
+  let writeChain = Promise.resolve();
+  const recordRow = (key, row) => {
+    writeChain = writeChain.then(() => {
+      saveCheckpoint(row);
+      checkpoints.set(key, row);
+      writeReport(tasks, checkpoints, prov);
+    });
+    return writeChain;
+  };
+
+  const worker = async () => {
+    while (!rateLimitedError) {
+      const idx = cursor++;
+      if (idx >= queue.length) break;
+      const { task, arm, key } = queue[idx];
+      const row = await runArm(task, arm, prov);
+      if (row.rateLimited) {
+        rateLimitedError = row.errorDetail || 'rate limited';
+        break;
+      }
+      await recordRow(key, row);
+    }
+  };
+
+  const poolSize = Math.min(WORKERS, Math.max(1, queue.length));
+  await Promise.all(Array.from({ length: poolSize }, () => worker()));
+  await writeChain;
+  writeReport(tasks, checkpoints, prov);
+
+  if (rateLimitedError) {
+    console.error(`[${MODEL.toUpperCase()}] RATE_LIMITED — paused cleanly with ${checkpoints.size} completed arms: ${rateLimitedError}`);
+    process.exit(EXIT_RATE_LIMITED);
+  }
+
+  console.log(`\n[${MODEL.toUpperCase()}] COMPLETE — report & official predictions.jsonl written to ${OUT_BASE}`);
 }
 
-writeReport(tasks, checkpoints, prov);
-console.log(`\n[Job 2] COMPLETE — report written to ${join(OUT_DIR, 'REPORT.md')}`);
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

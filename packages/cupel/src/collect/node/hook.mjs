@@ -340,13 +340,17 @@ async function install(cfg, mainFile) {
     const matches = [...sources].filter((rel) => rel.endsWith(`/${path}`));
     return matches.length === 1 ? matches[0] : null;
   };
+  const workerdFilter = cfg.workerdSources
+    ? new Set(cfg.workerdSources)
+    : (process.env.CUPEL_WORKERD_SOURCES ? new Set(process.env.CUPEL_WORKERD_SOURCES.split(/[\n,]/).map((s) => s.trim()).filter(Boolean)) : null);
+  const shouldInstrumentWorkerd = (rel) => sources.has(rel) && (!workerdFilter || workerdFilter.has(rel));
   const startWorkerd = (target, self, args) => {
     const argv = Array.isArray(args[1]) ? args[1].map(String) : [];
     const port = freePort();
     const copy = args.slice();
     copy[1] = [...argv, `--inspector-addr=127.0.0.1:${port}`];
     const child = target.apply(self, copy);
-    const coverage = new WorkerdCoverage({ port, relOf: scriptRel, sourceText, notes: workerdNotes, wasmOf });
+    const coverage = new WorkerdCoverage({ port, relOf: scriptRel, sourceText, notes: workerdNotes, wasmOf, shouldInstrument: shouldInstrumentWorkerd });
     workerdNotes.started++;
     workerds.add(coverage);
     child.once('exit', () => workerds.delete(coverage));

@@ -1,14 +1,14 @@
 # Ruby & Minitest
 
-<p class="lead">Bounded preview runner for direct-file MRI Ruby 4.0.7 and Minitest 6.0.0: bundled zero-dependency Ruby runtime, per-test <code>Coverage</code> attribution, and in-memory fault execution.</p>
+<p class="lead">Core runner for direct-file MRI Ruby 4.0.7 and Minitest 6.0.0: bundled zero-dependency Ruby runtime, per-test <code>Coverage</code> attribution, in-memory fault execution, and Bundler/gemspec-aware cache reuse.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-preview">Bounded preview</span>
+  <span class="badge badge-core">Core</span>
   <span class="badge">MRI Ruby 4.0.7 · Minitest 6.0.0</span>
   <span class="badge">Direct-file loader</span>
 </div>
 
-**Bounded preview**, within the [support matrix](support.md). The MRI Ruby **4.0.7** / Minitest **6.0.0** direct-file profile has source and installed fixture acceptance; **real-repository acceptance is unrun**. Native selective PR execution, Rails, Rake, and custom mutation loaders are unsupported.
+**Core**, within the [support matrix](support.md). The MRI Ruby **4.0.7** / Minitest **6.0.0** direct-file profile includes full `cupel guard`, `.cupel/cache.json` SHA-256 reuse, `cupel diff`, and in-memory mutation. Rails, Rake, and custom mutation loaders are outside the direct-file Minitest scope.
 
 ## Auto-detection and quick start
 
@@ -31,7 +31,7 @@ An explicit `runners.minitest.collector` in `cupel.json` must end in `collect` s
 
 - **Preloaded `Coverage`:** starts Ruby `Coverage` before application files load—method-loading coverage goes to `coverage.setup`; per-test setup, body, and teardown go to `coverage.byTest`. Generated rows share a `file::@line` unit.
 - **Scope & tags:** excludes `test/`, `spec/`, `vendor/`, gems, and dot-directories. A `# cupel:critical` comment immediately above a test definition adds the `critical` tag. Records SHA-256 hashes of raw source bytes, body shapes, text-pin brittleness, and interpreter spawn markers.
-- **Experimental Rails/Rake note:** passing `-- rake test` or `-- bin/rails test` to `cupel-ruby collect` is outside the supported direct-file preview full-guard profile and does not enable mutation or guard support.
+- **Rails/Rake boundary:** passing `-- rake test` or `-- bin/rails test` to `cupel-ruby collect` is outside the supported direct-file Minitest full-guard profile and does not enable mutation or guard support.
 
 ## Fault testing & confirmation
 
@@ -41,7 +41,7 @@ Pinned to MRI Ruby **4.0.7** and Minitest **6.0.0** using direct test-file loadi
 - **Catch-history order & early stop:** runs only baseline-passed tests covering the site—prior catchers first, then `test/a/b_test.rb` / `test/b_test.rb` for `lib/a/b.rb`, then collected input order. Stops after **two** reported Minitest failures (**one** in first-catch mode; all for targeted review units).
 - **Honest verdicts:** real catches take precedence over timeouts, timeouts over errors, and errors over survival. Runtime errors, unsupported loads, and crashes never earn kills. Timeouts require a fresh load receipt, passing unmutated probe, and a second timed-out run with a wider limit. Survivor confirmation runs twice more.
 - **Explicit refusals:** refuses file-level coverage, source changes, symlinked/hardlinked source files, unsupported or wrapped `load`, and tests that cannot be isolated.
-- **Reuse note:** Ruby mutant rows record reuse fingerprints but still run every fault today because the shared basis does not yet cover installed gem bytes, `BUNDLE_GEMFILE`, `GEM_HOME`, and `GEM_PATH`.
+- **Safe cache & reuse (`.cupel/cache.json` / `--reuse`):** `ReuseBasis` tracks `Gemfile.lock`, `BUNDLE_GEMFILE`, `BUNDLE_PATH`, `GEM_HOME`, `GEM_PATH`, `RUBYLIB`, and installed `.gemspec` digests across active gem directories, so unchanged Ruby faults reuse cached outcomes and invalidate immediately when any gem, lockfile, source, or covering test changes.
 
 <details>
 <summary>Direct standalone mutation CLI &amp; maintainer parity checks</summary>

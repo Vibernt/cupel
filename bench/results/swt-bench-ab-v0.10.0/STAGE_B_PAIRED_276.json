@@ -1,0 +1,266 @@
+{
+  "dataset": "princeton-nlp/SWE-bench_Lite (--filter_swt, N=276)",
+  "harness": "logic-star-ai/swt-bench (unmodified grading/coverage/src.report; official prebuilt x86_64 containers via Colima Rosetta)",
+  "gold_baseline": "ETH SRI validate-lite-gold-1",
+  "official_src_report": {
+    "armA": {
+      "n_reports": 274,
+      "denom": 276,
+      "resolved_count": 229,
+      "W": 98.19,
+      "S": 82.97,
+      "F2X": 96.38,
+      "F2P": 93.84,
+      "P2P": 78.26,
+      "delta_all": 80.29,
+      "delta_resolved": 82.32,
+      "delta_unresolved": 70.1
+    },
+    "armB": {
+      "n_reports": 273,
+      "denom": 276,
+      "resolved_count": 225,
+      "W": 97.1,
+      "S": 81.52,
+      "F2X": 95.29,
+      "F2P": 90.58,
+      "P2P": 70.65,
+      "delta_all": 79.77,
+      "delta_resolved": 82.05,
+      "delta_unresolved": 69.47
+    }
+  },
+  "official_all_276_unfiltered": {
+    "armA": {
+      "n_reports": 276,
+      "denom": 276,
+      "resolved_count": 231,
+      "W": 98.91,
+      "S": 83.7,
+      "F2X": 97.1,
+      "F2P": 94.57,
+      "P2P": 78.99,
+      "delta_all": 75.98,
+      "delta_resolved": 82.47,
+      "delta_unresolved": 51.71
+    },
+    "armB": {
+      "n_reports": 275,
+      "denom": 276,
+      "resolved_count": 227,
+      "W": 97.83,
+      "S": 82.25,
+      "F2X": 96.01,
+      "F2P": 91.3,
+      "P2P": 71.38,
+      "delta_all": 75.5,
+      "delta_resolved": 82.21,
+      "delta_unresolved": 52.37
+    }
+  },
+  "paired_mcnemar": {
+    "full_276": {
+      "n": 276,
+      "armA_resolved": 231,
+      "armA_pct": 83.7,
+      "armB_resolved": 227,
+      "armB_pct": 82.25,
+      "delta_pp": -1.45,
+      "both": 209,
+      "b_only": 18,
+      "a_only": 22,
+      "neither": 27,
+      "mcnemar_exact_p": 0.6358
+    },
+    "stageA_runnable_30": {
+      "n": 30,
+      "armA_resolved": 23,
+      "armA_pct": 76.67,
+      "armB_resolved": 24,
+      "armB_pct": 80.0,
+      "delta_pp": 3.33,
+      "both": 21,
+      "b_only": 3,
+      "a_only": 2,
+      "neither": 4,
+      "mcnemar_exact_p": 1.0
+    },
+    "stageB_legacy_246": {
+      "n": 246,
+      "armA_resolved": 208,
+      "armA_pct": 84.55,
+      "armB_resolved": 203,
+      "armB_pct": 82.52,
+      "delta_pp": -2.03,
+      "both": 188,
+      "b_only": 15,
+      "a_only": 20,
+      "neither": 23,
+      "mcnemar_exact_p": 0.4996
+    }
+  },
+  "agent_telemetry": {
+    "full_276": {
+      "armA": {
+        "mean_turns": 7.6,
+        "mean_wall_sec": 47.66,
+        "sum_list_usd": 64.41,
+        "local_cupel_runnable": 30
+      },
+      "armB": {
+        "mean_turns": 8.02,
+        "mean_wall_sec": 64.43,
+        "sum_list_usd": 64.37,
+        "local_cupel_runnable": 32
+      }
+    },
+    "stageA_30": {
+      "armA": {
+        "mean_turns": 5.3,
+        "mean_wall_sec": 33.67,
+        "sum_list_usd": 5.11,
+        "local_cupel_runnable": 23
+      },
+      "armB": {
+        "mean_turns": 5.97,
+        "mean_wall_sec": 65.58,
+        "sum_list_usd": 5.81,
+        "local_cupel_runnable": 24
+      }
+    },
+    "stageB_246": {
+      "armA": {
+        "mean_turns": 7.88,
+        "mean_wall_sec": 49.36,
+        "sum_list_usd": 59.3,
+        "local_cupel_runnable": 7
+      },
+      "armB": {
+        "mean_turns": 8.27,
+        "mean_wall_sec": 64.29,
+        "sum_list_usd": 58.56,
+        "local_cupel_runnable": 8
+      }
+    }
+  },
+  "per_repo": [
+    {
+      "repo": "astropy/astropy",
+      "n": 6,
+      "armA": 3,
+      "armA_pct": 50.0,
+      "armB": 4,
+      "armB_pct": 66.7,
+      "delta": 1
+    },
+    {
+      "repo": "django/django",
+      "n": 113,
+      "armA": 106,
+      "armA_pct": 93.8,
+      "armB": 103,
+      "armB_pct": 91.2,
+      "delta": -3
+    },
+    {
+      "repo": "matplotlib/matplotlib",
+      "n": 23,
+      "armA": 18,
+      "armA_pct": 78.3,
+      "armB": 19,
+      "armB_pct": 82.6,
+      "delta": 1
+    },
+    {
+      "repo": "mwaskom/seaborn",
+      "n": 4,
+      "armA": 3,
+      "armA_pct": 75.0,
+      "armB": 4,
+      "armB_pct": 100.0,
+      "delta": 1
+    },
+    {
+      "repo": "pallets/flask",
+      "n": 2,
+      "armA": 2,
+      "armA_pct": 100.0,
+      "armB": 2,
+      "armB_pct": 100.0,
+      "delta": 0
+    },
+    {
+      "repo": "psf/requests",
+      "n": 1,
+      "armA": 1,
+      "armA_pct": 100.0,
+      "armB": 0,
+      "armB_pct": 0.0,
+      "delta": -1
+    },
+    {
+      "repo": "pydata/xarray",
+      "n": 5,
+      "armA": 4,
+      "armA_pct": 80.0,
+      "armB": 3,
+      "armB_pct": 60.0,
+      "delta": -1
+    },
+    {
+      "repo": "pylint-dev/pylint",
+      "n": 6,
+      "armA": 4,
+      "armA_pct": 66.7,
+      "armB": 4,
+      "armB_pct": 66.7,
+      "delta": 0
+    },
+    {
+      "repo": "pytest-dev/pytest",
+      "n": 11,
+      "armA": 8,
+      "armA_pct": 72.7,
+      "armB": 7,
+      "armB_pct": 63.6,
+      "delta": -1
+    },
+    {
+      "repo": "scikit-learn/scikit-learn",
+      "n": 23,
+      "armA": 18,
+      "armA_pct": 78.3,
+      "armB": 22,
+      "armB_pct": 95.7,
+      "delta": 4
+    },
+    {
+      "repo": "sphinx-doc/sphinx",
+      "n": 11,
+      "armA": 8,
+      "armA_pct": 72.7,
+      "armB": 6,
+      "armB_pct": 54.5,
+      "delta": -2
+    },
+    {
+      "repo": "sympy/sympy",
+      "n": 71,
+      "armA": 56,
+      "armA_pct": 78.9,
+      "armB": 53,
+      "armB_pct": 74.6,
+      "delta": -3
+    }
+  ],
+  "error_ids": {
+    "armA": [],
+    "armB": [
+      "sympy__sympy-13437"
+    ]
+  },
+  "notes": {
+    "filter_cases_all_discrepancy": "Upstream logic-star-ai/swt-bench figures/util.py _filter_cases() defaults to all (Lite+Full+Verified), excluding 2 resolved Lite instances (pydata__xarray-4094, scikit-learn__scikit-learn-25747) while retaining denominator 276.",
+    "legacy_env_disclosure": "Agent inference ran on host Python 3.12 uv venvs rather than inside vintage 2018-2022 Docker containers. On the 30 pre-treatment runnable Stage A tasks, Cupel ran locally on 24/30 Arm B tasks and official Docker S improved +3.33 pp (76.67% -> 80.00%). On the 246 Stage B legacy-env tasks, host Python 3.12 could only run Cupel locally on 8/246 (3.3%), so Arm B received no live mutation feedback on 96.7% of those tasks and landed at statistical parity with bare Opus (84.55% vs 82.52%, exact McNemar p=0.4996)."
+  }
+}

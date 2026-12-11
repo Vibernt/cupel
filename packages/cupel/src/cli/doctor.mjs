@@ -11,16 +11,56 @@ import { resolveTestFiles } from '../collect/node/index.mjs';
 import { resolveVitest } from '../collect/vitest/index.mjs';
 import { resolveJest } from '../collect/jest/process.mjs';
 import { llvmCandidateDirs } from '../collect/cargo/index.mjs';
-import { EXIT_FAILED, EXIT_OK } from './errors.mjs';
+import { EXIT_FAILED, EXIT_OK, usage } from './errors.mjs';
 import { gitRoot } from './git.mjs';
 import { painter } from './human.mjs';
 import { detectRunners, detectedConfig } from './runner-discovery.mjs';
 
 const PY_SRC = fileURLToPath(new URL('../../../cupel-py/src/', import.meta.url));
+const CUPEL_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
+const RELEASES_URL = 'https://github.com/Vibernt/cupel/releases';
+const NPM_LATEST_URL = 'https://registry.npmjs.org/@vibernt/cupel/latest';
 const STUB_INPUT = Object.freeze({
   spec: 'cupel-spec/1', kind: 'input', runtime: { name: 'stub', version: '0' },
   sources: {}, tests: [], coverage: { granularity: 'test' },
 });
+
+function compareSemver(a, b) {
+  const pa = String(a).split('-')[0].split('.').map(Number);
+  const pb = String(b).split('-')[0].split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+async function checkUpdates(env) {
+  const ci = env?.CI;
+  if (ci && ci !== '0' && ci !== 'false') {
+    return { id: 'updates', status: 'warn', message: 'skipped in CI (--check-updates is for interactive human checks only)' };
+  }
+  try {
+    const res = await fetch(NPM_LATEST_URL, { signal: AbortSignal.timeout(3000), headers: { accept: 'application/json' } }); // cupel-allow-network
+    if (res.status === 404) {
+      return { id: 'updates', status: 'ok', message: `Cupel v${CUPEL_VERSION} (not yet published on npm; see ${RELEASES_URL})` };
+    }
+    if (!res.ok) {
+      return { id: 'updates', status: 'warn', message: `could not check npm registry (HTTP ${res.status}); see ${RELEASES_URL}` };
+    }
+    const data = await res.json();
+    const latest = typeof data?.version === 'string' ? data.version : null;
+    if (!latest) {
+      return { id: 'updates', status: 'warn', message: `npm registry returned no version field; see ${RELEASES_URL}` };
+    }
+    if (compareSemver(latest, CUPEL_VERSION) > 0) {
+      return { id: 'updates', status: 'warn', message: `update available: v${CUPEL_VERSION} -> v${latest} (${RELEASES_URL})`, remedy: `Upgrade with \`npm i -g @vibernt/cupel@${latest}\` or see ${RELEASES_URL}` };
+    }
+    return { id: 'updates', status: 'ok', message: `Cupel v${CUPEL_VERSION} is up to date (latest: v${latest}; ${RELEASES_URL})` };
+  } catch (e) {
+    return { id: 'updates', status: 'warn', message: `offline or registry unreachable (${e?.name === 'TimeoutError' ? 'timeout' : (e?.message ?? 'network error')}); see ${RELEASES_URL}` };
+  }
+}
 
 function probe(cmd, args, { cwd, env } = {}) {
   const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', timeout: 5000 });
@@ -113,6 +153,9 @@ function checkDartRunner(root, env) {
 }
 
 export async function doctorCommand(ctx) {
+  if (ctx.o['check-updates'] && (ctx.o.json || ctx.o.agent)) {
+    throw usage('--check-updates is for interactive human checks only and cannot be combined with --json or --agent');
+  }
   const checks = [];
   const root = ctx.root;
   const top = gitRoot(root);
@@ -185,6 +228,10 @@ export async function doctorCommand(ctx) {
     } catch {
       checks.push({ id: 'saved-input', status: 'warn', message: '.cupel/input.json is not valid JSON', remedy: 'Re-run `cupel report` to regenerate it.' });
     }
+  }
+
+  if (ctx.o['check-updates']) {
+    checks.push(await checkUpdates(ctx.env));
   }
 
   const ok = checks.every((c) => c.status !== 'fail');

@@ -20,10 +20,6 @@ const pages = {
   pageSize: { type: 'integer', minimum: 1, maximum: 200 },
 };
 const schema = (properties) => ({ type: 'object', properties, additionalProperties: false });
-const prPins = { profile: { enum: ['node-readonly-files-v2'] }, base: string,
-  producerSha256: string, workDir: string, out: string, node: string,
-  inputPolicy: { enum: ['strict-v1', 'express-root-npmrc-opaque-v1'] } };
-const prRequired = ['profile', 'base', 'producerSha256', 'workDir', 'out'];
 
 export const TOOLS = [
   {
@@ -33,7 +29,7 @@ export const TOOLS = [
   },
   {
     name: 'cupel_report',
-    description: 'Get the whole-suite picture: coverage, mutation, tiers and advice. First-release core is JS/TS/Python; bounded Go/Ruby/Rust/Dart (with Flutter) are previews. Set retain:true to save a historical report for page replay with snapshotId; ordinary calls remain fresh. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
+    description: 'Get the whole-suite picture: coverage, mutation, tiers and advice across all 7 Core runtimes (JS/TS, Python, Rust, Go, Ruby Minitest, Dart & Flutter, Cloudflare workerd). Set retain:true to save a historical report for page replay with snapshotId; ordinary calls remain fresh. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
     inputSchema: schema({ input: string, config: string, ...mutateOpts, ...pages, retain: { type: 'boolean' }, snapshotId: string }),
   },
   {
@@ -48,7 +44,7 @@ export const TOOLS = [
   },
   {
     name: 'cupel_guard',
-    description: 'Before removing or rewriting tests, compare the base with the working tree or saved inputs. First-release core is JS/TS/Python full guard; bounded Go/Ruby/Rust/Dart (with Flutter) are previews. With no base, compare HEAD. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
+    description: 'Before removing or rewriting tests, compare the base with the working tree or saved inputs across all 7 Core runtimes (JS/TS, Python, Rust, Go, Ruby Minitest, Dart & Flutter, Cloudflare workerd). With no base, compare HEAD. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
     inputSchema: schema({ ...paths, ...mutateOpts, base: string, changed: string, allowRuntimeChange: { type: 'boolean' }, approvals: { anyOf: [string, { type: 'array', items: { type: 'object', properties: { action: { enum: ['remove', 'downgrade'] }, id: string, by: string }, required: ['action', 'id', 'by'], additionalProperties: false } }] } }),
   },
   {
@@ -70,22 +66,6 @@ export const TOOLS = [
     name: 'cupel_doctor',
     description: 'Fast read-only health check of project config, runtimes and collectors without running project tests. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
     inputSchema: schema({ config: string }),
-  },
-  {
-    name: 'cupel_pr_producer',
-    description: 'Private experiment outside the supported first release: inspect the Node selective-profile producer pin. An operator must approve and retain this pin in trusted storage; prepare and PR execution never select their own trusted pin. Cupel never advises removing tests.',
-    inputSchema: schema({}),
-  },
-  {
-    name: 'cupel_pr_prepare',
-    description: 'Private experiment outside the supported first release: explicitly opt into node-readonly-files-v2 on Node 26.7.0. Prepare a complete sealed baseline at an exact committed Git tree; workDir and out must be outside the subject. Keep the artifact and its returned pin outside the proposing agent write scope. Unsupported suites refuse. Cupel never advises removing tests.',
-    inputSchema: { ...schema({ ...prPins, config: string }), required: prRequired },
-  },
-  {
-    name: 'cupel_pr',
-    description: 'Private experiment outside the supported first release: execute a scoped Node 26 PR check against an independently pinned baseline. Reports executed and unexecuted files and complete request cost; wholeGuardPass is always false. Ordinary full guard remains separate. Unsupported or stale evidence refuses; no automatic alternate mode. Cupel never advises removing tests.',
-    inputSchema: { ...schema({ ...prPins, baseline: string, baselineSha256: string }),
-      required: [...prRequired, 'baseline', 'baselineSha256'] },
   },
 ];
 
@@ -149,39 +129,32 @@ function commandArgs(name, p, { quiet = true } = {}) {
     if (p.noReuse === true) args.push('--no-reuse');
     return args;
   }
-  if (cmd === 'pr' || cmd === 'pr-prepare') {
-    for (const [key, value] of Object.entries({ profile: p.profile, base: p.base,
-      'producer-sha256': p.producerSha256, 'work-dir': p.workDir, out: p.out,
-      node: p.node, 'input-policy': p.inputPolicy, baseline: p.baseline,
-      'baseline-sha256': p.baselineSha256 })) option(key, value);
+  if (p.runs !== undefined) option('runs', String(p.runs));
+  if (p.out !== undefined) option('out', p.out);
+  if (p.noMutation === true) args.push('--no-mutation');
+  if (p.reuse !== undefined) option('reuse', p.reuse);
+  if (p.noReuse === true) args.push('--no-reuse');
+  if (cmd === 'guard') {
+    option('base', p.base ?? (p.baseInput === undefined ? 'HEAD' : undefined));
+    option('base-input', p.baseInput);
+    option('head-input', p.headInput ?? p.input);
+    option('changed', p.changed);
+    if (typeof p.approvals === 'string') option('approvals', p.approvals);
+    if (p.allowRuntimeChange === true) args.push('--allow-runtime-change');
+  } else if (cmd === 'check') {
+    option('input', p.input);
+    option('head-input', p.headInput);
+    option('base', p.base);
+    option('base-input', p.baseInput);
+    args.push(...(p.tests ?? []));
   } else {
-    if (p.runs !== undefined) option('runs', String(p.runs));
-    if (p.out !== undefined) option('out', p.out);
-    if (p.noMutation === true) args.push('--no-mutation');
-    if (p.reuse !== undefined) option('reuse', p.reuse);
-    if (p.noReuse === true) args.push('--no-reuse');
-    if (cmd === 'guard') {
-      option('base', p.base ?? (p.baseInput === undefined ? 'HEAD' : undefined));
-      option('base-input', p.baseInput);
-      option('head-input', p.headInput ?? p.input);
-      option('changed', p.changed);
-      if (typeof p.approvals === 'string') option('approvals', p.approvals);
-      if (p.allowRuntimeChange === true) args.push('--allow-runtime-change');
-    } else if (cmd === 'check') {
-      option('input', p.input);
-      option('head-input', p.headInput);
-      option('base', p.base);
-      option('base-input', p.baseInput);
-      args.push(...(p.tests ?? []));
-    } else {
-      option('input', p.input);
-      if (cmd === 'plan') option('changed', p.changed);
-      if (cmd === 'audit') option('limit', p.limit === undefined ? undefined : String(p.limit));
-      if (cmd === 'review') {
-        for (const unit of p.units ?? []) option('units', unit);
-        option('limit', p.limit === undefined ? undefined : String(p.limit));
-        option('assertions', p.assertions);
-      }
+    option('input', p.input);
+    if (cmd === 'plan') option('changed', p.changed);
+    if (cmd === 'audit') option('limit', p.limit === undefined ? undefined : String(p.limit));
+    if (cmd === 'review') {
+      for (const unit of p.units ?? []) option('units', unit);
+      option('limit', p.limit === undefined ? undefined : String(p.limit));
+      option('assertions', p.assertions);
     }
   }
   return args;
@@ -205,9 +178,6 @@ function pageReport(report, p) {
 function summary(cmd, report, exit, error) {
   if (!report) return `${cmd}: ${error.trim().split('\n')[0] || `failed (exit ${exit})`}`;
   if (exit >= 2) return `${cmd}: ${report.diagnostics?.[0]?.message ?? `failed (exit ${exit})`}`;
-  if (cmd === 'pr-producer') return `selective profile producer ${report.producerHash}; retain in trusted storage`;
-  if (cmd === 'pr-prepare') return `prepared selective baseline ${report.artifact.sha256}; ${report.costs.totalMs} ms`;
-  if (cmd === 'pr') return `scoped PR ${exit === 0 ? 'passed' : 'failed'} (${report.route}); ${report.executedFiles.length} files executed; ${report.costs.requestMs} ms; wholeGuardPass=false`;
   if (cmd === 'diff') {
     const m = report.mutation;
     const killed = m ? (m.killed ?? m.caught) : 0;

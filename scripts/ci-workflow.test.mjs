@@ -20,7 +20,7 @@ test('hosted CI has the requested triggers, matrix, permissions and cancellation
 
 test('hosted CI prepares every pinned runtime and makes acceptance gates mandatory', () => {
   for (const text of [
-    "node-version: '22.23.3'", "node-version: '26.7.0'", "go-version: '1.27.1'",
+    "node: ['22.23.3', '26.7.0']", "go-version: '1.27.1'",
     "ruby-version: '4.0.7'", "python-version: '3.14'", 'pytest==9.1.1',
     'setuptools==80.9.0', 'rustup toolchain install 1.97.1',
     'cargo-mutants --version 27.1.0', 'npm ci --prefix spec/conformance/adapters/jest',
@@ -42,7 +42,7 @@ test('hosted CI prepares every pinned runtime and makes acceptance gates mandato
   for (const flag of [
     'CUPEL_REQUIRE_NATIVE_MUTATION', 'CUPEL_REQUIRE_JEST', 'CUPEL_REQUIRE_PACKAGE_SMOKE',
     'CUPEL_REQUIRE_RUBY_SMOKE', 'CUPEL_REQUIRE_GO_SMOKE', 'CUPEL_CARGO_MUTANTS',
-    'CUPEL_TEST_MINIFLARE', 'CUPEL_TEST_NODE22', 'CUPEL_TEST_NODE26', 'CUPEL_PR_NODE',
+    'CUPEL_TEST_MINIFLARE',
     'CUPEL_TEST_PYTHON', 'CUPEL_PACKAGE_PYTHON', 'CUPEL_PACKAGE_WHEELS', 'CUPEL_JEST_MODULES',
     'CUPEL_TEST_VITEST4_MODULES', 'CUPEL_TEST_VITEST5_MODULES',
   ]) assert.ok(workflow.includes(flag), `workflow is missing ${flag}`);

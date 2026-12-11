@@ -263,4 +263,4 @@ Python collection traces every executed line via `sys.monitoring`, so it still c
 
 - **First-catch stopping on full reports and baselines.** `guard` heads and `cupel diff` *do* stop at the first catch because they only ask whether a fault was caught. Full `report`, `audit`, `review`, `check`, and `guard`'s base stop at the second catch so Cupel still identifies tests that uniquely catch a fault.
 - **Batching multiple faults together.** Most faults are caught, so grouped faults would almost always fail and require re-splitting.
-- **Re-collecting coverage only for changed tests.** That is how a suite can look green while missing regressions; Cupel isolates selective execution in its separate [experimental selective PR profile](selective-pr.md), which never approves a whole suite.
+- **Re-collecting coverage only for changed tests.** That is how a suite can look green while missing regressions; `cupel diff` always sets `wholeGuardPass: false` and never replaces a full `cupel guard`.

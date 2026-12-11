@@ -123,11 +123,14 @@ export function runChecks(root = ROOT) {
   }
 
   const decisions = readFileSync(join(root, 'plans/DECISIONS.md'), 'utf8');
-  for (const p of ['package.json', 'packages/cupel/package.json']) {
-    const pkg = JSON.parse(readFileSync(join(root, p), 'utf8'));
-    if (pkg.private !== true) errors.push(`${p}: must stay "private": true until the owner approves publishing (L6)`);
-    checkDependencies(pkg, decisions).forEach((m) => errors.push(`${p}: ${m}`));
-  }
+  const rootPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  if (rootPkg.private !== true) errors.push('package.json: root workspace must stay "private": true');
+  checkDependencies(rootPkg, decisions).forEach((m) => errors.push(`package.json: ${m}`));
+
+  const cupelPkg = JSON.parse(readFileSync(join(root, 'packages/cupel/package.json'), 'utf8'));
+  if (cupelPkg.private === true) errors.push('packages/cupel/package.json: must be publishable (@vibernt/cupel approved for npm)');
+  if (cupelPkg.publishConfig?.access !== 'public') errors.push('packages/cupel/package.json: must set publishConfig.access = "public"');
+  checkDependencies(cupelPkg, decisions).forEach((m) => errors.push(`packages/cupel/package.json: ${m}`));
   const pyproject = readFileSync(join(root, 'packages/cupel-py/pyproject.toml'), 'utf8');
   if (!pyproject.includes('"Private :: Do Not Upload"')) {
     errors.push('packages/cupel-py/pyproject.toml: missing "Private :: Do Not Upload" classifier (L6)');

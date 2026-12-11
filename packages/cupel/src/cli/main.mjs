@@ -46,21 +46,6 @@ const S = { type: 'string' };
 const B = { type: 'boolean' };
 
 const COMMANDS = {
-  'pr-producer': {
-    usage: 'cupel pr-producer [--json]',
-    about: 'experimental: inspect the private selective-profile producer pin',
-    options: {},
-  },
-  'pr-prepare': {
-    usage: 'cupel pr-prepare --profile node-readonly-files-v2 --base COMMIT --producer-sha256 PIN --work-dir DIR --out FILE [--node PATH]',
-    about: 'experimental: prepare a sealed Node 26 selective baseline',
-    options: { profile: S, base: S, 'producer-sha256': S, 'work-dir': S, out: S, node: S, 'input-policy': S },
-  },
-  pr: {
-    usage: 'cupel pr --profile node-readonly-files-v2 --base COMMIT --baseline FILE --baseline-sha256 PIN --producer-sha256 PIN --work-dir DIR --out FILE [--node PATH]',
-    about: 'experimental: execute a scoped Node 26 PR check with a pinned baseline',
-    options: { profile: S, base: S, baseline: S, 'baseline-sha256': S, 'producer-sha256': S, 'work-dir': S, out: S, node: S, 'input-policy': S },
-  },
   pseudo: {
     usage: 'cupel pseudo [--input <file>] [--json]',
     about: 'find functions run without an extreme-mutant kill',
@@ -129,9 +114,9 @@ const COMMANDS = {
     options: { root: S, write: B, force: B },
   },
   doctor: {
-    usage: 'cupel doctor [--root <dir>] [--config <file>] [--json]',
+    usage: 'cupel doctor [--root <dir>] [--config <file>] [--check-updates] [--json]',
     about: 'check project config, runtimes and collectors without running tests',
-    options: { root: S },
+    options: { root: S, 'check-updates': B },
   },
   validate: {
     usage: 'cupel validate <file>',
@@ -146,18 +131,18 @@ const COMMANDS = {
   },
   'collect-go': {
     usage: 'cupel collect-go --root DIR [--runs N] [--tests GLOB] [--recheck UNIT…] [--out FILE] [-- packages…]',
-    about: 'preview: collect bounded Go test coverage as cupel-spec/1 input',
+    about: 'collect Go test coverage as cupel-spec/1 input',
     options: { root: S, runs: S, tests: S, recheck: { type: 'string', multiple: true }, out: S },
     positionals: true,
   },
   'collect-dart': {
     usage: 'cupel collect-dart --root DIR [--runs N] [--tests GLOB] [--recheck UNIT…] [--out FILE]',
-    about: 'preview: collect Dart (dart test) or Flutter (flutter test) per-test coverage as cupel-spec/1 input',
+    about: 'collect Dart (dart test) or Flutter (flutter test) per-test coverage as cupel-spec/1 input',
     options: { root: S, runs: S, tests: S, recheck: { type: 'string', multiple: true }, out: S },
   },
   'collect-cargo': {
     usage: 'cupel collect-cargo --root DIR [--runs N] [--recheck UNIT…] [--out FILE] [-- cargo test args]',
-    about: 'preview: collect Rust cargo test coverage as cupel-spec/1 input',
+    about: 'collect Rust cargo test coverage as cupel-spec/1 input',
     options: { root: S, runs: S, tests: S, recheck: { type: 'string', multiple: true }, out: S },
     positionals: true,
   },
@@ -208,9 +193,9 @@ Common options:
   --version        show the version
 
 Exit codes: 0 ok, 1 a guardrail or check failed, 2 usage or invalid input, 3 environment.
-First-release scope: JS/TS/Python ordinary full guard; bounded Go/Ruby/Rust/Dart previews (Dart and Flutter on Linux and macOS).
-Selective PR commands are private experiments outside the supported first release.
+Core runtimes: JS/TS (node:test, Vitest, Jest), Python (pytest), Rust (Cargo), Go (go test), Ruby (Minitest), Dart & Flutter, Cloudflare workerd.
 See docs/cli.md.
+Cupel v${version()} · MIT · Vibernt (https://vibernt.ai/cupel)
 `;
 }
 
@@ -846,7 +831,7 @@ export async function main(argv, io) {
 
 // Commands that collect, mutate or write Cupel's own files; read-only ones (validate, import, conformance) never tidy.
 const WORKING = new Set(['report', 'guard', 'check', 'diff', 'mutate', 'plan', 'audit', 'review', 'label', 'pseudo', 'assertions', 'mcp',
-  'collect-node', 'collect-go', 'collect-cargo', 'collect-dart', 'merge-inputs', 'merge-mutations', 'pr', 'pr-prepare', 'pr-producer']);
+  'collect-node', 'collect-go', 'collect-cargo', 'collect-dart', 'merge-inputs', 'merge-mutations']);
 
 function scratchRoots(argv, io) {
   const cwd = resolve(io.cwd ?? process.cwd());
@@ -891,10 +876,6 @@ async function runCommand(argv, io) {
     if (parsed.values.help) {
       io.out(`usage: ${COMMANDS[cmd].usage}\n\n${COMMANDS[cmd].about}. See docs/${cmd === 'mcp' ? 'mcp' : 'cli'}.md.\n`);
       return EXIT_OK;
-    }
-    if (['pr-producer', 'pr-prepare', 'pr'].includes(cmd)) {
-      const { prCommand } = await import('./pr.mjs');
-      return prCommand(cmd, parsed.values, io);
     }
     if (cmd === 'mcp') {
       if (parsed.positionals.length) throw usage('mcp takes no positional arguments');

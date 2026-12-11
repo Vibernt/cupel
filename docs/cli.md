@@ -178,11 +178,10 @@ With `NODE_ENV=test`, `CUPEL_TEST_COLLECTOR` and `CUPEL_TEST_MUTATOR` replace `c
 
 </details>
 
-## Experimental selective PR commands
+## Compact agent output (`--agent`) and optional update check
 
-<div class="callout callout-exp">
-  <strong>Outside the supported first release</strong>
-  Experimental selective PR commands require independent trust pins and always return scoped evidence with <code>wholeGuardPass: false</code>.
-</div>
+- **`--agent` / `--format agent`** on `report`, `audit`, `check`, `guard`, and `diff` prints a deterministic, D5-compliant `<= 300`-token summary with exact `file:line:col:op | hint | tests` pointers (71.5%–90.0% smaller than JSON or SARIF).
+- **`--no-cache`** disables `.cupel/cache.json` content-hash cache reads and writes for a single command.
+- **`cupel doctor --check-updates`** is strictly human opt-in: it checks the npm registry for newer `@vibernt/cupel` releases (3-second timeout) and prints the GitHub Releases URL. It is refused with `--json`/`--agent` and skipped in `CI`; all default commands remain 100% offline.
 
-Outside the supported first release, `pr-producer`, `pr-prepare`, and `pr` retain the explicit experimental Node 26.7.0+ selective profile. See [Selective PR checks](selective-pr.md) for commands, trust boundaries, refusals, and the separate full guard requirement.
+The former experimental selective PR commands (`pr-producer`, `pr-prepare`, `pr`) were retired in `v0.10.0` in favor of whole-suite `cupel guard` paired with `.cupel/cache.json` and `cupel diff`.

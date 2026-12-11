@@ -3,7 +3,6 @@ import { jestPackageSmoke } from './jest-package-smoke.mjs';
 import { rubyPackageSmoke } from './ruby-package-smoke.mjs';
 import { goPackageSmoke } from './go-package-smoke.mjs';
 import { dartPackageSmoke } from './dart-package-smoke.mjs';
-import { prPackageSmoke } from './pr-package-smoke.mjs';
 import { rustPackageSmoke } from './rust-package-smoke.mjs';
 import { createSmokeWorkspace } from './smoke-workspace.mjs';
 import { test } from 'node:test';
@@ -61,16 +60,16 @@ test('npm tarball installs offline and runs CLI, guard, and MCP smoke checks', (
   for (const asset of ['package/package.json', 'package/bin/cupel.mjs',
     'package/schemas/case.schema.json', 'package/schemas/config.schema.json',
     'package/schemas/input.schema.json', 'package/schemas/report.schema.json',
-    'package/schemas/pr-result.schema.json', 'package/src/pr/request.mjs',
-    'package/LICENSE', 'package/NOTICE',
+    'package/README.md', 'package/LICENSE', 'package/NOTICE',
     'package/ruby/bin/cupel-ruby', 'package/ruby/lib/cupel/runner.rb',
     'package/src/mutate-go/ast-helper/main.go', 'package/dart/cupel_dart_helper.dart']) {
     assert.ok(archive.includes(asset), `tarball is missing ${asset}`);
   }
   const manifest = JSON.parse(readFileSync(join(PACKAGE, 'package.json'), 'utf8'));
-  assert.equal(manifest.private, true);
+  assert.equal(manifest.private, undefined);
+  assert.equal(manifest.publishConfig?.access, 'public');
   assert.equal(manifest.license, 'MIT');
-  assert.equal(manifest.version, '0.9.2');
+  assert.equal(manifest.version, '0.10.0');
   for (const legalFile of ['LICENSE', 'NOTICE']) {
     assert.deepEqual(readFileSync(join(PACKAGE, legalFile)), readFileSync(join(ROOT, legalFile)), `${legalFile} copy drifted`);
   }
@@ -81,7 +80,8 @@ test('npm tarball installs offline and runs CLI, guard, and MCP smoke checks', (
     'node_modules/@vibernt/cupel/package.json'), 'utf8'));
   assert.equal(installedManifest.version, manifest.version);
   assert.equal(installedManifest.license, manifest.license);
-  assert.equal(installedManifest.private, true);
+  assert.equal(installedManifest.private, undefined);
+  assert.equal(installedManifest.publishConfig?.access, 'public');
   for (const legalFile of ['LICENSE', 'NOTICE']) {
     assert.deepEqual(readFileSync(join(installRoot, 'node_modules/@vibernt/cupel', legalFile)),
       readFileSync(join(ROOT, legalFile)), `installed ${legalFile} differs from the repository original`);
@@ -140,11 +140,6 @@ test('npm tarball installs offline and runs CLI, guard, and MCP smoke checks', (
     go: goPackageSmoke({ root: ROOT, scratch: SCRATCH, bin, checked }),
     dart: dartPackageSmoke({ root: ROOT, scratch: SCRATCH, bin, checked }),
     rust: rustPackageSmoke({ root: ROOT, scratch: SCRATCH, bin, checked }),
-    pr: prPackageSmoke({ scratch: SCRATCH, bin, checked,
-      nodePath: process.env.CUPEL_PR_NODE ?? process.execPath }),
-    prOpaque: prPackageSmoke({ scratch: join(SCRATCH, 'opaque'), bin, checked,
-      nodePath: process.env.CUPEL_PR_NODE ?? process.execPath,
-      inputPolicy: 'express-root-npmrc-opaque-v1' }),
   };
   writeFileSync(join(SCRATCH, 'result.json'), `${JSON.stringify(summary, null, 2)}\n`);
 });

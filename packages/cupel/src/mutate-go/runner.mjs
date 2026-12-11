@@ -13,7 +13,7 @@ import { goReuseBasisValid, goRunRegex, selectGoTests } from './selection.mjs';
 import { applyGoSite } from './sites.mjs';
 import { prepareGoSwitches, verifyGoSwitch } from './switch-runner.mjs';
 
-const testsArgs = ['test', '-json', '-count=1', '-p=1'];
+const testsArgs = ['test', '-vet=off', '-json', '-count=1', '-p=1'];
 const VERIFIED_GO_VERSION = '1.27.1';
 const median = (values = []) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -119,11 +119,11 @@ export class GoSession {
   async compile(overlay, source, backingFile, packages, timeoutMs) {
     for (const [i, pkg] of packages.entries()) {
       const binary = join(this.scratch, `compile-${this.sequence}-${i}.test`);
-      const result = await this.guarded('go', ['test', '-c', `-overlay=${overlay}`, '-o', binary, pkg], { timeoutMs });
+      const result = await this.guarded('go', ['test', '-c', '-vet=off', `-overlay=${overlay}`, '-o', binary, pkg], { timeoutMs });
       if (result.timedOut) return { kind: 'cut' };
       if (result.status !== 0 || result.signal) {
         // A failing unmutated compile means the environment changed, not an invalid mutant.
-        const probe = await this.guarded('go', ['test', '-c', '-o', binary, pkg], { timeoutMs });
+        const probe = await this.guarded('go', ['test', '-c', '-vet=off', '-o', binary, pkg], { timeoutMs });
         if (probe.status !== 0 || probe.signal || probe.timedOut)
           refuse('environment', `known-good Go compile failed for ${pkg}: ${probe.stderr.trim()}`);
         if (pkg !== this.inventory.sourcePkg.get(source) || !isInvalidGoSource(result, source, backingFile))
@@ -137,7 +137,7 @@ export class GoSession {
   /** A switched compile failure is only a reason to use the proven individual path. */
   async compileSwitchedPackage(overlay, pkg) {
     const binary = join(this.scratch, `switched-compile-${++this.sequence}.test`);
-    return this.guarded('go', ['test', '-c', `-overlay=${overlay}`, '-o', binary, pkg], {
+    return this.guarded('go', ['test', '-c', '-vet=off', `-overlay=${overlay}`, '-o', binary, pkg], {
       timeoutMs: Math.max(1, this.remaining()),
     });
   }
