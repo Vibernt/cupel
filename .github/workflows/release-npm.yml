@@ -64,6 +64,11 @@ jobs:
       - name: Publish @vibernt/cupel with OIDC provenance
         working-directory: packages/cupel
         run: |
+          pkg_ver="$(node -p 'require("./package.json").version')"
+          if npm view "@vibernt/cupel@${pkg_ver}" version >/dev/null 2>&1; then
+            echo "@vibernt/cupel@${pkg_ver} is already published on npm; skipping publish."
+            exit 0
+          fi
           if [ "${{ steps.ref.outputs.dry_run }}" = "true" ]; then
             npm publish --dry-run --provenance --access public --ignore-scripts
           else

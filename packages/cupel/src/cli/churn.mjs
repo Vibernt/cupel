@@ -17,7 +17,7 @@ const FIX_RE = /\b(fix|fixes|fixed|bug|hotfix|regress|regression|security|patch|
  *
  * Returns `{}` when not in a git repo, when history has <= 1 commit, or on any git error.
  */
-export function gitChurnScores(root, { maxCommits = 50, timeoutMs = 2000 } = {}) {
+export function gitChurnScores(root, { maxCommits = 50, timeoutMs = 5000 } = {}) {
   if (!root) return {};
   try {
     const topRes = spawnSync('git', ['rev-parse', '--show-toplevel'], {
@@ -27,14 +27,15 @@ export function gitChurnScores(root, { maxCommits = 50, timeoutMs = 2000 } = {})
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     if (topRes.error || topRes.status !== 0) return {};
-    const gitTop = realpathSync(topRes.stdout.trim());
-    const rootReal = realpathSync(root);
+    const real = realpathSync.native ?? realpathSync;
+    const gitTop = real(topRes.stdout.trim());
+    const rootReal = real(root);
     const prefix = relative(gitTop, rootReal).split(sep).join('/');
     if (prefix.startsWith('..')) return {};
 
     const logRes = spawnSync(
       'git',
-      ['-c', 'core.quotePath=false', 'log', `-n`, String(maxCommits), '--no-merges', '--format=\x1e%s', '--name-only', '--', '.'],
+      ['-c', 'core.quotePath=false', 'log', `-n`, String(maxCommits), '--no-merges', '--format=%x1e%s', '--name-only', '--', '.'],
       {
         cwd: root,
         encoding: 'utf8',
