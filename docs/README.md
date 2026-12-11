@@ -6,7 +6,7 @@ The documentation is published at **[vibernt.github.io/cupel](https://vibernt.gi
 
 ### Get started
 
-- [Install Cupel](install.md): offline release tarball, source CLI, and Python collector wheel.
+- [Install Cupel](install.md): `npm install -g @vibernt/cupel`, `npx @vibernt/cupel`, offline release tarball, source CLI, and Python collector wheel.
 - [Workflow: review & guard](private-use.md): daily loop from `init`/`doctor` and `audit` to `diff` and `guard`.
 - [Best practices](best-practices.md): what to run when, reading audit results, coding agents, mixed repos, Rust, and Workers.
 - [Speed & CI](speed.md): content-hash cache, stratified sampling, local churn priority, warm pools, CI slicing, and GitHub Actions recipes.

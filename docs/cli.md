@@ -3,13 +3,13 @@
 <p class="lead">Every Cupel command, option, output format, and exit code. All scoring commands run the same pure deterministic engine and write zero network traffic.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">CLI v0.9.2</span>
+  <span class="badge badge-core">CLI v0.10.0</span>
   <span class="badge">cupel-spec/1</span>
-  <span class="badge">text · json · sarif</span>
+  <span class="badge">text · json · sarif · agent</span>
   <span class="badge">Exit 0 · 1 · 2 · 3</span>
 </div>
 
-The [support matrix](support.md) defines **JS/TS/Python core full guard**, **bounded Go/Ruby/Rust/Dart preview**, and **experimental selective PR** commands outside the supported first release. Exact runtime limits and acceptance gates apply equally to source and installed entry points.
+The [support matrix](support.md) defines all **7 Core runtimes** (JS/TS, Python, Rust, Go, Ruby Minitest, Dart &amp; Flutter, and Cloudflare `workerd`). Exact runtime limits and acceptance gates apply equally to source and installed entry points.
 
 ```sh
 cupel <command> [options]

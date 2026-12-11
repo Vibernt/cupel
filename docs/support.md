@@ -7,7 +7,7 @@
   <span class="badge badge-core">Python collector v0.5.0</span>
   <span class="badge badge-core">7/7 Core runtimes</span>
   <span class="badge">Public GitHub source</span>
-  <span class="badge">npm &amp; PyPI unpublished</span>
+  <span class="badge">npm: @vibernt/cupel</span>
 </div>
 
 Owner direction: **2026-10-26**. This is the authoritative support matrix for
@@ -15,8 +15,9 @@ Cupel **0.10.0**. All seven language runtimes graduate to **Core** support (zero
 Preview, zero Experimental; the former experimental selective PR commands were
 retired in `v0.10.0`). The **0.10.0** source is MIT-licensed; **public GitHub
 source publication is authorized** by the owner on **2026-10-26** for
-`Vibernt/cupel`. npm and PyPI remain unpublished until explicit owner release
-approval. Ordinary full guard is the whole-suite protection path.
+`Vibernt/cupel`. **`@vibernt/cupel@0.10.0` is live on npm**; PyPI remains
+unpublished (the Python collector wheel is distributed via GitHub Releases).
+Ordinary full guard is the whole-suite protection path.
 
 ## Runner support matrix
 
@@ -43,8 +44,8 @@ approval. Ordinary full guard is the whole-suite protection path.
 ## Publication & governance boundaries
 
 <div class="callout callout-warn">
-  <strong>Unverified hosted enforcement &amp; unpublished registries</strong>
-  The Action wrapper has local positive and negative acceptance only. <strong>Hosted required-check enforcement and branch protection remain unverified</strong> and are outside the release support claim. Public GitHub source publication is authorized, and <code>@vibernt/cupel</code> is approved for public npm publication with OIDC provenance. The Python collector wheel (<code>vibernt-cupel</code>) keeps <code>Private :: Do Not Upload</code> and is distributed via GitHub Releases; PyPI remains unpublished.
+  <strong>Unverified hosted enforcement &amp; registry status</strong>
+  The Action wrapper has local positive and negative acceptance only. <strong>Hosted required-check enforcement and branch protection remain unverified</strong> and are outside the release support claim. Public GitHub source publication is authorized, and <code>@vibernt/cupel@0.10.0</code> is live on npm (OIDC Trusted Publisher workflow staged for future releases). The Python collector wheel (<code>vibernt-cupel</code>) keeps <code>Private :: Do Not Upload</code> and is distributed via GitHub Releases; PyPI remains unpublished.
 </div>
 
 ## Current release & provenance

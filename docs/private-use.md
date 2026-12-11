@@ -99,7 +99,7 @@ For pytest projects, use Python **3.12+** with `pytest` and the installed `viber
 
 <div class="callout callout-info">
   <strong>Source release vs. installed artifact</strong>
-  The owner authorized public GitHub source publication under MIT on <strong>2026-10-26</strong>; npm and PyPI remain unpublished. The current source version is <strong>0.10.0</strong> (Python collector <strong>0.5.0</strong>). See <a href="https://github.com/Vibernt/cupel/blob/main/CHANGELOG.md">CHANGELOG.md</a> for verified archive SHA-256 digests.
+  The owner authorized public GitHub source publication under MIT on <strong>2026-10-26</strong>; <code>@vibernt/cupel@0.10.0</code> is live on npm, and PyPI remains unpublished (the Python collector wheel is on GitHub Releases). The current source version is <strong>0.10.0</strong> (Python collector <strong>0.5.0</strong>). See <a href="https://github.com/Vibernt/cupel/blob/main/CHANGELOG.md">CHANGELOG.md</a> for verified archive SHA-256 digests.
 </div>
 
 <details>

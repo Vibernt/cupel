@@ -17,7 +17,7 @@
     <span class="step-num">1</span>
     <div class="step-body">
       <strong>Install and preflight</strong>
-      <span>Install Cupel (<a href="install.html">Install guide</a>), then run <code>cupel init --write</code> and <code>cupel doctor</code> to generate a minimal <code>cupel.json</code> and verify your runtimes in under a second without running tests.</span>
+      <span>Install with <code>npm install -g @vibernt/cupel</code> or run directly via <code>npx @vibernt/cupel doctor</code> (or offline tarball in the <a href="install.html">Install guide</a>), then run <code>cupel init --write</code> and <code>cupel doctor</code> to generate a minimal <code>cupel.json</code> and verify your runtimes in under a second without running tests.</span>
     </div>
   </div>
   <div class="step">
@@ -39,7 +39,7 @@
 ## Explore the user guide
 
 <div class="cards">
-  <a class="card" href="install.html"><small class="card-kicker">Start here</small><strong>Install Cupel</strong><span>Offline release tarball, source CLI, and Python collector wheel.</span></a>
+  <a class="card" href="install.html"><small class="card-kicker">Start here</small><strong>Install Cupel</strong><span><code>npm install -g @vibernt/cupel</code>, <code>npx</code>, offline release tarball, and Python collector wheel.</span></a>
   <a class="card" href="private-use.html"><small class="card-kicker">Start here</small><strong>Workflow: review &amp; guard</strong><span>Daily loop from preflight and audit to guarded pull requests.</span></a>
   <a class="card" href="best-practices.html"><small class="card-kicker">Start here</small><strong>Best practices</strong><span>What to run when, reading audit results, agents, and mixed repos.</span></a>
   <a class="card" href="speed.html"><small class="card-kicker">Performance</small><strong>Speed &amp; CI</strong><span>Content-hash cache, warm pools, stratified sampling, CI slicing, and GitHub Actions.</span></a>
