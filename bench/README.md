@@ -8,14 +8,14 @@ Measures real-world test protection across public TypeScript/JavaScript and Pyth
 
 ### Headline results (`11/15` audited cleanly, `4/15` explicitly excluded)
 
-- **Audited repos:** `11` (`8` JS/TS + `3` Python), **`20,779`** passing tests, **`2,030`** evaluated mutants (`1,353` covered).
-- **Strict vs naive kill rate (covered):** `1,035` killed (`76.50%` `strictKillRate`), `53` timeouts strictly separated (`+3.91 pp` naive inflation to `80.41%`), `265` survived, `677` no-coverage.
+- **Audited repos:** `11` (`5` JS/TS + `6` Python), **`20,679`** collected tests (including `152` skipped), **`2,030`** evaluated mutants (`1,353` covered, `677` no-coverage; plus `22` errored).
+- **Strict vs naive kill rate (covered):** `1,035` killed (`76.50%` `CoveredKill`; `50.99%` overall `StrictKill`), `53` timeouts strictly separated (`+3.92 pp` naive inflation to `80.41%`), `265` survived.
 - **Notable findings:**
-  - `ai/nanoid`: `32/124` mutants timed out (`+25.81 pp` inflation under naive kill rates).
-  - `jd/tenacity`: `17/196` mutants timed out (`+9.55 pp` inflation).
-  - `punkpeye/fastmcp`: failed a real PR G6 guard (`exit 1`) despite `2,208` passing tests.
-  - `czlonkowski/n8n-mcp`: certifying `witness` disclosed `202` unmeasured sources up front.
-- **Excluded (`4/15`):** `vercel/ai` (monorepo build prerequisites), `modelcontextprotocol/typescript-sdk` (workspace build step), `pydantic/pydantic-ai` (optional native deps), `pallets/jinja` (disclosed a real Cupel pytest dynamic-nodeid lookup edge case).
+  - `ai/nanoid`: `32/124` covered mutants timed out (`+25.81 pp` inflation under naive kill rates).
+  - `jd/tenacity`: `17/178` covered mutants timed out (`+9.55 pp` inflation; `196` evaluated including `18` uncovered).
+  - `punkpeye/fastmcp`: PR guard exited `1` despite `2,208` green tests (sampled run with unproven witness; lost mutant outside diff).
+  - `czlonkowski/n8n-mcp`: certifying `witness` disclosed `202` unmeasured sources (`0%` coverage in this run; an earlier audit measured `61.24%`, indicating a likely collector/config interaction).
+- **Excluded (`4/15`):** `apify/apify-mcp-server` (`EBADDEVENGINES` requiring `pnpm 11.11.0`), `modelcontextprotocol/python-sdk` (baseline `pytest-asyncio` fixture loop error), `pmndrs/zustand` (Vitest 5.1 collected 0 tests under wrapper), `pallets/jinja` (disclosed a real Cupel pytest dynamic-nodeid lookup edge case).
 
 ### Reproduce in one command
 
