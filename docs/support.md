@@ -1,9 +1,9 @@
 # Support contract
 
-<p class="lead">The authoritative support matrix for Cupel 0.10.0 (Python collector 0.5.0): all 7 Core runtimes (0 Preview, 0 Experimental), exact tested versions, platform boundaries, and recorded acceptance gates.</p>
+<p class="lead">The authoritative support matrix for Cupel 0.11.0 (Python collector 0.5.0): all 7 Core runtimes (0 Preview, 0 Experimental), pure dual-oracle invariance guard, exact tested versions, platform boundaries, and recorded acceptance gates.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">CLI v0.10.0 · MIT</span>
+  <span class="badge badge-core">CLI v0.11.0 · MIT</span>
   <span class="badge badge-core">Python collector v0.5.0</span>
   <span class="badge badge-core">7/7 Core runtimes</span>
   <span class="badge">Public GitHub source</span>
@@ -11,13 +11,15 @@
 </div>
 
 Owner direction: **2026-10-26**. This is the authoritative support matrix for
-Cupel **0.10.0**. All seven language runtimes graduate to **Core** support (zero
+Cupel **0.11.0**. All seven language runtimes ship at **Core** support (zero
 Preview, zero Experimental; the former experimental selective PR commands were
-retired in `v0.10.0`). The **0.10.0** source is MIT-licensed; **public GitHub
+retired in `v0.10.0`). The **0.11.0** source is MIT-licensed; **public GitHub
 source publication is authorized** by the owner on **2026-10-26** for
-`Vibernt/cupel`. **`@vibernt/cupel@0.10.0` is live on npm**; PyPI remains
+`Vibernt/cupel`. **`@vibernt/cupel@0.11.0` publishes to npm** via OIDC provenance; PyPI remains
 unpublished (the Python collector wheel is distributed via GitHub Releases).
-Ordinary full guard is the whole-suite protection path.
+Ordinary full guard is the whole-suite protection path; `cupel guard --invariance`
+and MCP `cupel_guard_invariance` (`v0.11.0`) add pure zero-LLM dual-oracle
+invariance scoring for candidate test patches.
 
 ## Runner support matrix
 
@@ -31,7 +33,7 @@ Ordinary full guard is the whole-suite protection path.
 | **Core — Go** | Go **1.27.1** (`go test` + in-process `runtime/coverage` + switched overlay fault builds), POSIX fault testing (refuses on Windows), within [Go limits](go.md) | Source and installed fixture acceptance pass; public pure-Go OSS real-repository acceptance gate and 7/7 Core fast-PR matrix verified (`guard`, `.cupel/cache.json` warm reuse + invalidation, `diff`, injected regression catch). |
 | **Core — Ruby** | MRI Ruby **4.0.7** / Minitest **6.0.0**, direct-file loader (Rails/Rake outside direct-file Minitest scope), within [Ruby limits](ruby.md) | Source and installed fixture acceptance pass; `ReuseBasis` tracks `Gemfile.lock`, Bundler/Gem env selectors (`BUNDLE_GEMFILE`, `BUNDLE_PATH`, `GEM_HOME`, `GEM_PATH`), and installed `.gemspec` digests for safe `.cupel/cache.json` reuse; public pure-Ruby Minitest gem real-repository acceptance gate and 7/7 Core fast-PR matrix verified. |
 | **Core — Dart and Flutter** | Dart **3.14.1** / package:test **1.33.0** and Flutter **3.50.1** (Dart 3.14.0) on macOS and Linux (refused on Windows), package:analyzer **14.x**, one package (no pub workspace), within [Dart limits](dart.md) | Instrumented scratch coverage per test in one process; single switched fault build checked by resolved analysis; hosted CI passes on Linux and macOS; real-repository runs on PetitParser (pure Dart) and wger (Flutter) recorded alongside 7/7 Core fast-PR matrix verification. |
-| **Core — Cloudflare workerd** | `node:test` suites running Worker code inside `workerd` (Miniflare 5 evidence; `@cloudflare/vitest-pool-workers` planned for `v0.11.0`), within [workerd limits](workerd.md) | File-scoped V8 breakpoints over loopback `127.0.0.1` keep non-target scripts V8-optimized; scratch-mode fault execution supports likely-catchers-first early-stop and `.cupel/cache.json` SHA-256 reuse; public reproducible `node:test` + Miniflare 5 acceptance gate and 7/7 Core fast-PR matrix verified. |
+| **Core — Cloudflare workerd** | `node:test` suites running Worker code inside `workerd` (Miniflare 5 evidence; `@cloudflare/vitest-pool-workers` tracked as future work), within [workerd limits](workerd.md) | File-scoped V8 breakpoints over loopback `127.0.0.1` keep non-target scripts V8-optimized; scratch-mode fault execution supports likely-catchers-first early-stop and `.cupel/cache.json` SHA-256 reuse; public reproducible `node:test` + Miniflare 5 acceptance gate and 7/7 Core fast-PR matrix verified. |
 
 ## Scope boundaries & guarantees
 
@@ -45,12 +47,12 @@ Ordinary full guard is the whole-suite protection path.
 
 <div class="callout callout-warn">
   <strong>Unverified hosted enforcement &amp; registry status</strong>
-  The Action wrapper has local positive and negative acceptance only. <strong>Hosted required-check enforcement and branch protection remain unverified</strong> and are outside the release support claim. Public GitHub source publication is authorized, and <code>@vibernt/cupel@0.10.0</code> is live on npm (OIDC Trusted Publisher workflow staged for future releases). The Python collector wheel (<code>vibernt-cupel</code>) keeps <code>Private :: Do Not Upload</code> and is distributed via GitHub Releases; PyPI remains unpublished.
+  The Action wrapper has local positive and negative acceptance only. <strong>Hosted required-check enforcement and branch protection remain unverified</strong> and are outside the release support claim. Public GitHub source publication is authorized, and <code>@vibernt/cupel@0.11.0</code> is published on npm with OIDC Trusted Publisher provenance. The Python collector wheel (<code>vibernt-cupel</code>) keeps <code>Private :: Do Not Upload</code> and is distributed via GitHub Releases; PyPI remains unpublished.
 </div>
 
 ## Current release & provenance
 
-The current source release is **`@vibernt/cupel` 0.10.0** (MIT [LICENSE](../LICENSE)) paired with Python collector **`vibernt-cupel` 0.5.0**. See [CHANGELOG.md](../CHANGELOG.md) for the full `0.1.0`–`0.10.0` release history and verified archive SHA-256 digests, [Install](install.md) for offline installation, [Workflow: review & guard](private-use.md#artifact-provenance) for provenance notes, [HANDOFF.md](../plans/HANDOFF.md) for current state and open items, and [DECISIONS.md](../plans/DECISIONS.md) for owner approvals.
+The current source release is **`@vibernt/cupel` 0.11.0** (MIT [LICENSE](../LICENSE)) paired with Python collector **`vibernt-cupel` 0.5.0**. See [CHANGELOG.md](../CHANGELOG.md) for the full `0.1.0`–`0.11.0` release history and verified archive SHA-256 digests, [Install](install.md) for offline installation, [Workflow: review & guard](private-use.md#artifact-provenance) for provenance notes, [HANDOFF.md](../plans/HANDOFF.md) for current state and open items, and [DECISIONS.md](../plans/DECISIONS.md) for owner approvals.
 
 <details>
 <summary>Historical real-repository Jest &amp; 0.0.0 candidate evidence records</summary>

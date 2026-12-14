@@ -4,6 +4,16 @@ All notable changes to Cupel (`@vibernt/cupel` CLI/engine and `vibernt-cupel` Py
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Release digests and verification evidence are recorded per tag on GitHub Releases and summarized below.
 
+## [0.11.0] - 2026-12-14
+
+CLI `@vibernt/cupel` **0.11.0** (public npm with OIDC provenance), Python collector `vibernt-cupel` **0.5.0** (GitHub Releases wheel, unchanged). Release: [v0.11.0][0.11.0].
+
+### Added
+- **Pure Dual-Oracle Invariance Guard (`cupel guard --invariance <file> [--agent | --json]`, `src/engine/dual-oracle.mjs`, exported from `@vibernt/cupel`)**: Zero-LLM, zero-network deterministic engine that classifies candidate test patches across `base_commit` and independent plausible fixes (`VERIFIED_INVARIANT`, `OVER_SPECIFIED`, `PRE_FIX_PINNED`, `FIX_DEPENDENT`, `NON_REPRODUCING_PASS`), lints brittle assertions (NaN equality, raw ANSI escapes, private `_attr` internals, wide test diff scope), deterministically ranks candidates by invariance, lint, bug-line `focusCoveragePct + strictKillRate`, and emits a `<= 250`-token `--agent` diagnostic.
+- **MCP tool `cupel_guard_invariance` (`src/mcp/tools.mjs`)**: Exposes the pure dual-oracle invariance guard over local stdio JSON-RPC for Claude Code, Cursor, and Codex agents—accepting either inline `candidates` arrays (no temp files needed) or a JSON file path in `input`.
+- **Cross-Model Generate-and-Select benchmark & post-fix mutation evaluator (`bench/swt-bench-v011/`)**: Added stratified `Lite-60` benchmark slice (`tasks_lite60.json`, exact proportional sample across all 12 SWT-bench Lite repos), deterministic AST `F`-only test stripper (`strip_tests_ast.py`), bug-line `--focus-lines` support in `cupel_stdlib_oracle.py`, cross-model generate-and-select runner (`run_v011_select.mjs`), and post-fix fault-strength evaluator (`eval_postfix_strictkill.py`). On paired stratified `Lite-60` (`N = 60`, unmodified `logic-star-ai/swt-bench` Docker eval, `$0.00` direct API spend), `cupel-v011-select` raised official `S` by **`+5.00 pp`** (`86.67%` vs `81.67%` bare Opus 5.5; `4:1` McNemar wins), drove `P->P` regressions to **`0.00%`** (vs `3.33%`), and achieved **`36/36 = 100.0%`** resolution precision whenever cross-model `PASS_INVARIANT` held (`Δall` was `64.63%` vs `68.76%` prior to the `focusCoveragePct` ranking upgrade; full `v0.11.0` `SWT-bench Verified (433)` evaluation is in progress).
+- **Audit-remediated Paper v2 & Verified `v0.10.0` artifacts (`paper/`, `bench/swt-bench-verified/`)**: Published full source LaTeX, verified BibTeX, figure generator, and audit-remediated empirical disclosures (exact `StrictKill` vs `CoveredKill` formulas, `v0.10.0` Verified `433/433` official Docker results: `W = 100.0%`, `S = 88.22%`, `Δall = 78.80%`).
+
 ## [0.10.0] - 2026-12-11
 
 CLI `@vibernt/cupel` **0.10.0** (public npm with OIDC provenance), Python collector `vibernt-cupel` **0.5.0** (GitHub Releases wheel). Release: [v0.10.0][0.10.0].
@@ -181,6 +191,7 @@ CLI `@vibernt/cupel` **0.1.0**, Python collector `vibernt-cupel` **0.1.0**. Rele
 ### Added
 - Initial public MIT source release: pure deterministic `cupel-spec/1` engine, `report`, `review`, `check`, `guard`, `plan`, `label`, `import`, `validate`, `conformance`, local stdio MCP server (`cupel mcp`), core `node:test`, Vitest, Jest 30.2.0, and Python/pytest runners, and bounded Go/Ruby/Rust previews.
 
+[0.11.0]: https://github.com/Vibernt/cupel/releases/tag/v0.11.0
 [0.10.0]: https://github.com/Vibernt/cupel/releases/tag/v0.10.0
 [0.9.2]: https://github.com/Vibernt/cupel/releases/tag/v0.9.2
 [0.9.1]: https://github.com/Vibernt/cupel/releases/tag/v0.9.1

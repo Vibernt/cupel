@@ -3,7 +3,7 @@
 <p class="lead">Every Cupel command, option, output format, and exit code. All scoring commands run the same pure deterministic engine and write zero network traffic.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">CLI v0.10.0</span>
+  <span class="badge badge-core">CLI v0.11.0</span>
   <span class="badge">cupel-spec/1</span>
   <span class="badge">text · json · sarif · agent</span>
   <span class="badge">Exit 0 · 1 · 2 · 3</span>
@@ -30,7 +30,7 @@ Cupel never substitutes mutant bytes into your original source or test files. Co
 | `cupel diff [--base <ref> \| --files <file>...] [--input <file>] [--runs N] [--no-mutation] [--max-mutants N] [--reuse <file> \| --no-reuse] [--json]` | Fast scoped inner-loop check on changed lines using a saved coverage map (default `.cupel/input.json`) and first-catch mutation. Separates timed-out faults from true kills (`strictKillRate`), emits `witness`, and always sets `wholeGuardPass: false`; run `cupel guard` before merging. |
 | `cupel review [--input <file>] [--units <id-or-file> ...] [--limit N] [--assertions <file>] [--json]` | Builds a deterministic evidence pack (default cap 50) for reviewers or agents before changing tests. |
 | `cupel check <ids or files…> [--base <ref> \| --base-input <file>] [--input <file>] [--format text\|json\|sarif]` | Reviews evidence for new or changed tests (file args expand to units). With a base, reports weakened tests. |
-| `cupel guard (--base <ref> \| --base-input <file>) [--head-input <file>] [--approvals <file>] [--format text\|json\|sarif]` | Fails (`exit 1`) if coverage or critical fault protection dropped between base and head (including when a previously killed critical mutant degrades to a timeout), or if a critical test was removed/downgraded without approval. Emits a certifying `witness` disclosing any unproven assumptions. |
+| `cupel guard (--base <ref> \| --base-input <file> \| --invariance <file>) [--head-input <file>] [--approvals <file>] [--format text\|json\|sarif\|agent] [--agent]` | Fails (`exit 1`) if coverage or critical fault protection dropped between base and head (including when a previously killed critical mutant degrades to a timeout), or if a critical test was removed/downgraded without approval. With `--invariance <file>` (`v0.11.0`), runs the pure deterministic dual-oracle invariance guard over candidate test patches with zero LLM calls. |
 | `cupel plan [--changed <ref> \| --changed-lines <file>] [--input <file>]` | Outputs priority test order: critical first, then tests touching changed lines, then the rest. |
 | `cupel label [--input <file>]` | Prints each unit's tier and reason; exits `1` on unknown tags. |
 
@@ -83,7 +83,7 @@ Cupel never substitutes mutant bytes into your original source or test files. Co
 | `--write`, `--force` | `init` | Write proposed `cupel.json` (`--write`); allow overwrite (`--force`, requires `--write`). |
 | `--units <id-or-file>`, `--limit N`, `--assertions <file>` | `review` | Select candidates, cap pack (default `50`), or load an S10b assertion sidecar. |
 | `--evidence` | `report` | Re-check `no-unique-coverage-unverified` units in isolation and target mutation on their lines (refused with `--input`). |
-| `--base <ref>`, `--base-input <file>`, `--head-input <file>` | `check`, `guard` | Compare against a clean `git archive <ref>` or saved inputs. |
+| `--base <ref>`, `--base-input <file>`, `--head-input <file>`, `--invariance <file>` | `check`, `guard` | Compare against a clean `git archive <ref>` or saved inputs; `--invariance <file>` (`guard`, `v0.11.0`) evaluates and ranks candidate test patches across `base_commit` and plausible fixes. |
 | `--approvals <file>`, `--allow-runtime-change` | `guard` | Human approvals JSON (`{ action: "remove"|"downgrade", id, by }`); allow intentional runtime upgrades. |
 | `--changed <ref>`, `--changed-lines <file>` | `plan`, `guard`, `mutate` | Changed lines from `git diff --unified=0 <ref>` (or JSON map `{ "path": "line set" }` for `plan`). |
 | `--reuse <file>`, `--no-reuse` | `report`, `review`, `audit`, `diff`, `check`, `guard`, `mutate` | Copy unchanged fault rows ([K15](../spec/SPEC.md), [Speed & CI](speed.md#reuse-earlier-results)); `--no-reuse` forces fresh runs. |
@@ -122,8 +122,8 @@ Cupel never substitutes mutant bytes into your original source or test files. Co
 
 ## How commands collect and mutate
 
-- **Auto-detection & merging:** discovers [Vitest](vitest.md), [Jest](jest.md), `node:test`, [pytest](python.md), and bounded preview [Go](go.md), [Rust](rust.md), [Ruby](ruby.md), and [Dart & Flutter](dart.md) from project files or `cupel.json`, merging multi-runner inputs cleanly. External `runners.<name>.collector` commands run with `--out <temp>` and must return `cupel-spec/1` JSON.
-- **Mutation:** runs per `cupel.json` for core `node:test`, Vitest, Jest, and pytest, preview `workerd`, and bounded preview Rust (`cargo-mutants`, `backend: "cupel"`, restricted `backend: "cupel-rust"`), Go, direct-file Minitest, and Dart/Flutter. Warm Vitest 4/5 and Jest 30 worker pools keep module graphs/transform caches warm in `.scratch/` without modifying project files. Missing mutation support exits `3`; use `--no-mutation` explicitly to skip.
+- **Auto-detection & merging:** discovers all 7 Core runtimes—[Vitest](vitest.md), [Jest](jest.md), `node:test`, [pytest](python.md), [Go](go.md), [Rust](rust.md), [Ruby](ruby.md), [Dart & Flutter](dart.md), and [Cloudflare workerd](workerd.md)—from project files or `cupel.json`, merging multi-runner inputs cleanly. External `runners.<name>.collector` commands run with `--out <temp>` and must return `cupel-spec/1` JSON.
+- **Mutation:** runs per `cupel.json` across all 7 Core runtimes (`node:test`, Vitest, Jest, pytest, Rust `cargo-mutants` / `backend: "cupel"` / bounded `backend: "cupel-rust"`, Go, direct-file Minitest, Dart/Flutter, and `workerd`). Warm Vitest 4/5 and Jest 30 worker pools keep module graphs/transform caches warm in `.scratch/` without modifying project files. Missing mutation support exits `3`; use `--no-mutation` explicitly to skip.
 - **Clean git baselines (`--base <ref>`):** extracts `git archive <ref>` into a fresh temp directory, runs `prepare` if configured, collects, and removes the temp directory—never checking out or stashing your repo. Base-caught survivors at head are re-confirmed (K7).
 - **Changed lines (`--changed`):** added/modified lines use new-file line numbers; delete-only hunks mark the preceding line; new, untracked (non-ignored), renamed, and binary files count in full; deleted files are omitted.
 - **Human output:** concise per command (`report` summary with `strictKillRate` breakdown, non-keep units, and certifying `witness`; `audit` six questions plus section 7 certifying witness &amp; unproven assumptions; `diff` uncovered lines, surviving faults, and timed-out faults counted separately from kills; `review` caution + candidate pack; `guard` pass/FAIL checks + `witness`; `check` per-verdict lines; `plan`/`label` ordered units; `init`/`doctor` config & preflight checks). Colour is used only on TTYs when `NO_COLOR` is unset.
@@ -177,6 +177,39 @@ Keep enforcement config outside a change's write scope; using saved `--base-inpu
 With `NODE_ENV=test`, `CUPEL_TEST_COLLECTOR` and `CUPEL_TEST_MUTATOR` replace `collectNode` and `mutateNode`/`confirmSurvivors` for unit tests. Both variables are ignored outside `NODE_ENV=test`.
 
 </details>
+
+## Dual-oracle invariance guard (`cupel guard --invariance`, `v0.11.0`)
+
+`cupel guard --invariance <file> [--agent | --json]` runs a pure, zero-LLM, zero-network deterministic ranker over one or more candidate test patches evaluated against `base_commit` and independent plausible fixes:
+
+```json
+{
+  "candidates": [
+    {
+      "candidateId": "cand-1",
+      "baseOutcomes": { "test_repro": "FAIL", "test_existing": "PASS" },
+      "fixOutcomesList": [
+        { "test_repro": "PASS", "test_existing": "PASS" },
+        { "test_repro": "PASS", "test_existing": "PASS" }
+      ],
+      "diffText": "+++ b/tests/test_bug.py\n+def test_repro(): ...",
+      "mutation": {
+        "evaluated": 6,
+        "killed": 5,
+        "timeouts": 0,
+        "survived": 1,
+        "strictKillRate": 83.3,
+        "focusCoveragePct": 100
+      }
+    }
+  ]
+}
+```
+
+- **Classification buckets:** `VERIFIED_INVARIANT` (`FAIL` on base → `PASS` on all fixes), `OVER_SPECIFIED` (`FAIL` on base and all fixes), `PRE_FIX_PINNED` (`PASS` on base → `FAIL` on a fix), `FIX_DEPENDENT` (`PASS` on only a subset of fixes), and `NON_REPRODUCING_PASS` (`PASS` everywhere).
+- **Static brittle-assertion lint:** flags NaN equality (`BRITTLE_NAN_EQUALITY`), raw ANSI escape assertions (`BRITTLE_ANSI_STRING`), private `_attr` assertions (`BRITTLE_PRIVATE_SYMBOL`), wide multi-file diffs (`SCOPE_MANY_TEST_FILES`), and oversized diffs (`SCOPE_LARGE_DIFF`).
+- **Deterministic ranking & exit codes:** ranks candidates preferring `0` `PRE_FIX_PINNED` / `OVER_SPECIFIED`, `>= 1` `VERIFIED_INVARIANT`, fewer static lint warnings, and higher `focusCoveragePct + strictKillRate`. Exits `0` when the selected candidate verdict is `PASS_INVARIANT`, else `1`.
+- **JS API exports (`@vibernt/cupel`):** `classifyTestOutcomes`, `lintTestPatchStatic`, `evaluateCandidatePatch`, `compareCandidates`, `selectBestCandidate`, and `formatDualOracleAgent`.
 
 ## Compact agent output (`--agent`) and optional update check
 

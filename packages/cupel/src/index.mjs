@@ -12,3 +12,11 @@ export const EXIT = Object.freeze({
 
 // The pure engine (cupel-spec/1): run(command, inputs, config, args, schemas) -> { report, exit }.
 export { run } from './engine/index.mjs';
+export {
+  classifyTestOutcomes,
+  lintTestPatchStatic,
+  evaluateCandidatePatch,
+  compareCandidates,
+  selectBestCandidate,
+  formatDualOracleAgent,
+} from './engine/dual-oracle.mjs';

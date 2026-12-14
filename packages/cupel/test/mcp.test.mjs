@@ -106,7 +106,7 @@ test('without --root, mcp selects the enclosing git root', () => {
 
 test('tools/list describes all tools with object input schemas', async () => {
   const { tools } = (await send('tools/list')).result;
-  assert.deepEqual(tools.map((tool) => tool.name), ['cupel_check', 'cupel_report', 'cupel_review', 'cupel_audit', 'cupel_guard', 'cupel_plan', 'cupel_label', 'cupel_diff', 'cupel_doctor']);
+  assert.deepEqual(tools.map((tool) => tool.name), ['cupel_check', 'cupel_report', 'cupel_review', 'cupel_audit', 'cupel_guard', 'cupel_plan', 'cupel_label', 'cupel_diff', 'cupel_doctor', 'cupel_guard_invariance']);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object');
     assert.equal(tool.inputSchema.additionalProperties, false);
@@ -258,4 +258,45 @@ test('collection reports a missing mutator instead of using reduced evidence', (
     assert.match(response.result.content[0].text, /mutation not available/);
     assert.equal(JSON.parse(response.result.content[1].text).exit, 3);
   }
+});
+
+test('cupel_guard_invariance evaluates and ranks inline candidates deterministically', async () => {
+  const { result, json } = await call('cupel_guard_invariance', {
+    candidates: [
+      {
+        candidateId: 'cand-1',
+        baseOutcomes: { test_a: 'FAIL', test_over: 'FAIL' },
+        fixOutcomesList: [{ test_a: 'PASS', test_over: 'FAIL' }, { test_a: 'PASS', test_over: 'FAIL' }],
+        diffText: '+++ b/tests/t.py\n+def test_a(): pass\n',
+      },
+      {
+        candidateId: 'cand-2',
+        baseOutcomes: { test_a: 'FAIL' },
+        fixOutcomesList: [{ test_a: 'PASS' }, { test_a: 'PASS' }],
+        diffText: '+++ b/tests/t.py\n+def test_a(): pass\n',
+        mutation: { evaluated: 4, killed: 4, timeouts: 0, survived: 0, strictKillRate: 100, focusCoveragePct: 50 },
+      },
+      {
+        candidateId: 'cand-3',
+        baseOutcomes: { test_a: 'FAIL', test_b: 'FAIL' },
+        fixOutcomesList: [{ test_a: 'PASS', test_b: 'PASS' }, { test_a: 'PASS', test_b: 'PASS' }],
+        diffText: '+++ b/tests/t.py\n+def test_a(): pass\n+def test_b(): pass\n',
+        mutation: { evaluated: 6, killed: 5, timeouts: 0, survived: 1, strictKillRate: 83.3, focusCoveragePct: 100 },
+      },
+    ],
+  });
+  assert.equal(result.isError, false);
+  assert.equal(json.kind, 'guard-invariance');
+  assert.equal(json.selected.candidateId, 'cand-3');
+  assert.equal(json.selected.verdict, 'PASS_INVARIANT');
+  assert.deepEqual(json.ranked.map((r) => r.candidateId), ['cand-3', 'cand-2', 'cand-1']);
+  assert.match(result.content[0].text, /^guard-invariance PASS \(PASS_INVARIANT\): selected cand-3/);
+  assert.match(json.agentDiagnostic, /cupel guard-invariance PASS/);
+
+  // Validation errors
+  assert.equal((await send('tools/call', { name: 'cupel_guard_invariance', arguments: {} })).error.code, -32602);
+  assert.equal((await send('tools/call', { name: 'cupel_guard_invariance', arguments: { input: 'a.json', candidates: [{ candidateId: 'c1' }] } })).error.code, -32602);
+  assert.equal((await send('tools/call', { name: 'cupel_guard_invariance', arguments: { candidates: [{ badField: 1 }] } })).error.code, -32602);
+  const missing = await call('cupel_guard_invariance', { input: 'does-not-exist-invariance.json' });
+  assert.equal(missing.result.isError, true);
 });

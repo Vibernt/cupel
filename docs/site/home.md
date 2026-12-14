@@ -3,7 +3,7 @@
 <p class="lead">Cupel runs your own tests, records which lines each test executes, plants small faults in your code (such as flipping <code>&gt;=</code> to <code>&gt;</code> or <code>&amp;&amp;</code> to <code>||</code>), and checks which tests notice. Everything runs locally, offline, with zero dependencies—and Cupel never edits or deletes your tests or code.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">v0.10.0 · MIT</span>
+  <span class="badge badge-core">v0.11.0 · MIT</span>
   <span class="badge badge-core">7/7 Core runtimes</span>
   <span class="badge">Zero dependencies</span>
   <span class="badge">100% offline</span>
@@ -30,8 +30,8 @@
   <div class="step">
     <span class="step-num">3</span>
     <div class="step-body">
-      <strong>Guard every pull request</strong>
-      <span>Run <code>cupel guard --base main</code> in CI or before merging. It fails when coverage or a critical fault catch is lost—including when a killed mutant degrades to a timeout—even when every test still passes. See <a href="private-use.html">Workflow: review &amp; guard</a>.</span>
+      <strong>Guard every pull request &amp; agent test patch</strong>
+      <span>Run <code>cupel guard --base main</code> in CI or before merging (fails when coverage or a critical fault catch is lost—including <code>killed → timeout</code>—even when every test passes), and use <code>cupel guard --invariance</code> or MCP <code>cupel_guard_invariance</code> to rank candidate AI-written tests across independent plausible fixes with zero LLM calls. See <a href="private-use.html">Workflow: review &amp; guard</a> and <a href="mcp.html">MCP for coding agents</a>.</span>
     </div>
   </div>
 </div>
@@ -45,7 +45,7 @@
   <a class="card" href="speed.html"><small class="card-kicker">Performance</small><strong>Speed &amp; CI</strong><span>Content-hash cache, warm pools, stratified sampling, CI slicing, and GitHub Actions.</span></a>
   <a class="card" href="cli.html"><small class="card-kicker">Reference</small><strong>CLI reference</strong><span>Every command, flag, compact <code>--agent</code> output, SARIF rule, and exit code.</span></a>
   <a class="card" href="extending/config.html"><small class="card-kicker">Reference</small><strong>Configuration</strong><span>Critical paths, scopes, runner options, and reuse ignores in <code>cupel.json</code>.</span></a>
-  <a class="card" href="mcp.html"><small class="card-kicker">Agents</small><strong>MCP for coding agents</strong><span>Local stdio server for Claude Code, Cursor, and Codex CLI.</span></a>
+  <a class="card" href="mcp.html"><small class="card-kicker">Agents</small><strong>MCP for coding agents</strong><span>Local stdio server (including <code>cupel_guard_invariance</code>) for Claude Code, Cursor, and Codex CLI.</span></a>
   <a class="card" href="support.html"><small class="card-kicker">Contract</small><strong>Support contract</strong><span>Tested versions, platform boundaries, and real-repository acceptance gates.</span></a>
 </div>
 
@@ -82,6 +82,11 @@ All **7 language runtimes** ship at **Core** support (0 Preview, 0 Experimental)
     <small class="card-kicker">Warm workers &amp; compiled builds</small>
     <strong>Avoid cold startups</strong>
     <span>Vitest 4/5 and Jest 30 reuse warm worker pools (2.9×–5.0× faster), Rust/Go/Dart compile many faults into one switched build, Go collects in-process via <code>runtime/coverage</code>, and Python re-arms only touched code objects.</span>
+  </div>
+  <div class="card">
+    <small class="card-kicker">Dual-oracle invariance (v0.11.0)</small>
+    <strong>Catch over-specified AI tests offline</strong>
+    <span><code>cupel guard --invariance</code> &amp; MCP <code>cupel_guard_invariance</code> classify candidate tests across base and plausible fixes with 0 LLM calls—achieving <code>36/36 (100%)</code> cross-model <code>PASS_INVARIANT</code> precision and <code>+5.00 pp</code> <code>S</code> on stratified <code>Lite-60</code>.</span>
   </div>
   <div class="card">
     <small class="card-kicker">Pure engine &amp; compact agent output</small>

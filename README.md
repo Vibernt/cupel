@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE">MIT</a> · version <code>0.10.0</code> · zero dependencies · 100% offline · 7/7 Core runtimes
+  <a href="LICENSE">MIT</a> · version <code>0.11.0</code> · zero dependencies · 100% offline · 7/7 Core runtimes
 </p>
 
 <p align="center">
@@ -28,8 +28,9 @@ Passing tests and high line coverage do not prove your tests catch bugs. A weake
 **Cupel** runs your existing test suite, records which lines each test executes, then plants small faults in your changed code (flipping `>=` to `>`, `&&` to `||`, `+` to `-`) and checks which tests fail.
 
 - **Guard pull requests (`cupel guard --base main`):** exits `1` when coverage drops, a critical fault is no longer killed, a killed fault degrades to a timeout, or a protected test is removed without explicit human approval—even when every test passes.
+- **Guard AI-written test invariance (`cupel guard --invariance` & MCP `cupel_guard_invariance`, new in `v0.11.0`):** zero-LLM, deterministic dual-oracle ranker that classifies candidate tests across `base_commit` and independent plausible fixes (`VERIFIED_INVARIANT`, `OVER_SPECIFIED`, `PRE_FIX_PINNED`, `FIX_DEPENDENT`), lints brittle assertions, and ranks clean invariant candidates by bug-line coverage and `StrictKill`.
 - **Audit weak spots (`cupel audit`):** surfaces tests that catch nothing, lines where faults go unnoticed, overlap, and slow tests in plain text, JSON, SARIF 2.1.0, or a `<= 300`-token `--agent` pointer format.
-- **Zero lock-in, zero telemetry:** MIT-licensed, zero runtime dependencies, zero model calls, zero network traffic by default. Cupel never edits or deletes your tests or source code.
+- **Zero lock-in, zero telemetry:** MIT-licensed, zero runtime dependencies, zero model calls (`$0.00` verifier tax), zero network traffic by default. Cupel never edits or deletes your tests or source code.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/protection-dark.png">
@@ -48,11 +49,11 @@ Audited 15 public TypeScript/JavaScript and Python repositories with green CI (`
 
 | Metric | Measured Result |
 | --- | --- |
-| Passing tests audited (`11` repos) | **20,779** tests (`8` JS/TS + `3` Python) |
-| Mutants evaluated (`covered` / `total`) | **1,353** covered / **2,030** total (`677` no-coverage) |
-| Covered `strictKillRate` vs naive kill rate | **76.50%** (`1,035` killed) vs **80.41%** naive (**+3.91 pp** timeout inflation; `53` timeouts strictly separated) |
-| Worst timeout inflation | `ai/nanoid`: **32/124** timeouts (**+25.81 pp**); `jd/tenacity`: **17/196** timeouts (**+9.55 pp**) |
-| Real PR G6 failure behind green CI | `punkpeye/fastmcp` failed guard G6 (`exit 1`) despite **2,208** passing tests |
+| Collected tests audited (`11` repos) | **20,679** tests (including `152` skipped) across **5** JS/TS + **6** Python repos |
+| Mutants evaluated (`covered` / `total`) | **1,353** covered / **2,030** evaluated (`677` no-coverage; plus `22` errored) |
+| `CoveredKill` (`K/(K+T+S)`) vs naive kill rate | **76.50%** (`1,035` killed; `50.99%` overall `StrictKill = K/(K+T+S+NC)`) vs **80.41%** naive (**+3.92 pp** timeout inflation; `53` timeouts strictly separated) |
+| Worst timeout inflation | `ai/nanoid`: **32/124** covered timeouts (**+25.81 pp**); `jd/tenacity`: **17/178** covered timeouts (**+9.55 pp**; `196` evaluated incl. `18` uncovered) |
+| Real PR G6 failure behind green CI | `punkpeye/fastmcp` failed guard G6 (`exit 1`) despite **2,208** passing tests (sampled run with unproven witness; lost mutant outside diff) |
 | Certifying witness transparency | `czlonkowski/n8n-mcp` disclosed **202** unmeasured sources up front |
 
 ### 2. Speed, sampling & agent-context benchmarks (`v0.10.0`)
@@ -94,6 +95,16 @@ Measured locally on Apple silicon (macOS); raw JSON and methodology in [`bench/r
 
   *Honest boundary disclosure:* Agent inference ran in host Python 3.12 venvs rather than inside vintage 2018–2022 Docker containers. Where local tests ran (`N=30` runnable Opus subset and `N=90` 3-tier A/B), Cupel raised Docker-verified `S` by `+3.33 pp` and hidden `strictKillRate` by `+6.72 pp` (`11:1` matched win ratio). On the `246` legacy Python 3.6–3.9 tasks where host Python 3.12 prevented local Cupel execution on `96.7%` of tasks, Arm B received no live mutation feedback and landed at statistical parity (`p = 0.50`)—confirming the gain comes from live fault execution, not prompt placebo. Upstream `src.report` excludes 2 resolved Lite instances (`pydata__xarray-4094`, `scikit-learn__scikit-learn-25747`) via its `all` filter union while retaining denominator `276`.
 
+- **Full `433/433` official Docker-graded `SWT-bench Verified` (`v0.10.0`, unmodified `logic-star-ai/swt-bench` + ETH SRI `validate-verified-gold-1`):** `W = 100.0%`, **`S = 88.22%` (`382/433`)**, `F->X = 99.08%`, `F->P = 95.61%`, `P->P = 70.67%`, **`Δᵃˡˡ = 78.80%`** (`+13.51 pp` above Gold Verified `65.29%`; `403/433` = `93.1%` evaluated `>= 1` mutant; `1/866` conservative `1800s` timeout).
+- **`v0.11.0` Cross-Model Generate-and-Select (`Lite-60` stratified paired A/B across all 12 repos, `$0.00` direct API spend, unmodified `logic-star-ai/swt-bench` Docker eval):** pairing `k=4` fast `Sonnet 5.5` candidates + Hard `F`-Only Gate + cross-model (`Opus 5.5` + `Sonnet 5.5`) plausible fixes + `cupel guard --invariance` + bug-line `--focus-lines` mutation oracle + 1-turn `Opus 5.5` selector:
+
+| Arm (`N = 60` across all 12 Lite repos, `0` errors) | `W` | `S` (Resolved) | `F->P` | `P->P` | `Δᵃˡˡ` | Cross-Model `PASS_INVARIANT` Precision |
+| --- | ---: | ---: | ---: | ---: | ---: | :---: |
+| **Arm A (`control`, bare `Opus 5.5`)** | `100.00%` | `81.67%` (`49/60`) | `81.67%` | `3.33%` | **`68.76%`** | — |
+| **Arm B (`cupel-v011-select`)** | `100.00%` | **`86.67%` (`52/60`, `+5.00 pp`)** | **`86.67%`** | **`0.00%`** | `64.63%` | **`36 / 36` (`100.0%`)** |
+
+  *Honest disclosure:* Paired McNemar `4` wins vs `1` loss (`both = 48`, `neither = 7`, exact `p = 0.3750`); `django/django` rose `+8.3 pp` (`22/24` vs `20/24`) and `sympy/sympy` `+6.2 pp` (`13/16` vs `12/16`). `Δᵃˡˡ` trailed by `-4.13 pp` because all 4 Stage 1 prompts requested single-function minimal tests before `v0.11.0` added `focusCoveragePct` tie-breaking in `dual-oracle.mjs`. Full `v0.11.0` `SWT-bench Verified (433)` Docker evaluation is currently in progress and will be published upon completion.
+
 ---
 
 ## Install with your coding agent (MCP)
@@ -101,19 +112,19 @@ Measured locally on Apple silicon (macOS); raw JSON and methodology in [`bench/r
 Copy and paste this prompt into **Claude Code**, **Cursor**, **Codex**, or any MCP-compatible coding agent to install Cupel locally and wire up its stdio MCP server in your repo:
 
 ```text
-Install Cupel v0.10.0 locally (MIT, zero dependencies, 100% offline runtime) and connect its MCP server for this repository:
+Install Cupel v0.11.0 locally (MIT, zero dependencies, 100% offline runtime) and connect its MCP server for this repository:
 
 1. Check Node >= 22 (`node -v`) and Git (`git --version`).
 2. Install `@vibernt/cupel` from npm:
    npm install -g @vibernt/cupel
-   (Air-gapped / offline alternative: download `vibernt-cupel-0.10.0.tgz` from https://github.com/Vibernt/cupel/releases/tag/v0.10.0 and install with `npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.10.0.tgz`. For Python/pytest repos, also install `vibernt_cupel-0.5.0-py3-none-any.whl` into the project's Python 3.12+ environment.)
+   (Air-gapped / offline alternative: download `vibernt-cupel-0.11.0.tgz` from https://github.com/Vibernt/cupel/releases/tag/v0.11.0 and install with `npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.11.0.tgz`. For Python/pytest repos, also install `vibernt_cupel-0.5.0-py3-none-any.whl` into the project's Python 3.12+ environment.)
 3. Register the local stdio MCP server for this project:
    - Name: `cupel`
    - Command: `cupel` (or `npx`, args `["-y", "@vibernt/cupel", "mcp", "--root", "<ABSOLUTE_PATH_TO_THIS_REPO>"]`)
    - Args: `["mcp", "--root", "<ABSOLUTE_PATH_TO_THIS_REPO>"]`
    (For Claude Code: `claude mcp add cupel -- cupel mcp --root "$PWD"`.)
 4. Verify setup by calling `cupel_doctor` (read-only, runs in <1s without executing tests).
-5. Workflow rule for this repo: after implementing a fix or test change, run `cupel_diff` while iterating and `cupel_guard` before committing. Never delete a test solely because it has no unique catches; inspect its code and keep human approval for any critical test removal.
+5. Workflow rule for this repo: after implementing a fix or test change, run `cupel_diff` while iterating, `cupel_guard_invariance` when ranking candidate regression test patches across plausible fixes, and `cupel_guard` before committing. Never delete a test solely because it has no unique catches; inspect its code and keep human approval for any critical test removal.
 ```
 
 Full MCP configuration examples for Claude Code, Cursor, and Codex: [`docs/mcp.md`](docs/mcp.md).
@@ -128,10 +139,10 @@ You need Node **22+** and Git, with your project's own dependencies installed (p
 npm install -g @vibernt/cupel
 ```
 
-Or install air-gapped from the [v0.10.0 release tarball](https://github.com/Vibernt/cupel/releases/tag/v0.10.0):
+Or install air-gapped from the [v0.11.0 release tarball](https://github.com/Vibernt/cupel/releases/tag/v0.11.0):
 
 ```sh
-npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.10.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.11.0.tgz
 alias cupel=~/.cupel/node_modules/.bin/cupel
 ```
 
@@ -144,6 +155,7 @@ cupel report                          # collect coverage, plant faults, save .cu
 cupel audit --input .cupel/input.json # six questions + certifying witness (add --agent or --format sarif)
 cupel diff                            # fast changed-lines inner loop while editing
 cupel guard --base main               # PR merge gate: exit 1 if protection drops
+cupel guard --invariance matrix.json --agent # rank candidate test patches across plausible fixes (0 LLM calls)
 ```
 
 Example output on a two-test project with 100% line coverage where weakening `equal(..., 90)` to `ok(... > 0)` leaves every test green:

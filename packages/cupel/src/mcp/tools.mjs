@@ -1,6 +1,9 @@
 // MCP tool contracts and the in-process bridge to the CLI command implementations.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { main } from '../cli/main.mjs';
 import { summaryLine } from '../cli/human.mjs';
+import { evaluateCandidatePatch, selectBestCandidate, formatDualOracleAgent } from '../engine/dual-oracle.mjs';
 import { SnapshotError } from './report-snapshots.mjs';
 
 const string = { type: 'string', minLength: 1 };
@@ -67,6 +70,29 @@ export const TOOLS = [
     description: 'Fast read-only health check of project config, runtimes and collectors without running project tests. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
     inputSchema: schema({ config: string }),
   },
+  {
+    name: 'cupel_guard_invariance',
+    description: 'Pure deterministic dual-oracle invariance guard (zero LLM calls, zero network). Classify candidate test patches across base_commit and independent plausible fixes (VERIFIED_INVARIANT, OVER_SPECIFIED, PRE_FIX_PINNED, FIX_DEPENDENT), lint brittle assertions, and deterministically rank candidates using invariance + bug-line focus coverage + StrictKill. Pass either inline candidates or a JSON file path in input. Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
+    inputSchema: schema({
+      input: string,
+      candidates: {
+        type: 'array',
+        minItems: 1,
+        items: {
+          type: 'object',
+          properties: {
+            candidateId: string,
+            baseOutcomes: { type: 'object' },
+            fixOutcomesList: { type: 'array', items: { type: 'object' } },
+            diffText: { type: 'string' },
+            mutation: { type: 'object' },
+            lintOpts: { type: 'object' },
+          },
+          additionalProperties: false,
+        },
+      },
+    }),
+  },
 ];
 
 const byName = new Map(TOOLS.map((tool) => [tool.name, tool]));
@@ -103,7 +129,27 @@ export function validateCall(name, args) {
       if (!Array.isArray(value) || value.some((item) => !object(item) || !['remove', 'downgrade'].includes(item.action)
         || typeof item.id !== 'string' || !item.id || typeof item.by !== 'string' || !item.by
         || Object.keys(item).some((field) => !['action', 'id', 'by'].includes(field)))) return 'approvals must be a path or a list of { action, id, by }';
+    } else if (key === 'candidates') {
+      if (!Array.isArray(value) || value.length === 0) return 'candidates must be a non-empty array of candidate objects';
+      for (const item of value) {
+        if (!object(item)) return 'each candidate must be an object';
+        for (const field of Object.keys(item)) {
+          if (!['candidateId', 'baseOutcomes', 'fixOutcomesList', 'diffText', 'mutation', 'lintOpts'].includes(field)) {
+            return `unknown candidate field ${JSON.stringify(field)}`;
+          }
+        }
+        if (own(item, 'candidateId') && (typeof item.candidateId !== 'string' || !item.candidateId)) return 'candidateId must be a non-empty string';
+        if (own(item, 'baseOutcomes') && !object(item.baseOutcomes)) return 'baseOutcomes must be an object';
+        if (own(item, 'fixOutcomesList') && (!Array.isArray(item.fixOutcomesList) || item.fixOutcomesList.some((fx) => !object(fx)))) return 'fixOutcomesList must be an array of objects';
+        if (own(item, 'diffText') && typeof item.diffText !== 'string') return 'diffText must be a string';
+        if (own(item, 'mutation') && item.mutation !== null && !object(item.mutation)) return 'mutation must be an object';
+        if (own(item, 'lintOpts') && !object(item.lintOpts)) return 'lintOpts must be an object';
+      }
     } else if (typeof value !== 'string' || !value) return `${key} must be a non-empty string`;
+  }
+  if (name === 'cupel_guard_invariance') {
+    if (own(args, 'input') && own(args, 'candidates')) return 'use either input or candidates';
+    if (!own(args, 'input') && !own(args, 'candidates')) return 'cupel_guard_invariance requires either input or candidates';
   }
   if (own(args, 'input') && own(args, 'headInput')) return 'use either input or headInput';
   if (own(args, 'base') && own(args, 'baseInput')) return 'use either base or baseInput';
@@ -221,6 +267,51 @@ const snapshotMetadata = (snapshotId, replay) => ({ snapshotId,
   snapshot: { kind: 'report', replay, historical: true } });
 
 export async function callTool(name, params, { root, env, reportSnapshots, executeMain = main, onProgress = null }) {
+  if (name === 'cupel_guard_invariance') {
+    let items;
+    if (own(params, 'input')) {
+      try {
+        const raw = JSON.parse(readFileSync(resolve(root, params.input), 'utf8'));
+        items = Array.isArray(raw?.candidates) ? raw.candidates : [raw];
+      } catch (cause) {
+        const msg = `guard-invariance: could not read ${params.input}: ${cause?.message ?? cause}`;
+        return {
+          content: [
+            { type: 'text', text: msg.replaceAll('\n', ' ') },
+            { type: 'text', text: JSON.stringify({ error: { code: 'invalid_input', message: msg } }) },
+          ],
+          isError: true,
+        };
+      }
+    } else {
+      items = params.candidates;
+    }
+    const evaluations = items.map((item, idx) =>
+      evaluateCandidatePatch({
+        candidateId: item?.candidateId ?? `cand-${idx + 1}`,
+        baseOutcomes: item?.baseOutcomes ?? {},
+        fixOutcomesList: item?.fixOutcomesList ?? [],
+        diffText: item?.diffText ?? '',
+        mutation: item?.mutation ?? null,
+        lintOpts: item?.lintOpts ?? {},
+      }),
+    );
+    const { selected, ranked } = selectBestCandidate(evaluations);
+    const agentDiagnostic = selected ? formatDualOracleAgent(selected) : '';
+    const payload = { kind: 'guard-invariance', selected, ranked, agentDiagnostic };
+    const passing = ranked.filter((r) => r.pass).length;
+    const c = selected?.matrix?.counts ?? { verifiedInvariant: 0, overSpecified: 0, preFixPinned: 0, fixDependent: 0 };
+    const line = selected
+      ? `guard-invariance ${selected.pass ? 'PASS' : 'FAIL'} (${selected.verdict}): selected ${selected.candidateId} (${passing}/${ranked.length} passing; inv=${c.verifiedInvariant} over=${c.overSpecified} pin=${c.preFixPinned} fixdep=${c.fixDependent})`
+      : 'guard-invariance FAIL: no candidates evaluated';
+    return {
+      content: [
+        { type: 'text', text: line.replaceAll('\n', ' ') },
+        { type: 'text', text: JSON.stringify(payload) },
+      ],
+      isError: false,
+    };
+  }
   const cmd = name.slice('cupel_'.length).replaceAll('_', '-');
   if (cmd === 'report' && own(params, 'snapshotId')) {
     try {

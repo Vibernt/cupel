@@ -83,9 +83,9 @@ const COMMANDS = {
     positionals: true,
   },
   guard: {
-    usage: 'cupel guard [--root <dir>] (--base <ref> | --base-input <file>) [--head-input <file>] [--approvals <file>] [--allow-runtime-change] [--no-mutation] [--changed <ref>] [--reuse <file> | --no-reuse] [--no-cache] [--out <file>] [--runs N] [--format text|json|sarif|agent] [--agent]',
-    about: 'fail if coverage or critical mutation score falls',
-    options: { base: S, 'base-input': S, 'head-input': S, approvals: S, 'allow-runtime-change': B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, 'no-cache': B, out: S, changed: S, root: S, format: S, agent: B },
+    usage: 'cupel guard [--root <dir>] (--base <ref> | --base-input <file> | --invariance <file>) [--head-input <file>] [--approvals <file>] [--allow-runtime-change] [--no-mutation] [--changed <ref>] [--reuse <file> | --no-reuse] [--no-cache] [--out <file>] [--runs N] [--format text|json|sarif|agent] [--agent]',
+    about: 'fail if coverage or critical mutation score falls, or evaluate dual-oracle test invariance',
+    options: { base: S, 'base-input': S, 'head-input': S, invariance: S, approvals: S, 'allow-runtime-change': B, 'no-mutation': B, runs: S, 'generated-at': S, reuse: S, 'no-reuse': B, 'no-cache': B, out: S, changed: S, root: S, format: S, agent: B },
   },
   plan: {
     usage: 'cupel plan [--root <dir>] [--changed <ref> | --changed-lines <file>] [--input <file>] [--runs N]',
@@ -604,7 +604,33 @@ const commands = {
   },
 
   async guard(ctx) {
-    if (ctx.o.base === undefined && ctx.o['base-input'] === undefined) throw usage(`guard needs --base <ref> or --base-input <file>\nusage: ${COMMANDS.guard.usage}`);
+    if (ctx.o.invariance !== undefined) {
+      const { evaluateCandidatePatch, selectBestCandidate, formatDualOracleAgent } = await import('../engine/dual-oracle.mjs');
+      const raw = readJson(ctx.path(ctx.o.invariance), 'invariance');
+      const items = Array.isArray(raw?.candidates) ? raw.candidates : [raw];
+      const evaluations = items.map((item, idx) =>
+        evaluateCandidatePatch({
+          candidateId: item?.candidateId ?? `cand-${idx + 1}`,
+          baseOutcomes: item?.baseOutcomes ?? {},
+          fixOutcomesList: item?.fixOutcomesList ?? [],
+          diffText: item?.diffText ?? '',
+          mutation: item?.mutation ?? null,
+          lintOpts: item?.lintOpts ?? {},
+        }),
+      );
+      const { selected, ranked } = selectBestCandidate(evaluations);
+      const payload = { kind: 'guard-invariance', selected, ranked };
+      ctx.io.result?.({ report: payload });
+      if (ctx.o.agent || ctx.o.format === 'agent') {
+        ctx.io.out(formatDualOracleAgent(selected));
+      } else if (ctx.o.json || ctx.o.format === 'json') {
+        ctx.io.out(`${JSON.stringify(payload, null, 2)}\n`);
+      } else {
+        ctx.io.out(formatDualOracleAgent(selected));
+      }
+      return selected?.pass ? EXIT_OK : EXIT_FAILED;
+    }
+    if (ctx.o.base === undefined && ctx.o['base-input'] === undefined) throw usage(`guard needs --base <ref>, --base-input <file>, or --invariance <file>\nusage: ${COMMANDS.guard.usage}`);
     const args = { ...ctx.args };
     if (ctx.o['allow-runtime-change']) args.allowRuntimeChange = true;
     if (ctx.io.approvals !== undefined) args.approvals = ctx.io.approvals;

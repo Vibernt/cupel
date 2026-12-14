@@ -3,13 +3,13 @@
 <p class="lead">Install <code>@vibernt/cupel</code> from npm, install offline from a GitHub Release tarball, or run directly from a source checkout. Cupel has zero runtime dependencies and makes zero network calls during default runs.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">CLI v0.10.0</span>
+  <span class="badge badge-core">CLI v0.11.0</span>
   <span class="badge badge-core">Python collector v0.5.0</span>
   <span class="badge">MIT license</span>
   <span class="badge">npm: @vibernt/cupel</span>
 </div>
 
-Cupel **0.10.0** source is [MIT-licensed](../LICENSE) at
+Cupel **0.11.0** source is [MIT-licensed](../LICENSE) at
 [Vibernt/cupel](https://github.com/Vibernt/cupel). The Node CLI (`@vibernt/cupel`)
 is published publicly on npm with OIDC provenance; the Python collector wheel
 (`vibernt-cupel`) stays on GitHub Releases (PyPI remains unpublished). The
@@ -45,11 +45,11 @@ npx @vibernt/cupel doctor
 
 ## Option 2: Install offline from a release tarball
 
-Download `vibernt-cupel-0.10.0.tgz` from [GitHub Releases](https://github.com/Vibernt/cupel/releases/tag/v0.10.0), check its SHA-256 digest from the release notes (or [CHANGELOG.md](../CHANGELOG.md)), and install offline:
+Download `vibernt-cupel-0.11.0.tgz` from [GitHub Releases](https://github.com/Vibernt/cupel/releases/tag/v0.11.0), check its SHA-256 digest from the release notes (or [CHANGELOG.md](../CHANGELOG.md)), and install offline:
 
 ```sh
 npm install --offline --ignore-scripts --no-audit --no-fund \
-  --prefix ~/.cupel ./vibernt-cupel-0.10.0.tgz
+  --prefix ~/.cupel ./vibernt-cupel-0.11.0.tgz
 alias cupel=~/.cupel/node_modules/.bin/cupel
 cupel --version
 ```
@@ -65,7 +65,7 @@ npm pack --offline --ignore-scripts ./packages/cupel \
   --pack-destination .scratch/local-package
 npm install --offline --ignore-scripts --no-audit --no-fund \
   --prefix .scratch/local-install \
-  .scratch/local-package/vibernt-cupel-0.10.0.tgz
+  .scratch/local-package/vibernt-cupel-0.11.0.tgz
 CUPEL="$CUPEL_REPO/.scratch/local-install/node_modules/.bin/cupel"
 "$CUPEL" --version
 "$CUPEL" --help
@@ -94,7 +94,7 @@ python3 -m vibernt_cupel --help
 
 ## Python collector wheel (offline)
 
-Each GitHub release carries the Python collector wheel beside the npm archive, with both SHA-256 values in the release notes, which also name the matching collector version (**0.10.0** pairs with collector **0.5.0**). Verify the digest, then install offline with no build tools:
+Each GitHub release carries the Python collector wheel beside the npm archive, with both SHA-256 values in the release notes, which also name the matching collector version (**0.11.0** pairs with collector **0.5.0**). Verify the digest, then install offline with no build tools:
 
 ```sh
 echo "<sha256 from the release notes>  vibernt_cupel-0.5.0-py3-none-any.whl" | shasum -a 256 -c

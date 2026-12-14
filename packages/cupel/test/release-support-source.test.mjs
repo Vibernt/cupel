@@ -9,7 +9,7 @@ test('CLI help lists all 7 Core runtimes, attribution footer, and no retired sel
     out: value => { output += value; }, err: value => assert.fail(value) });
   assert.equal(exit, 0);
   assert.match(output, /Core runtimes: JS\/TS \(node:test, Vitest, Jest\), Python \(pytest\), Rust \(Cargo\), Go \(go test\), Ruby \(Minitest\), Dart & Flutter, Cloudflare workerd\./);
-  assert.match(output, /Cupel v0\.10\.0 · MIT · Vibernt \(https:\/\/vibernt\.ai\/cupel\)/);
+  assert.match(output, /Cupel v0\.11\.0 · MIT · Vibernt \(https:\/\/vibernt\.ai\/cupel\)/);
   assert.doesNotMatch(output, /\bpr-producer\b|\bpr-prepare\b|\n  pr\s+/);
   assert.doesNotMatch(output, /experimental:|preview:/i);
   assert.match(output, /--check-updates|check project config/);

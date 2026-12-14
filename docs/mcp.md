@@ -1,15 +1,16 @@
 # MCP for coding agents
 
-<p class="lead">Give Claude Code, Cursor, or Codex CLI direct, local access to Cupel's preflight, audit, fast changed-lines diff, review packs, and merge guard over stdio—with zero network or model calls.</p>
+<p class="lead">Give Claude Code, Cursor, or Codex CLI direct, local access to Cupel's preflight, audit, fast changed-lines diff, review packs, dual-oracle invariance guard, and merge guard over stdio—with zero network or model calls.</p>
 
 <div class="meta-bar">
+  <span class="badge badge-core">CLI v0.11.0</span>
   <span class="badge badge-core">MCP 2025-06-18 · 2025-03-26</span>
   <span class="badge">Local stdio JSON-RPC 2.0</span>
   <span class="badge">Progress &amp; cancellation</span>
   <span class="badge">Zero network calls</span>
 </div>
 
-The [support matrix](support.md) defines **JS/TS/Python core full guard**, **bounded Go/Ruby/Rust/Dart preview**, and **experimental selective PR** commands outside the supported first release.
+The [support matrix](support.md) defines all **7 Core runtimes** (JS/TS, Python, Rust, Go, Ruby Minitest, Dart &amp; Flutter, and Cloudflare `workerd`). Every MCP tool runs locally with zero LLM calls and zero API keys (`$0.00` verifier tax).
 
 `cupel mcp` runs over stdio (one JSON-RPC 2.0 message per line on stdout; diagnostics only on stderr). While a long-running tool executes, the server remains responsive to `ping` and `tools/list`, streams `notifications/progress` whenever the client sends `_meta.progressToken`, and honours `notifications/cancelled`. Pass `--root /path/to/repo` (or a monorepo package directory with its own `cupel.json`); omitted `--root` defaults to the nearest `cupel.json` up to the Git root.
 
@@ -92,6 +93,7 @@ In non-interactive `codex exec` runs, pass `--approve-for-me` so Codex routes MC
 | `cupel_audit` | Six-question read-only suite audit (wrong tests, zero-catch tests, unnoticed faults, overlap, combining, coverage, speed). | `input`, `config`, `limit` (default 10), `runs`, `out`, `noMutation`, `reuse`, `noReuse` |
 | `cupel_review` | Candidate evidence pack before refactoring or merging tests. | `input`, `config`, `units`, `limit` (default 50), `assertions`, `runs`, `out`, `noMutation`, `reuse`, `noReuse` |
 | `cupel_guard` | Whole-suite protection check against base (default `HEAD`). | `baseInput`, `headInput`/`input`, `base`, `changed`, `allowRuntimeChange`, `approvals`, `config`, `runs`, `out`, `noMutation`, `reuse`, `noReuse` |
+| `cupel_guard_invariance` | Pure deterministic dual-oracle invariance guard (`v0.11.0`, zero LLM calls): classifies candidate test patches across `base_commit` and independent plausible fixes, lints brittle assertions, and ranks by invariance + bug-line coverage + `StrictKill`. | `candidates` (inline array) or `input` (JSON file path) |
 | `cupel_check` | Review evidence for specific new or changed test IDs/files (default: all units). | `tests`, `input`/`headInput`, `baseInput`/`base`, `config`, `runs`, `out`, `noMutation`, `reuse`, `noReuse` |
 | `cupel_report` | Whole-suite scores, tiers, and advice (supports paged historical snapshot replay). | `input`, `config`, `runs`, `out`, `noMutation`, `reuse`, `noReuse`, `page`, `pageSize`, `retain`, `snapshotId` |
 | `cupel_plan` | Priority run order: critical, changed, then rest. | `input`, `changed`, `config`, `runs`, `out` |
@@ -103,6 +105,36 @@ In non-interactive `codex exec` runs, pass `--approve-for-me` so Codex routes MC
 - A guard or check failure is a normal tool result (`isError: false`) carrying the full engine report; usage and environment errors set `isError: true`.
 - `cupel_report` pages `units` (default `50`, max `200`) as `{ suite, units, groups, witness, page, pages }`, and `cupel_label` pages as `{ suite, units, groups, page, pages }`.
 - `approvals` accepts a JSON file path or an array of `{ "action": "remove" | "downgrade", "id", "by" }` supplied by a person; Cupel never creates approvals. Missing assertion sidecars or pseudo-test `functionSites` simply omit those optional fields.
+
+## Cross-Model Generate-and-Select workflow (`v0.11.0`)
+
+When a coding agent is asked to write regression tests from a bug report before a fix lands, running mutation hardening directly on unfixed code risks pinning buggy behavior. Use `cupel_guard_invariance` inside a lean cross-model loop (Cupel itself remains 100% local and zero-LLM):
+
+1. **Generate `k = 4` blind candidate test patches** with a fast generator model (2 ultra-minimal `F`-only candidates + 2 full-issue-branch `F`-only candidates), stripping any newly added test that already passes on `base_commit`.
+2. **Generate 2 independent plausible fixes** from two distinct model tiers/families (e.g., one frontier fix + one fast-tier fix, both blind to the candidate tests) and keep only fixes that preserve existing tests.
+3. **Call `cupel_guard_invariance`** with the per-test `(baseOutcomes, fixOutcomesList)`, candidate `diffText`, and bug-line mutation summary (`focusCoveragePct`, `strictKillRate`).
+4. **Select the winning patch** from the `PASS_INVARIANT` set—preferring higher bug-line coverage + `StrictKill` and zero unrequested assertions.
+
+Copy-pasteable inline MCP call example:
+
+```json
+{
+  "name": "cupel_guard_invariance",
+  "arguments": {
+    "candidates": [
+      {
+        "candidateId": "cand-1",
+        "baseOutcomes": { "test_bug": "FAIL" },
+        "fixOutcomesList": [{ "test_bug": "PASS" }, { "test_bug": "PASS" }],
+        "diffText": "+++ b/tests/test_bug.py\n+def test_bug(): assert f(0) == 1\n",
+        "mutation": { "evaluated": 6, "killed": 5, "timeouts": 0, "survived": 1, "strictKillRate": 83.3, "focusCoveragePct": 100 }
+      }
+    ]
+  }
+}
+```
+
+On our stratified 60-task `SWT-bench Lite` paired validation across all 12 repositories, cross-model `PASS_INVARIANT` achieved **36/36 (`100.0%`)** resolution precision, raised official `S` by **`+5.00 pp`** (`86.67%` vs `81.67%` bare Opus 5.5), and eliminated `P->P` regressions (`0.00%`).
 
 ## Replaying pages of a large report
 
