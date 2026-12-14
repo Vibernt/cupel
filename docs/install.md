@@ -34,7 +34,7 @@ Cupel's offline runtime does not constrain their side effects.
 
 ```sh
 npm install -g @vibernt/cupel
-cupel --version
+cupel --version   # 0.11.0
 ```
 
 Or invoke without a global install:
