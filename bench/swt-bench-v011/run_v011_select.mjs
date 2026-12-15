@@ -397,7 +397,7 @@ function runContainerOutcomes({ cname, repo, testFile, testDiff, fixDiff, outJso
     `${applyCmd}source /opt/miniconda3/etc/profile.d/conda.sh && conda activate testbed && ` +
     `python /tmp/cupel_stdlib_oracle.py --repo '${repo}' --test '${testFile}' --outcomes-only --json-out /tmp/outcomes.json`;
 
-  const p = spawnSync('docker', ['exec', cname, 'bash', '-lc', cmd], { env, encoding: 'utf8', timeout: 110_000 });
+  const p = spawnSync('docker', ['exec', cname, 'bash', '-lc', cmd], { env, encoding: 'utf8', timeout: 240_000, maxBuffer: 64 * 1024 * 1024 });
   let outcomes = {};
   let parsedOk = false;
   if (p.status === 0) {
@@ -450,7 +450,10 @@ function runContainerOutcomes({ cname, repo, testFile, testDiff, fixDiff, outJso
 
 function runCupelGuardInvariance(matrixObj, tmpJsonPath) {
   writeFileSync(tmpJsonPath, JSON.stringify(matrixObj, null, 2), 'utf8');
-  const jsonRes = spawnSync(process.execPath, [CUPEL_BIN, 'guard', '--invariance', tmpJsonPath, '--json'], { encoding: 'utf8' });
+  const jsonRes = spawnSync(process.execPath, [CUPEL_BIN, 'guard', '--invariance', tmpJsonPath, '--json'], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
   return {
     exitCode: jsonRes.status,
     json: jsonRes.stdout ? JSON.parse(jsonRes.stdout) : null,
@@ -769,7 +772,9 @@ async function processTask(task, opts, prov, dirs, sem) {
       };
       let { newFailing, newPassing } = classifyBase(baseRes.outcomes);
 
-      if (newPassing.length > 0 && newFailing.length > 0) {
+      // Deterministically AST-strip ONLY newly-added passing tests when cleanBase succeeded cleanly
+      const cleanBaseValid = Object.keys(cleanBase).length > 0;
+      if (cleanBaseValid && newPassing.length > 0 && newPassing.length <= 20 && newFailing.length > 0) {
         const stripped = stripTestsFromDiff({
           workDir: stripWs,
           testFile: c.testFile,

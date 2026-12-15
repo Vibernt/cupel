@@ -420,7 +420,7 @@ def main():
 
     if args.outcomes_only:
         cmd = build_test_cmd(args.repo, args.test, fast_stop=False)
-        rc, out, to, sec = run_tests(cmd, root, timeout_sec=90.0, env=os.environ.copy())
+        rc, out, to, sec = run_tests(cmd, root, timeout_sec=210.0, env=os.environ.copy())
         passed, failed = parse_test_outcomes(args.repo, out)
         outcomes = {}
         for tid in sorted(passed):
