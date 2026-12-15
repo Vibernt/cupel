@@ -1,0 +1,125 @@
+{
+  "experiment": "cupel-v0.11.0-lite30-paired-validation",
+  "date_utc": "2026-12-13",
+  "repo": "/Users/vid/vibernt/cupel",
+  "branch": "feat/v0.11-guard",
+  "git_head": "90ce91a",
+  "oracle_script": "bench/swt-bench-v011/cupel_stdlib_oracle.py",
+  "oracle_sha256": "f597c5347c9c3bb4e92e6c258f1df0045c5fb6ee86c711895420b7d14f8b080e",
+  "swt_bench_commit": "be12d4c8e7a5315a6bd60b0cad72736e96a4af3e",
+  "dataset": "princeton-nlp/SWE-bench_Lite (tasks_30.json: 26 sympy, 3 pylint, 1 sphinx)",
+  "model": "claude-opus-5.5 (Claude Code 2.1.346, OAuth only, $0.00 cash)",
+  "environment": {
+    "colima_cpus": 4,
+    "colima_mem_bytes": 8307167232,
+    "workers": 2,
+    "network_mode": "none",
+    "disallowed_tools": ["WebFetch", "WebSearch"],
+    "orphan_containers_after": 0
+  },
+  "gate4_sleep_retrigger": {
+    "incident": "Mac lid-closed sleep ~10:45-11:07 IST timed out 3 Arm A control tasks (turns=0, ok=false)",
+    "retriggered_arm": "control",
+    "retriggered_ids": ["sympy__sympy-21379", "sympy__sympy-21055", "sympy__sympy-20639"],
+    "pre_cleanup_backup": "control/results.pre_sleep_cleanup.bak.jsonl",
+    "post_retrigger_ok": "30/30 both arms"
+  },
+  "official_swt_bench_docker_eval": {
+    "gold_positive_control": {
+      "n": 30,
+      "errors": 0,
+      "W_pct": 100.0,
+      "S_pct": 100.0,
+      "resolved": 30,
+      "F_to_X_pct": 100.0,
+      "F_to_P_pct": 100.0,
+      "P_to_P_pct": 10.0,
+      "Delta_all_pct": 64.52,
+      "Delta_S_pct": 64.52
+    },
+    "arm_a_control": {
+      "n": 30,
+      "errors": 0,
+      "W_pct": 100.0,
+      "S_pct": 93.33,
+      "resolved": 28,
+      "F_to_X_pct": 96.67,
+      "F_to_P_pct": 96.67,
+      "P_to_P_pct": 0.0,
+      "Delta_all_pct": 63.05,
+      "Delta_S_pct": 60.41,
+      "Delta_notS_pct": 100.0,
+      "mean_wall_sec": 51.5,
+      "total_wall_sec": 1545.3,
+      "total_turns": 160,
+      "mean_turns": 5.33,
+      "list_price_usd_equiv": 4.23
+    },
+    "arm_b_cupel_v011": {
+      "n": 30,
+      "errors": 0,
+      "W_pct": 100.0,
+      "S_pct": 90.0,
+      "resolved": 27,
+      "F_to_X_pct": 100.0,
+      "F_to_P_pct": 93.33,
+      "P_to_P_pct": 0.0,
+      "Delta_all_pct": 59.99,
+      "Delta_S_pct": 64.02,
+      "Delta_notS_pct": 23.81,
+      "mean_wall_sec": 414.2,
+      "total_wall_sec": 12426.4,
+      "total_turns": 845,
+      "mean_turns": 28.17,
+      "list_price_usd_equiv": 19.18,
+      "dual_oracle_telemetry": {
+        "final_verdicts": {"PASS_INVARIANT": 25, "MISSED_REPRO": 4, "OVER_SPECIFIED": 1},
+        "selected_candidates": {"cand-1": 24, "cand-2": 5, "refined": 1},
+        "refined_count": 4,
+        "cand2_and_refined_resolved": "6/6 (100%)",
+        "transcript_cupel_audit_tasks": 30
+      }
+    },
+    "paired_mcnemar": {
+      "n": 30,
+      "both": 26,
+      "cupel_only": 1,
+      "ctrl_only": 2,
+      "neither": 1,
+      "exact_two_sided_p": 1.0,
+      "cupel_only_ids": ["sympy__sympy-19254"],
+      "ctrl_only_ids": ["pylint-dev__pylint-6506", "sympy__sympy-20322"],
+      "neither_ids": ["sympy__sympy-24102"]
+    }
+  },
+  "postfix_strictkill_3rd_metric": {
+    "matched_pairs": 27,
+    "unmeasured_both_arms_baseline_60s_timeout": [
+      "sympy__sympy-21379",
+      "sympy__sympy-20322",
+      "sympy__sympy-20212"
+    ],
+    "arm_a_control": {
+      "K": 246,
+      "T": 0,
+      "S": 47,
+      "evaluated": 293,
+      "pooled_strict_kill_pct": 83.96,
+      "macro_strict_kill_pct": 85.77,
+      "timeout_rate_pct": 0.0,
+      "mean_src_coverage_pct": 84.87
+    },
+    "arm_b_cupel_v011": {
+      "K": 235,
+      "T": 0,
+      "S": 46,
+      "evaluated": 281,
+      "pooled_strict_kill_pct": 83.63,
+      "macro_strict_kill_pct": 85.97,
+      "timeout_rate_pct": 0.0,
+      "mean_src_coverage_pct": 87.66
+    },
+    "matched_pair_wins": {"cupel": 1, "control": 2, "ties": 24}
+  },
+  "recommendation": "HOLD / NO-GO on Verified (433) for current single-model v0.11 Dual-Oracle loop; keep v0.10.0 Verified (88.22% / 78.80% Delta_all) as paper headline and report single-model correlated blindspot honestly."
+}

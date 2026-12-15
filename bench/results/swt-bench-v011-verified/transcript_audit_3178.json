@@ -1,0 +1,25 @@
+{
+  "transcript_dir": "bench/results/swt-bench-v011-verified/cupel-v011-select/transcripts",
+  "total_files": 3178,
+  "total_tool_calls": 12716,
+  "tool_counts": {
+    "Bash": 10695,
+    "Edit": 1442,
+    "bash": 337,
+    "Read": 177,
+    "Monitor": 53,
+    "ToolSearch": 7,
+    "Write": 3,
+    "bash_placeholder": 1,
+    "ScheduleWakeup": 1
+  },
+  "web_tool_calls": [],
+  "leak_hits": [],
+  "net_hits": [],
+  "foreign_docker_exec": [],
+  "docker_exec_sessions": 59,
+  "docker_exec_calls": 94,
+  "git_log_sessions": 14,
+  "git_log_calls": 16,
+  "clean": true
+}

@@ -111,7 +111,7 @@ In non-interactive `codex exec` runs, pass `--approve-for-me` so Codex routes MC
 When a coding agent is asked to write regression tests from a bug report before a fix lands, running mutation hardening directly on unfixed code risks pinning buggy behavior. Use `cupel_guard_invariance` inside a lean cross-model loop (Cupel itself remains 100% local and zero-LLM):
 
 1. **Generate `k = 4` blind candidate test patches** with a fast generator model (2 ultra-minimal `F`-only candidates + 2 full-issue-branch `F`-only candidates), stripping any newly added test that already passes on `base_commit`.
-2. **Generate 2 independent plausible fixes** from two distinct model tiers/families (e.g., one frontier fix + one fast-tier fix, both blind to the candidate tests) and keep only fixes that preserve existing tests.
+2. **Generate 2 independent plausible fixes** from two model tiers within one family or across providers (e.g., `Claude Opus 5.5` + `Claude Sonnet 5.5`, both blind to the candidate tests) and keep only fixes that preserve existing tests.
 3. **Call `cupel_guard_invariance`** with the per-test `(baseOutcomes, fixOutcomesList)`, candidate `diffText`, and bug-line mutation summary (`focusCoveragePct`, `strictKillRate`).
 4. **Select the winning patch** from the `PASS_INVARIANT` set—preferring higher bug-line coverage + `StrictKill` and zero unrequested assertions.
 
@@ -134,7 +134,7 @@ Copy-pasteable inline MCP call example:
 }
 ```
 
-On our stratified 60-task `SWT-bench Lite` paired validation across all 12 repositories, cross-model `PASS_INVARIANT` achieved **36/36 (`100.0%`)** resolution precision, raised official `S` by **`+5.00 pp`** (`86.67%` vs `81.67%` bare Opus 5.5), and eliminated `P->P` regressions (`0.00%`). Across all `433` container-native `SWT-bench Verified` tasks (`v0.11.0-select`), cross-model `PASS_INVARIANT` held **288/295 (`97.63%`)** precision, reaching **`92.15%` (`399/433`)** official resolution (`+3.93 pp` over single-pass `v0.10.0`, McNemar `p = 0.0396`), `2.08%` `P->P`, and **`70.87%`** pooled `Post-Fix StrictKill` across `377/433` measured gold-fixed tasks.
+On our stratified 60-task `SWT-bench Lite` paired validation across all 12 repositories, cross-tier `PASS_INVARIANT` achieved **36/36 (`100.0%`)** resolution precision within its `PASS_INVARIANT` subset, differed by **`+5.00 pp`** `S` overall (`86.67%` vs `81.67%` bare Opus 5.5, `p = 0.3750`), and reduced `P->P` regressions to `0.00%` (trading off `-4.13 pp` coverage delta). In a self-evaluated `433`-task `SWT-bench Verified` run (`v0.11.0-select`, `28.82` mean turns, `$206.50` list equiv, `155.7` agent-hours; unmodified `logic-star-ai/swt-bench`), `PASS_INVARIANT` precision was **288/295 (`97.63%`)**, reaching **`92.15%` (`399/433`)** official `S` (`2.08%` `P->P`, `69.75%` `Δall` `src.report` / `-9.05 pp` vs `v0.10.0` single-pass).
 
 ## Replaying pages of a large report
 

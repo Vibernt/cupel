@@ -1,0 +1,157 @@
+{
+  "experiment": "cupel-v0.11.0-select-swt-bench-verified-433",
+  "date_utc": "2026-12-15",
+  "repo": "/Users/vid/vibernt/cupel",
+  "branch_at_run": "feat/v0.11-guard",
+  "run_commits": {
+    "4820695": 430,
+    "edce863": 3
+  },
+  "local_main_commit": "0f82314",
+  "origin_main_commit": "9f9358a",
+  "provenance_notes": "All 433 rows of results.jsonl record provenance.cupelVersion='0.10.0' because package.json was bumped afterward; dual-oracle.mjs at 4820695/edce863 is byte-identical to public v0.11.0 tag @9f9358a (which only adds +1 cli/main.mjs line and +91 mcp/tools.mjs lines).",
+  "oracle_script": "bench/swt-bench-v011/cupel_stdlib_oracle.py",
+  "oracle_sha256": {
+    "53cc50c351e9c564bf78e96c60b6d4d9f1bc868c46d9e544533b6ada6531d098": 430,
+    "a314732fdfc369e1f6c1eb3853b98c909c2d7c2b6ab01b368c8c71059557f5b3": 3
+  },
+  "swt_bench_commit": "be12d4c8e7a5315a6bd60b0cad72736e96a4af3e",
+  "dataset": "bench/swt-bench-verified/tasks_433.json (n=433 official SWE-bench_Verified --filter_swt)",
+  "environment": {
+    "host": "Apple M2 Max (arm64), macOS 26.6.2 (25G83), Node v26.13.1, Claude Code 2.1.346",
+    "colima_cpus": 8,
+    "colima_mem_bytes": 16732602368,
+    "phase1_workers": 6,
+    "max_llm_concurrency": 16,
+    "phase2_max_workers": 8,
+    "pfsk_workers": 6,
+    "test_container_network_mode": "none",
+    "agent_execution": "Host-side Claude Code with --permission-mode bypassPermissions, --disallowedTools WebFetch,WebSearch, --setting-sources '', --strict-mcp-config, --no-session-persistence, host worktree exported via git archive <base_commit> (host disk outside worktree contained tasks_433.json)",
+    "docker_eval_image_source": "Epoch AI public GHCR mirror (ghcr.io/epoch-research/swe-bench.eval.x86_64.*) with Docker Hub fallback, retagged swebench/sweb.eval.x86_64.*; linux/amd64 executed via Rosetta emulation on Apple Silicon",
+    "transcript_audit": {
+      "script": "bench/swt-bench-v011/audit_transcripts.py",
+      "full_transcripts_saved": 3178,
+      "total_tool_calls": 12716,
+      "web_tool_calls": 0,
+      "leak_hits": 0,
+      "net_hits": 0,
+      "foreign_docker_exec": 0,
+      "docker_exec_sessions_own_testbed": 59,
+      "docker_exec_calls_own_testbed": 94,
+      "git_log_sessions": 14,
+      "git_log_calls": 16
+    },
+    "orphan_containers_after": 0
+  },
+  "official_swt_bench_verified_eval": {
+    "model_name_or_path": "claude-sonnet+opus+cupel-0.11.0-select",
+    "run_id": "cupel_v011_select_verified",
+    "submission_status": "Self-evaluated with unmodified logic-star-ai/swt-bench be12d4c8; not yet submitted",
+    "total_instances": 433,
+    "completed_instances": 433,
+    "resolved_instances": 399,
+    "unresolved_instances": 34,
+    "error_instances": 0,
+    "W_pct": 100.0,
+    "S_pct": 92.14780600461894,
+    "S_wilson_95_ci_pct": [89.23, 94.33],
+    "F_to_X_pct": 97.92147806004618,
+    "F_to_P_pct": 93.0715935334873,
+    "P_to_P_pct": 2.0785219399538106,
+    "Delta_all_src_report_pct": 69.75130458867336,
+    "Delta_all_src_report_denom": 430,
+    "Delta_all_true_432_mean_pct": 69.4283818822443,
+    "Delta_all_matched_430_pct": 69.42,
+    "Delta_S_pct": 71.49516559934747,
+    "Delta_notS_src_report_pct": 47.3061257738677,
+    "Delta_notS_src_report_denom": 31,
+    "Delta_notS_true_33_mean_pct": 44.44,
+    "gold_comparisons": {
+      "same_run_native_432_mean_pct": 70.27314243465149,
+      "validate_verified_gold_1_delta_gold_430_pct": 70.76,
+      "validate_verified_gold_1_stale_pred_430_pct": 65.29,
+      "official_swt_bench_readme_gold_pct": 69.12,
+      "note": "src.report uses denominator 430 from validate-verified-gold-1 (missing psf__requests-1142 and psf__requests-2931) while summing v11 across all 432 countable tasks (+0.33 pp artifact on Delta_all, +2.87 pp on Delta_notS)."
+    },
+    "mean_coverage_pct": 92.69544552718306,
+    "mean_coverage_delta_pct": 69.4283818822443,
+    "non_overlapping_verified_417": {
+      "overlap_with_lite60": 16,
+      "non_overlap_total": 417,
+      "non_overlap_resolved": 384,
+      "non_overlap_S_pct": 92.09
+    },
+    "matplotlib_rerun_sensitivity": {
+      "rerun_count": 3,
+      "rerun_resolved": 3,
+      "rerun_ids": ["matplotlib__matplotlib-25122", "matplotlib__matplotlib-24026", "matplotlib__matplotlib-26208"],
+      "without_reruns_S_count": 396,
+      "without_reruns_S_pct": 91.45,
+      "without_reruns_wilson_95_ci_pct": [88.44, 93.74]
+    },
+    "matched_vs_v010": {
+      "v010_resolved": 382,
+      "v010_S_pct": 88.22,
+      "v010_wilson_95_ci_pct": [84.84, 90.93],
+      "v011_select_resolved": 399,
+      "delta_S_pp": 3.93,
+      "delta_all_pp": -9.05,
+      "both": 360,
+      "v11_only": 39,
+      "v10_only": 22,
+      "neither": 12,
+      "mcnemar_exact_two_sided_p": 0.039617,
+      "caveat": "System-level difference across models, prompts, turn budgets (28.82 vs 6.71), hardening (WebSearch disabled in v0.11 vs allowed in v0.10), and guard selection; not an isolated guard ablation."
+    }
+  },
+  "phase1_generation_telemetry": {
+    "architecture": "Cross-model multi-candidate generate-and-select (Sonnet 5.5 k=4 + Deterministic AST F-Only Gate + Claude Opus/Sonnet 5.5 Plausible Fixes + Conditional Opus Fallback + Cupel --focus-lines bug-line oracle + Opus 5.5 1-turn Selector)",
+    "total_turns": 12480,
+    "mean_turns": 28.82,
+    "total_list_price_usd_equiv": 206.50,
+    "mean_list_price_usd_equiv": 0.4769,
+    "summed_agent_hours": 155.7,
+    "bugline_mutation_tasks_measured": 221,
+    "bugline_mutation_total_mutants": 522,
+    "zero_valid_fixes_tasks": 42,
+    "final_verdicts": {
+      "PASS_INVARIANT": {"count": 295, "resolved": 288, "precision_pct": 97.63},
+      "OVER_SPECIFIED": {"count": 78, "resolved": 64, "precision_pct": 82.05, "via_zero_fix_default": 38},
+      "MISSED_REPRO": {"count": 45, "resolved": 36, "precision_pct": 80.0},
+      "FIX_DEPENDENT_ONLY": {"count": 14, "resolved": 10, "precision_pct": 71.43},
+      "PRE_FIX_PINNED": {"count": 1, "resolved": 1, "precision_pct": 100.0}
+    },
+    "selected_candidates": {
+      "cand-1": {"count": 129, "resolved": 122, "precision_pct": 94.57},
+      "cand-2": {"count": 95, "resolved": 84, "precision_pct": 88.42},
+      "cand-3": {"count": 89, "resolved": 82, "precision_pct": 92.13},
+      "cand-4": {"count": 55, "resolved": 51, "precision_pct": 92.73},
+      "cand-opus": {"count": 65, "resolved": 60, "precision_pct": 92.31}
+    },
+    "opus_fallback_triggered": {"count": 164, "resolved": 136, "precision_pct": 82.93},
+    "selector_overrode_guard": {"count": 192, "resolved": 169, "precision_pct": 88.02}
+  },
+  "postfix_coveredkill_auxiliary_diagnostic": {
+    "metric_name": "Post-Fix CoveredKill (file-level, <=14 sampled mutants)",
+    "formula": "K/(K+T+S)",
+    "scope": "Runs the entire test_files[0] module (median 41 pre-existing passing tests, mean 72.6) on covered lines of src_files[0] on gold-fixed repos, capped at --max-mutants 14 (without isolating newly added test IDs).",
+    "measured_tasks": 377,
+    "sampled_tasks": 345,
+    "covered_gt_coverable_rows": 154,
+    "total_tasks": 433,
+    "K": 3083,
+    "T": 24,
+    "S": 1243,
+    "evaluated": 4350,
+    "pooled_covered_kill_pct": 70.87,
+    "macro_covered_kill_pct": 70.01,
+    "timeout_rate_pct": 0.55,
+    "mean_src_coverage_pct": 85.08,
+    "unmeasured_reasons": {
+      "base_passed_0": 22,
+      "covered_lines_0": 9,
+      "no_mutable_ast_lines": 2,
+      "baseline_60s_timeout": 23
+    }
+  }
+}

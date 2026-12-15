@@ -1,22 +1,16 @@
 # Handoff: where Cupel stands and how to resume
 
-Updated 2026-12-08. Read this first when picking the work up again; then
+Updated 2026-12-15. Read this first when picking the work up again; then
 `AGENTS.md` (rules), `plans/DECISIONS.md` (why), `plans/ARCHITECTURE.md` (structure),
 the [support matrix](../docs/support.md) (contract), and [CHANGELOG.md](../CHANGELOG.md) (release history & asset digests).
 
 ## Current state
 
-- **Version:** npm package `@vibernt/cupel` **0.9.2**, Python collector `vibernt-cupel` **0.5.0**.
-- **`main`:** includes 0.9.2 (strict mutant timeout-vs-kill separation, `strictKillRate`, G6 `killed -> timeout` failure, certifying `witness` across CLI/PR/SARIF/MCP/schemas, and restructured 25-page docs site with balanced nested HTML rendering) on top of 0.9.1. Tags `v0.1.0`–`v0.9.2`. GitHub
-  releases with the npm tarball for `v0.3.0` to `v0.9.2` (and the Python collector wheel from `v0.8.0`); asset SHA-256 digests are in each release note and `CHANGELOG.md`.
-- **History rewritten (2026-11-30, owner's approval):** home-folder paths, private project names and the author
-  email were removed from every commit, so commit IDs before that date differ from those quoted in old notes, PR
-  pages and issues. Release tarballs are unchanged (v0.6.0 repacks to its published bytes).
-- **Not published to npm or PyPI.** npm keeps `"private": true` and Python `Private :: Do Not Upload`; any registry
-  upload needs the owner's explicit approval in chat (L6).
+- **Version:** npm package `@vibernt/cupel` **0.11.0** (published on npm with OIDC Trusted Publishing at tag `v0.11.0` / commit `9f9358a`), Python collector `vibernt-cupel` **0.5.0** (GitHub Releases wheel).
+- **`main`:** `@vibernt/cupel` `0.11.0` adds `cupel guard --invariance`, MCP `cupel_guard_invariance`, and `focusCoveragePct` ranking (`packages/cupel/src/engine/dual-oracle.mjs`, `packages/cupel/src/mcp/tools.mjs`). Local unpushed commits ahead of `origin/main` (`9f9358a`) hold the `433`-task `SWT-bench Verified` `v0.11.0-select` harness fix (`0f82314`) and remediated Paper v2 / bundle receipts under strict local hold pending external re-audit + Owner GO.
+- **npm & PyPI status:** `@vibernt/cupel` is published cleanly on npm (`v0.10.0` and `v0.11.0` via `.github/workflows/release-npm.yml` OIDC Trusted Publishing); `vibernt-cupel` (`0.5.0`) remains a GitHub Releases wheel (`Private :: Do Not Upload` on PyPI). Any new tag/push/email/Zenodo release requires explicit Owner approval.
 - **Spec:** `cupel-spec/1`, 116 conformance cases (`node spec/conformance/build.mjs` regenerates them).
-- **Hosted CI** passes on Linux, macOS and Windows with Node 22.23.3 and 26.7.0 (from 0.6.0); Dart and Flutter run on
-  Linux and macOS (from 0.7.0) and refuse on Windows.
+- **Hosted CI** passes on Linux, macOS and Windows with Node 22 and 26; Dart and Flutter run on Linux and macOS and refuse on Windows.
 
 ## What each version added
 

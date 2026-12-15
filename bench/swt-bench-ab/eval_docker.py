@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """
-Official logic-star-ai/swt-bench Docker evaluation wrapper using Princeton NLP's
-official prebuilt `swebench/sweb.eval.x86_64.*:latest` Docker Hub images.
+Official logic-star-ai/swt-bench Docker evaluation wrapper using prebuilt
+`linux/amd64` SWE-bench containers (`ghcr.io/epoch-research/swe-bench.eval.x86_64.*:latest`
+pulled first from Epoch AI's public GHCR mirror to avoid Docker Hub 429 limits,
+with Docker Hub `swebench/sweb.eval.x86_64.*:latest` fallback and local retagging).
 
 Why this wrapper exists:
 - Building legacy 2019-2023 Python repos from scratch under 2026's pip 25+ fails
   on repos lacking PEP 660 `build_editable` hooks (e.g., pylint-dev__pylint-7993).
-- Official prebuilt `swebench/sweb.eval.x86_64.<id>:latest` images already have
+- Prebuilt `swebench/sweb.eval.x86_64.<id>:latest` images already have
   `/opt/miniconda3/envs/testbed` and `/testbed` installed with vintage pip.
 - This script imports unmodified `logic-star-ai/swt-bench` (`src.main`,
   `src.run_evaluation`, `src.grading`, `src.report`) and ONLY overrides image
-  resolution to pull official prebuilt x86_64 images (running natively on x86_64
-  or via Colima/Docker Rosetta on arm64). Zero grading, patch-application,
-  test-execution, or coverage-computation logic is modified.
+  naming, platform (`linux/amd64`, running natively on x86_64 or via Colima/Docker
+  Rosetta emulation on Apple Silicon arm64), and image pulling. Zero grading,
+  patch-application, test-execution, or coverage-computation logic is modified.
 """
 
 from __future__ import annotations

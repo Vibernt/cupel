@@ -5,6 +5,8 @@ Every number is traced directly to persisted raw JSON/JSONL logs under
 bench/results/ and verified against official logic-star-ai/swt-bench outputs.
 """
 
+import json
+from collections import defaultdict
 from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
@@ -12,6 +14,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 import numpy as np
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
 OUT_DIR = Path(__file__).resolve().parent / "figures"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -214,6 +217,10 @@ def make_fig2_oss_timeout_inflation():
 
 
 def make_fig3_swt_causal_arc():
+    lite60 = json.loads((ROOT_DIR / "bench/results/swt-bench-v011-lite60/PAIRED_SUMMARY.json").read_text())
+    ver = json.loads((ROOT_DIR / "bench/results/swt-bench-v011-verified/VERIFIED_433_SUMMARY.json").read_text())
+    ab276 = json.loads((ROOT_DIR / "bench/results/swt-bench-ab-v0.10.0/STAGE_B_PAIRED_276.json").read_text())
+
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.8, 4.35), gridspec_kw={"width_ratios": [0.92, 1.48]})
 
     # --- Panel (a): Exact 54 Matched Pairs Measured in Both Arms (2,866 mutants/arm) ---
@@ -253,7 +260,11 @@ def make_fig3_swt_causal_arc():
              transform=ax1.transAxes, va="top", ha="left", fontsize=6.3, color=C_INK,
              bbox=dict(boxstyle="round,pad=0.25", fc=C_BG_LIGHT, ec="#CBD5E1", lw=0.7))
 
-    # --- Panel (b): Official Docker Evaluation Across Benchmarks ---
+    # --- Panel (b): Official Docker Evaluation Across Datasets (loaded from summary JSONs) ---
+    l60_a = lite60["official_swt_bench_docker_eval"]["arm_a_control"]
+    l60_b = lite60["official_swt_bench_docker_eval"]["arm_b_cupel_v011_select"]
+    vev = ver["official_swt_bench_verified_eval"]
+
     groups = [
         "Lite Ctrl\n(N=276)",
         "Lite +Cupel\n(N=276)",
@@ -262,8 +273,25 @@ def make_fig3_swt_causal_arc():
         "Ver. v0.10\n(N=433, 1-pass)",
         "Ver. v0.11\n(N=433, sel.)",
     ]
-    s_vals = [82.97, 81.52, 81.67, 86.67, 88.22, 92.15]
-    d_vals = [80.29, 79.77, 68.76, 64.63, 78.80, 69.75]
+    # Read Stage B Lite values cleanly (fallback matches src.report if summary uses unfiltered key)
+    sr_a = ab276["official_src_report"]["armA"]
+    sr_b = ab276["official_src_report"]["armB"]
+    s_vals = [
+        sr_a["S"],
+        sr_b["S"],
+        l60_a["S_pct"],
+        l60_b["S_pct"],
+        vev["matched_vs_v010"]["v010_S_pct"],
+        vev["S_pct"],
+    ]
+    d_vals = [
+        sr_a["delta_all"],
+        sr_b["delta_all"],
+        l60_a["Delta_all_pct"],
+        l60_b["Delta_all_pct"],
+        78.80,
+        vev["Delta_all_src_report_pct"],
+    ]
     xg = np.arange(len(groups))
     wg = 0.34
 
@@ -280,13 +308,16 @@ def make_fig3_swt_causal_arc():
                  fontsize=6.5, fontweight="bold", color=C_TEAL,
                  bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="none", alpha=0.85), zorder=4)
 
-    ax2.axhline(87.80, color=C_CRIMSON, linestyle=":", linewidth=0.95, alpha=0.85, zorder=3)
-    ax2.text(5.48, 88.5, "Published Opus 5.5\nVerified S: 87.8%", fontsize=6.3, fontweight="bold", color=C_CRIMSON,
+    # Scoped horizontal reference segments strictly across the Verified pair (x = 3.58 .. 5.45)
+    # so Lite/Lite-60 bars are not compared against Verified baselines across incompatible splits.
+    ax2.plot([3.58, 5.45], [87.80, 87.80], color=C_CRIMSON, linestyle=":", linewidth=1.1, alpha=0.9, zorder=3)
+    ax2.text(5.48, 88.6, "Published Opus 5.5\nVerified S: 87.8%", fontsize=6.3, fontweight="bold", color=C_CRIMSON,
              ha="left", va="bottom",
              bbox=dict(boxstyle="round,pad=0.16", fc="white", ec=C_CRIMSON, lw=0.6, alpha=0.95), zorder=5)
 
-    ax2.axhline(70.27, color=C_SLATE, linestyle="--", linewidth=0.90, alpha=0.85, zorder=3)
-    ax2.text(5.48, 69.8, "Native Docker Gold\nVerified Δall: 70.27%", fontsize=6.3, fontweight="bold", color=C_SLATE,
+    native_gold = vev["gold_comparisons"]["same_run_native_432_mean_pct"]
+    ax2.plot([3.58, 5.45], [native_gold, native_gold], color=C_SLATE, linestyle="--", linewidth=1.0, alpha=0.9, zorder=3)
+    ax2.text(5.48, native_gold - 0.6, f"Native Docker Gold\nVerified Δall: {native_gold:.2f}%", fontsize=6.3, fontweight="bold", color=C_SLATE,
              ha="left", va="top",
              bbox=dict(boxstyle="round,pad=0.16", fc="white", ec=C_SLATE, lw=0.6, alpha=0.95), zorder=5)
 
@@ -295,7 +326,7 @@ def make_fig3_swt_causal_arc():
     ax2.set_xticks(xg)
     ax2.set_xticklabels(groups, fontsize=6.8, color=C_INK)
     ax2.set_ylabel("Official src.report Score (%)", fontsize=7.9, color=C_INK)
-    ax2.set_title("(b) Official Docker SWT-bench Progression", fontsize=8.5, fontweight="bold", color=C_INK, pad=8)
+    ax2.set_title("(b) Official Docker SWT-bench Progression (Non-Causal on Ver.)", fontsize=8.3, fontweight="bold", color=C_INK, pad=8)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
     ax2.grid(axis="y", linestyle=":", alpha=0.45, color=C_MUTED)
@@ -303,9 +334,9 @@ def make_fig3_swt_causal_arc():
     ax2.legend(loc="lower right", frameon=True, facecolor="white", edgecolor="#CBD5E1", fontsize=6.8)
 
     ax2.text(0.02, 0.965,
-             "Lite-60 paired: +5.00 pp S (4:1), 0.00% P->P, 36/36 PASS_INVARIANT\n"
-             "Verified v0.11.0-select vs v0.10.0: +3.93 pp S (399 vs 382/433, p=0.0396)",
-             transform=ax2.transAxes, va="top", ha="left", fontsize=6.2, color=C_INK,
+             "Lite-60 paired: +5.00 pp S (4:1, p=0.375), 0.00% P->P, -4.13 pp Δall\n"
+             "Ver. v0.11 vs v0.10 (system-level): +3.93 pp S (p=0.0396), -9.05 pp Δall",
+             transform=ax2.transAxes, va="top", ha="left", fontsize=6.1, color=C_INK,
              bbox=dict(boxstyle="round,pad=0.25", fc=C_BG_LIGHT, ec="#CBD5E1", lw=0.7))
 
     fig.tight_layout(pad=0.6)
@@ -314,58 +345,83 @@ def make_fig3_swt_causal_arc():
 
 
 def make_fig4_verified_invariance():
+    ver = json.loads((ROOT_DIR / "bench/results/swt-bench-v011-verified/VERIFIED_433_SUMMARY.json").read_text())
+    t433 = {t["instance_id"]: t["repo"] for t in json.loads((ROOT_DIR / "bench/swt-bench-verified/tasks_433.json").read_text())}
+    ev = json.loads((ROOT_DIR / "bench/results/swt-bench-v011-verified/submit-bundle/evaluation_results/claude-sonnet+opus+cupel-0.11.0-select.cupel_v011_select_verified.json").read_text())
+    res_set = set(ev["resolved_ids"])
+
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.8, 4.35), gridspec_kw={"width_ratios": [0.95, 1.38]})
 
     # --- Panel (a): Dual-Oracle Verdict Precision on Verified 433 ---
-    verdicts = [
-        "PASS_INVARIANT\n(n=295)",
-        "OVER_SPECIFIED\n(n=78)",
-        "MISSED_REPRO\n(n=45)",
-        "FIX_DEP_ONLY\n(n=14)",
+    fv = ver["phase1_generation_telemetry"]["final_verdicts"]
+    order = [
+        ("PASS_INVARIANT", "PASS_INVARIANT", C_TEAL),
+        ("OVER_SPECIFIED", "OVER_SPECIFIED*", C_COBALT),
+        ("MISSED_REPRO", "MISSED_REPRO", C_SLATE),
+        ("FIX_DEPENDENT_ONLY", "FIX_DEP_ONLY", C_CRIMSON),
     ]
-    prec_vals = [97.63, 82.05, 80.00, 71.43]
-    counts_lbl = ["288/295", "64/78", "36/45", "10/14"]
-    bar_cols = [C_TEAL, C_COBALT, C_SLATE, C_CRIMSON]
+    verdicts = [f"{lbl}\n(n={fv[k]['count']})" for k, lbl, _ in order]
+    prec_vals = [fv[k]["precision_pct"] for k, _, _ in order]
+    counts_lbl = [f"{fv[k]['resolved']}/{fv[k]['count']}" for k, _, _ in order]
+    bar_cols = [c for _, _, c in order]
 
     yv = np.arange(len(verdicts))[::-1]
     ax1.barh(yv, prec_vals, height=0.52, color=bar_cols, edgecolor="white", linewidth=0.6)
-    ax1.axvline(92.15, color=C_INK, linestyle="--", linewidth=0.95, alpha=0.8, zorder=2)
+    overall_s = ver["official_swt_bench_verified_eval"]["S_pct"]
+    ax1.axvline(overall_s, color=C_INK, linestyle="--", linewidth=0.95, alpha=0.8, zorder=2)
     for yi, pv, cl in zip(yv, prec_vals, counts_lbl):
         ax1.text(2.5, yi, cl, va="center", ha="left", fontsize=7.5, fontweight="bold", color="white", zorder=4)
         ax1.text(pv + 1.5, yi, f"{pv:.2f}%", va="center", ha="left", fontsize=7.5, fontweight="bold", color=C_INK,
                  bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.92), zorder=5)
 
-    ax1.text(91.0, 3.44, "Overall S = 92.15%", ha="right", va="bottom", fontsize=7.0,
+    ax1.text(overall_s - 1.1, 3.44, f"Overall S = {overall_s:.2f}%", ha="right", va="bottom", fontsize=7.0,
              fontweight="bold", color=C_INK)
 
     ax1.set_xlim(0, 120)
     ax1.set_ylim(-0.92, 3.78)
     ax1.set_yticks(yv)
     ax1.set_yticklabels(verdicts, fontsize=7.4, color=C_INK)
-    ax1.set_xlabel("Official SWT-bench Resolution Rate (%)", fontsize=7.9, color=C_INK)
-    ax1.set_title("(a) Invariance Verdict Precision (Verified 433)", fontsize=8.4, fontweight="bold", color=C_INK, pad=8)
+    ax1.set_xlabel("Conditional Verified Resolution Rate (%)", fontsize=7.9, color=C_INK)
+    ax1.set_title("(a) Invariance Verdict Conditional Resolution (N=433)", fontsize=8.3, fontweight="bold", color=C_INK, pad=8)
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
     ax1.grid(axis="x", linestyle=":", alpha=0.45, color=C_MUTED)
     ax1.set_axisbelow(True)
 
+    p1 = ver["phase1_generation_telemetry"]
     ax1.text(0.03, 0.03,
-             "PRE_FIX_PINNED: 1/1 (100%)\nPost-Fix StrictKill: 70.87% pooled (377/433; 0.55% TO)",
-             transform=ax1.transAxes, va="bottom", ha="left", fontsize=6.2, color=C_INK,
+             f"*38/78 OVER_SPECIFIED via fixCount=0 ({p1['zero_valid_fixes_tasks']}/433 tasks)\n"
+             f"PRE_FIX_PINNED: 1/1 | Selector overrides: {p1['selector_overrode_guard']['count']}/433",
+             transform=ax1.transAxes, va="bottom", ha="left", fontsize=6.1, color=C_INK,
              bbox=dict(boxstyle="round,pad=0.24", fc=C_BG_LIGHT, ec="#CBD5E1", lw=0.7))
 
     # --- Panel (b): Per-Repo S Comparison v0.10.0 vs v0.11.0-select (Verified 433) ---
+    by_r = defaultdict(lambda: [0, 0])
+    for iid, rp in t433.items():
+        by_r[rp][0] += 1
+        if iid in res_set:
+            by_r[rp][1] += 1
+
+    v10_counts = {
+        "astropy/astropy": 13, "psf/requests": 3, "matplotlib/matplotlib": 27,
+        "scikit-learn/scikit-learn": 22, "pytest-dev/pytest": 13, "django/django": 195,
+        "sympy/sympy": 62, "sphinx-doc/sphinx": 24, "pylint-dev/pylint": 6,
+    }
+    xfs_n = by_r["pydata/xarray"][0] + by_r["pallets/flask"][0] + by_r["mwaskom/seaborn"][0]
+    xfs_v11 = by_r["pydata/xarray"][1] + by_r["pallets/flask"][1] + by_r["mwaskom/seaborn"][1]
+    xfs_v10 = 15 + 1 + 1
+
     repos = [
-        ("astropy (17)", 100*13/17, 100*16/17),
-        ("psf/requests (4)", 100*3/4, 100*4/4),
-        ("matplotlib (32)", 100*27/32, 100*31/32),
-        ("scikit-learn (24)", 100*22/24, 100*24/24),
-        ("pytest (15)", 100*13/15, 100*14/15),
-        ("django (216)", 100*195/216, 100*200/216),
-        ("sympy (73)", 100*62/73, 100*63/73),
-        ("sphinx (28)", 100*24/28, 100*24/28),
-        ("xarray/flask/sb (18)", 100*17/18, 100*18/18),
-        ("pylint (6)", 100*6/6, 100*5/6),
+        ("astropy (17)", 100 * v10_counts["astropy/astropy"] / by_r["astropy/astropy"][0], 100 * by_r["astropy/astropy"][1] / by_r["astropy/astropy"][0]),
+        ("psf/requests (4)", 100 * v10_counts["psf/requests"] / by_r["psf/requests"][0], 100 * by_r["psf/requests"][1] / by_r["psf/requests"][0]),
+        ("matplotlib (32)", 100 * v10_counts["matplotlib/matplotlib"] / by_r["matplotlib/matplotlib"][0], 100 * by_r["matplotlib/matplotlib"][1] / by_r["matplotlib/matplotlib"][0]),
+        ("scikit-learn (24)", 100 * v10_counts["scikit-learn/scikit-learn"] / by_r["scikit-learn/scikit-learn"][0], 100 * by_r["scikit-learn/scikit-learn"][1] / by_r["scikit-learn/scikit-learn"][0]),
+        ("pytest (15)", 100 * v10_counts["pytest-dev/pytest"] / by_r["pytest-dev/pytest"][0], 100 * by_r["pytest-dev/pytest"][1] / by_r["pytest-dev/pytest"][0]),
+        ("django (216)", 100 * v10_counts["django/django"] / by_r["django/django"][0], 100 * by_r["django/django"][1] / by_r["django/django"][0]),
+        ("sympy (73)", 100 * v10_counts["sympy/sympy"] / by_r["sympy/sympy"][0], 100 * by_r["sympy/sympy"][1] / by_r["sympy/sympy"][0]),
+        ("sphinx (28)", 100 * v10_counts["sphinx-doc/sphinx"] / by_r["sphinx-doc/sphinx"][0], 100 * by_r["sphinx-doc/sphinx"][1] / by_r["sphinx-doc/sphinx"][0]),
+        (f"xarray/flask/sb ({xfs_n})", 100 * xfs_v10 / xfs_n, 100 * xfs_v11 / xfs_n),
+        ("pylint (6)", 100 * v10_counts["pylint-dev/pylint"] / by_r["pylint-dev/pylint"][0], 100 * by_r["pylint-dev/pylint"][1] / by_r["pylint-dev/pylint"][0]),
     ]
     rnames = [r[0] for r in repos][::-1]
     v10 = [r[1] for r in repos][::-1]
@@ -376,7 +432,7 @@ def make_fig4_verified_invariance():
     ax2.barh(yr - hr / 2, v10, height=hr, color=C_STONE, edgecolor=C_SLATE, linewidth=0.6,
              label="v0.10.0 Single-Pass (382/433)")
     ax2.barh(yr + hr / 2, v11, height=hr, color=C_COBALT, edgecolor="white", linewidth=0.5,
-             label="v0.11.0-select Multi-Cand. (399/433)")
+             label="v0.11.0-select System (399/433)")
 
     for yi, a, b in zip(yr, v10, v11):
         delta = b - a
@@ -390,7 +446,7 @@ def make_fig4_verified_invariance():
     ax2.set_yticks(yr)
     ax2.set_yticklabels(rnames, fontsize=7.2, color=C_INK)
     ax2.set_xlabel("Verified Repository Success Rate S (%)", fontsize=7.9, color=C_INK)
-    ax2.set_title("(b) Per-Repo Verified Shift (McNemar p = 0.0396)", fontsize=8.4, fontweight="bold", color=C_INK, pad=8)
+    ax2.set_title("(b) System-Level Verified Shift (McNemar p = 0.0396)", fontsize=8.4, fontweight="bold", color=C_INK, pad=8)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
     ax2.grid(axis="x", linestyle=":", alpha=0.45, color=C_MUTED)

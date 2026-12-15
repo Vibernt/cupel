@@ -86,7 +86,7 @@ All **7 language runtimes** ship at **Core** support (0 Preview, 0 Experimental)
   <div class="card">
     <small class="card-kicker">Dual-oracle invariance (v0.11.0)</small>
     <strong>Catch over-specified AI tests offline</strong>
-    <span><code>cupel guard --invariance</code> &amp; MCP <code>cupel_guard_invariance</code> classify candidate tests across base and plausible fixes with 0 LLM calls—reaching <code>36/36 (100%)</code> <code>PASS_INVARIANT</code> precision (<code>+5.00 pp</code> <code>S</code>) on <code>Lite-60</code> and <code>92.15%</code> (<code>399/433</code>, <code>97.63%</code> <code>PASS_INVARIANT</code>, <code>70.87%</code> <code>Post-Fix StrictKill</code>) on <code>SWT-bench Verified</code>.</span>
+    <span><code>cupel guard --invariance</code> &amp; MCP <code>cupel_guard_invariance</code> run deterministically with 0 LLM calls. Inside a cross-model Sonnet/Opus generate-and-select harness (<code>28.8</code> mean turns, <code>$206.50</code> list equiv, <code>155.7</code> agent-hours), <code>PASS_INVARIANT</code> reached <code>36/36 (100%)</code> on <code>Lite-60</code> and <code>288/295 (97.63%)</code> within a self-evaluated <code>92.15% (399/433)</code> <code>SWT-bench Verified</code> run (<code>-9.05 pp</code> <code>Δall</code> trade-off).</span>
   </div>
   <div class="card">
     <small class="card-kicker">Pure engine &amp; compact agent output</small>

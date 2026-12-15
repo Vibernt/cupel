@@ -1,0 +1,139 @@
+{
+  "experiment": "cupel-v011-select-lite60-paired-validation",
+  "date_utc": "2026-12-13",
+  "repo": "/Users/vid/vibernt/cupel",
+  "branch": "feat/v0.11-guard",
+  "git_head_arm_a": "e258e05",
+  "git_head_arm_b": "ce1be9b",
+  "oracle_script": "bench/swt-bench-v011/cupel_stdlib_oracle.py",
+  "swt_bench_commit": "be12d4c8e7a5315a6bd60b0cad72736e96a4af3e",
+  "dataset": "bench/swt-bench-v011/tasks_lite60.json (n=60 proportional stratified across all 12 SWT-bench Lite repos)",
+  "environment": {
+    "colima_cpus": 4,
+    "colima_mem_bytes": 8307167232,
+    "phase1_workers": 2,
+    "phase2_workers": 4,
+    "network_mode": "none",
+    "disallowed_tools": ["WebFetch", "WebSearch"],
+    "orphan_containers_after": 0
+  },
+  "official_swt_bench_docker_eval": {
+    "arm_a_control": {
+      "model": "claude-opus-5.5 (bare, --max-turns 18, swt-test only)",
+      "n": 60,
+      "errors": 0,
+      "W_pct": 100.0,
+      "S_pct": 81.67,
+      "resolved": 49,
+      "F_to_X_pct": 98.33,
+      "F_to_P_pct": 81.67,
+      "P_to_P_pct": 3.33,
+      "Delta_all_pct": 68.76,
+      "Delta_S_pct": 75.24,
+      "Delta_notS_pct": 40.5,
+      "mean_wall_sec": 43.9,
+      "mean_turns": 5.4,
+      "list_price_usd_equiv": 8.71
+    },
+    "arm_b_cupel_v011_select": {
+      "model": "Sonnet 5.5 (k=4) + Hard F-Only Gate + Cross-Model (Opus+Sonnet) Plausible Fixes + Cupel bug-line oracle + Opus 5.5 1-turn Selector",
+      "n": 60,
+      "errors": 0,
+      "W_pct": 100.0,
+      "S_pct": 86.67,
+      "resolved": 52,
+      "F_to_X_pct": 98.33,
+      "F_to_P_pct": 86.67,
+      "P_to_P_pct": 0.0,
+      "Delta_all_pct": 64.63,
+      "Delta_S_pct": 68.95,
+      "Delta_notS_pct": 37.04,
+      "mean_wall_sec": 345.2,
+      "mean_turns": 34.4,
+      "list_price_usd_equiv": 28.21,
+      "stage_telemetry": {
+        "pass_invariant_precision": "36/36 (100.0%)",
+        "fix_dependent_only_resolved": "0/2 (0.0%)",
+        "over_specified_resolved": "9/14 (64.3%)",
+        "missed_repro_resolved": "7/8 (87.5%)",
+        "bug_line_oracle_measured": "49/60",
+        "selector_overrode_guard": "14/60 (resolved 12/14)",
+        "stage1_ast_stripped_passing_tests": 15
+      }
+    },
+    "paired_mcnemar": {
+      "n": 60,
+      "delta_S_pp": 5.0,
+      "delta_C_all_pp": -4.13,
+      "both": 48,
+      "cupel_only": 4,
+      "ctrl_only": 1,
+      "neither": 7,
+      "exact_two_sided_p": 0.375,
+      "cupel_only_ids": [
+        "django__django-12470",
+        "django__django-12747",
+        "psf__requests-3362",
+        "sympy__sympy-20322"
+      ],
+      "ctrl_only_ids": ["pallets__flask-5063"],
+      "neither_ids": [
+        "django__django-14667",
+        "django__django-15252",
+        "matplotlib__matplotlib-22711",
+        "pydata__xarray-4493",
+        "sympy__sympy-12171",
+        "sympy__sympy-12236",
+        "sympy__sympy-13437"
+      ]
+    },
+    "per_repo": {
+      "astropy/astropy": {"ctrl": "1/1", "cupel": "1/1", "delta_pp": 0.0},
+      "django/django": {"ctrl": "20/24", "cupel": "22/24", "delta_pp": 8.33},
+      "matplotlib/matplotlib": {"ctrl": "4/5", "cupel": "4/5", "delta_pp": 0.0},
+      "mwaskom/seaborn": {"ctrl": "1/1", "cupel": "1/1", "delta_pp": 0.0},
+      "pallets/flask": {"ctrl": "1/1", "cupel": "0/1", "delta_pp": -100.0},
+      "psf/requests": {"ctrl": "0/1", "cupel": "1/1", "delta_pp": 100.0},
+      "pydata/xarray": {"ctrl": "0/1", "cupel": "0/1", "delta_pp": 0.0},
+      "pylint-dev/pylint": {"ctrl": "1/1", "cupel": "1/1", "delta_pp": 0.0},
+      "pytest-dev/pytest": {"ctrl": "2/2", "cupel": "2/2", "delta_pp": 0.0},
+      "scikit-learn/scikit-learn": {"ctrl": "5/5", "cupel": "5/5", "delta_pp": 0.0},
+      "sphinx-doc/sphinx": {"ctrl": "2/2", "cupel": "2/2", "delta_pp": 0.0},
+      "sympy/sympy": {"ctrl": "12/16", "cupel": "13/16", "delta_pp": 6.25}
+    }
+  },
+  "postfix_strictkill_3rd_metric": {
+    "arm_a_control": {
+      "measured": "53/60",
+      "K": 433,
+      "T": 1,
+      "S": 162,
+      "evaluated": 596,
+      "pooled_strict_kill_pct": 72.65,
+      "macro_strict_kill_pct": 72.34,
+      "timeout_rate_pct": 0.17,
+      "mean_src_coverage_pct": 87.16
+    },
+    "arm_b_cupel_v011_select": {
+      "measured": "57/60",
+      "K": 459,
+      "T": 1,
+      "S": 176,
+      "evaluated": 636,
+      "pooled_strict_kill_pct": 72.17,
+      "macro_strict_kill_pct": 72.66,
+      "timeout_rate_pct": 0.16,
+      "mean_src_coverage_pct": 84.12
+    },
+    "matched_pairs": {
+      "n": 52,
+      "ctrl_pooled_pct": 72.97,
+      "cupel_pooled_pct": 72.21,
+      "ctrl_macro_pct": 73.25,
+      "cupel_macro_pct": 72.56,
+      "wins_cupel": 8,
+      "wins_ctrl": 5,
+      "ties": 39
+    }
+  }
+}

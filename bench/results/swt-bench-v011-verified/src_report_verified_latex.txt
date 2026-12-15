@@ -1,0 +1,13 @@
+\begin{tabular}{ll}
+\hline
+ Method                & cupel\_v011\_select\_verified \\
+ \{\$\textbackslash{}mathcal\{W\}\$\}       & 100.0                      \\
+ \{\$\textbackslash{}suc\$\}              & 92.14780600461894          \\
+ \{\textbackslash{}ftx\}                & 97.92147806004618          \\
+ \{\textbackslash{}ftp\}                & 93.0715935334873           \\
+ \{\textbackslash{}ptp\}                & 2.0785219399538106         \\
+ \{\$\textbackslash{}dc\^{}\{\textbackslash{}text\{all\}\}\$ \} & 69.75130458867336          \\
+ \{\$\textbackslash{}dc\^{}\{\textbackslash{}suc\}\$\}        & 71.49516559934747          \\
+ \{\$\textbackslash{}dc\^{}\{\textbackslash{}neg\textbackslash{}suc\}\$\}    & 47.3061257738677           \\
+\hline
+\end{tabular}
