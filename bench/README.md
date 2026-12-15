@@ -91,3 +91,43 @@ node bench/swt-bench-ab/prepare.mjs
 # 2. Run paired A/B for any tier (haiku | sonnet | opus)
 node bench/swt-bench-ab/run.mjs --model=haiku --limit=30 --release-tag=v0.10.0
 ```
+
+---
+
+## 4. Paired Stratified `SWT-bench Lite-60` (`v0.11.0-select`, `bench/swt-bench-v011/`)
+
+Validates deterministic dual-oracle invariance (`cupel guard --invariance` in `packages/cupel/src/engine/dual-oracle.mjs`) on a deterministic `60`-task proportional slice across all `12` `SWT-bench Lite` repositories (`tasks_lite60.json`, unmodified `logic-star-ai/swt-bench` `be12d4c8` Docker evaluation, `$0.00` direct OAuth cash spend):
+
+| Arm (`N = 60`, `0` errors) | `W` | `S` (Resolved) | `F->P` | `P->P` | `Δᵃˡˡ` | `Post-Fix StrictKill` (Pooled / Macro) | Mean Turns / List USD Equiv |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Arm A (`control`, bare `Opus 5.5`)** | `100.00%` | `81.67%` (`49/60`) | `81.67%` | `3.33%` | **`68.76%`** | `72.65%` / `72.34%` (`53/60`) | `5.4` turns / `$8.71` |
+| **Arm B (`cupel-v011-select`)** | `100.00%` | **`86.67%` (`52/60`, `+5.00 pp`)** | **`86.67%`** | **`0.00%`** | `64.63%` | `72.17%` / **`72.66%`** (`57/60`) | `34.4` turns / `$28.21` |
+
+- **Exact McNemar (`n = 60`):** `both = 48`, `cupel_only = 4`, `ctrl_only = 1`, `neither = 7` (`p = 0.3750`); cross-model `PASS_INVARIANT` resolution precision **`36/36 (100.0%)`**.
+- **Trade-off diagnosis & fix (`4820695`):** `Δᵃˡˡ` trailed `-4.13 pp` because all 4 Stage 1 prompts requested minimal single functions; commit `4820695` split prompts (2 minimal + 2 branch-covering), added `focusCoveragePct` tie-breaking in `dual-oracle.mjs`, and added a conditional `Opus 5.5` fallback when `0/4` Sonnet candidates reach `PASS_INVARIANT`. Full receipt: [`bench/results/swt-bench-v011-lite60/PAIRED_VALIDATION_RECEIPT.md`](results/swt-bench-v011-lite60/PAIRED_VALIDATION_RECEIPT.md).
+
+---
+
+## 5. Container-Native `SWT-bench Verified` (`N = 433`): Single-Pass `v0.10.0` vs Cross-Model `v0.11.0-select`
+
+Both Verified runs executed inside official prebuilt `swebench/sweb.eval.x86_64.*:latest` containers (`tasks_433.json`) and were graded with unmodified `logic-star-ai/swt-bench` (`be12d4c8`) against ETH SRI's `validate-verified-gold-1` baseline (`--network none`, `--disallowedTools WebFetch,WebSearch`, `3,178` saved `stream-json` transcripts with `0` leaks on `v0.11.0-select`). Neither run has an in-session bare control arm on Verified, so external leaderboard comparisons are observational:
+
+| Method (`N = 433` Verified) | Mode | `W` | `S` (Resolved) | `F->P` | `P->P` | `Δᵃˡˡ` (`src.report` / native) | `Post-Fix StrictKill` / Cost |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **`v0.11.0-select` (`Sonnet+Opus+Cupel`)** | Multi-cand. (`k=4` + AST `F`-gate + cond. `Opus`) | `100.00%` | **`92.15%` (`399/433`)** | `93.07%` | **`2.08%`** | `69.75%` (`69.43%` 432-mean) | **`70.87%`** (`377/433`, `0.55%` TO) · `28.82` turns / `$206.50` equiv |
+| **`v0.10.0` (`Opus 5.5 + Cupel`)** | Single-pass `Opus 5.5` + `cupel-stdlib-oracle` | `100.00%` | `88.22%` (`382/433`) | **`95.61%`** | `70.67%` | **`78.80%`** (`338.82/430`) | `6.71` turns / `$89.67` equiv |
+| Bugstack (`swtbench.com`) | External leaderboard entry | — | `91.5%` | — | — | `72.2%` | — |
+| Bare Opus 5.5 (`swtbench.com`) | External single-pass baseline | — | `87.8%` | — | — | `70.0%` | — |
+| DPIAgent GPT-5 (`swtbench.com`) | External leaderboard entry | — | `87.5%` | — | — | `71.6%` | — |
+| Human Gold (`Verified`) | Native Gold (`432`) / `delta_gold` (`430`) / README | `99.54%` | `99.08%` | `99.54%` | `14.09%` | `70.27%` / `70.76%` / `69.12%` | `validate-verified-gold-1` stale `pred` `65.29%` |
+
+- **Matched McNemar (`v0.11.0-select` vs `v0.10.0`):** **`+3.93 pp`** (`360` both, `39` `v0.11`-only, `22` `v0.10`-only, `12` neither, exact two-sided **`p = 0.039617`**).
+- **Verdict precision (`Verified 433`):** `PASS_INVARIANT` `288/295` (**`97.63%`**), `OVER_SPECIFIED` `64/78` (`82.05%`), `MISSED_REPRO` `36/45` (`80.0%`), `FIX_DEPENDENT_ONLY` `10/14` (`71.43%`), `PRE_FIX_PINNED` `1/1`. Conditional `Opus 5.5` fallback ran on `164/433` tasks (`136/164 = 82.93%`).
+- **3rd Signature Metric — `Post-Fix StrictKill`:** Measured `377/433` (`87.1%`) on file-level `src_files[0]` under `test_files[0]` (`K = 3,083`, `T = 24`, `S = 1,243`, `Eval = 4,350`, **Pooled `70.87%`**, **Macro `70.01%`**, `0.55%` timeout rate, `85.08%` mean source coverage; `56` unmeasured = `22` `base_passed == 0`, `9` `covered_lines == 0`, `2` `no_mutable_ast_lines`, `23` `baseline_60s_timeout`).
+- **Disclosures & Reproduction:** All `3` Phase 1 `matplotlib` re-runs (`edce863`, oracle SHA `a314732fdfc369e1f6c1eb3853b98c909c2d7c2b6ab01b368c8c71059557f5b3`), the single `django__django-13417` Phase 2 container recovery, the `-2` `psf/requests` upstream `validate-verified-gold-1` denominator offset (`+0.33 pp` on `Δᵃˡˡ`), and `SHA256SUMS.txt` digests are documented in [`VERIFIED_433_RECEIPT.md`](results/swt-bench-v011-verified/VERIFIED_433_RECEIPT.md) and [`submit-bundle/README.md`](results/swt-bench-v011-verified/submit-bundle/README.md).
+
+```sh
+# Reproduce cross-model generate-and-select + dual-oracle invariance on Lite-60 or Verified:
+node bench/swt-bench-v011/run_v011_select.mjs --help
+python3 bench/swt-bench-v011/eval_postfix_strictkill.py --help
+```

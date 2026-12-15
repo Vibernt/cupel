@@ -134,7 +134,7 @@ Copy-pasteable inline MCP call example:
 }
 ```
 
-On our stratified 60-task `SWT-bench Lite` paired validation across all 12 repositories, cross-model `PASS_INVARIANT` achieved **36/36 (`100.0%`)** resolution precision, raised official `S` by **`+5.00 pp`** (`86.67%` vs `81.67%` bare Opus 5.5), and eliminated `P->P` regressions (`0.00%`).
+On our stratified 60-task `SWT-bench Lite` paired validation across all 12 repositories, cross-model `PASS_INVARIANT` achieved **36/36 (`100.0%`)** resolution precision, raised official `S` by **`+5.00 pp`** (`86.67%` vs `81.67%` bare Opus 5.5), and eliminated `P->P` regressions (`0.00%`). Across all `433` container-native `SWT-bench Verified` tasks (`v0.11.0-select`), cross-model `PASS_INVARIANT` held **288/295 (`97.63%`)** precision, reaching **`92.15%` (`399/433`)** official resolution (`+3.93 pp` over single-pass `v0.10.0`, McNemar `p = 0.0396`), `2.08%` `P->P`, and **`70.87%`** pooled `Post-Fix StrictKill` across `377/433` measured gold-fixed tasks.
 
 ## Replaying pages of a large report
 

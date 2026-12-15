@@ -214,10 +214,10 @@ def make_fig2_oss_timeout_inflation():
 
 
 def make_fig3_swt_causal_arc():
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.4, 4.15), gridspec_kw={"width_ratios": [1.02, 1.32]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.8, 4.35), gridspec_kw={"width_ratios": [0.92, 1.48]})
 
     # --- Panel (a): Exact 54 Matched Pairs Measured in Both Arms (2,866 mutants/arm) ---
-    tiers = ["Haiku 5.5\n(18 pairs)", "Sonnet 5.5\n(15 pairs)", "Opus 5.5\n(21 pairs)", "All Matched\n(54 pairs)"]
+    tiers = ["Haiku 5.5\n(18 pairs)", "Sonnet 5.5\n(15 pairs)", "Opus 5.5\n(21 pairs)", "Matched\n(54 pairs)"]
     ctrl_sk = [52.74, 54.58, 65.88, 58.48]
     cupel_sk = [61.50, 54.58, 65.79, 61.34]
     x = np.arange(len(tiers))
@@ -229,78 +229,83 @@ def make_fig3_swt_causal_arc():
             hatch="///", label="+Cupel (--agent)")
 
     for i, (c, t) in enumerate(zip(ctrl_sk, cupel_sk)):
-        ax1.text(x[i] - w / 2, c + 1.2, f"{c:.1f}%", ha="center", va="bottom", fontsize=7.0, color=C_SLATE)
-        ax1.text(x[i] + w / 2, t + 1.2, f"{t:.1f}%", ha="center", va="bottom", fontsize=7.1,
+        ax1.text(x[i] - w / 2, c + 1.2, f"{c:.1f}%", ha="center", va="bottom", fontsize=6.8, color=C_SLATE)
+        ax1.text(x[i] + w / 2, t + 1.2, f"{t:.1f}%", ha="center", va="bottom", fontsize=6.9,
                  fontweight="bold", color=C_COBALT)
         delta = t - c
         d_col = C_TEAL if delta > 0.05 else (C_CRIMSON if delta < -0.05 else C_SLATE)
         ax1.text(x[i], max(c, t) + 6.4, f"{delta:+.2f} pp", ha="center", va="bottom",
-                 fontsize=6.9, fontweight="bold", color=d_col)
+                 fontsize=6.8, fontweight="bold", color=d_col)
 
     ax1.set_ylim(0, 92)
     ax1.set_xticks(x)
-    ax1.set_xticklabels(tiers, fontsize=7.6, color=C_INK)
-    ax1.set_ylabel("Matched StrictKill = K/(K+T+S+NC) (%)", fontsize=8.0, color=C_INK)
-    ax1.set_title("(a) 3-Tier Matched Pairs (54 pairs, 2,866 mut.)", fontsize=8.6, fontweight="bold", color=C_INK, pad=8)
+    ax1.set_xticklabels(tiers, fontsize=7.4, color=C_INK)
+    ax1.set_ylabel("Matched StrictKill = K/(K+T+S+NC) (%)", fontsize=7.9, color=C_INK)
+    ax1.set_title("(a) 3-Tier Matched Pairs (54 pairs, 2,866 mut.)", fontsize=8.5, fontweight="bold", color=C_INK, pad=8)
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
     ax1.grid(axis="y", linestyle=":", alpha=0.45, color=C_MUTED)
     ax1.set_axisbelow(True)
-    ax1.legend(loc="lower right", frameon=True, facecolor="white", edgecolor="#CBD5E1", fontsize=6.9)
+    ax1.legend(loc="lower right", frameon=True, facecolor="white", edgecolor="#CBD5E1", fontsize=6.8)
 
     ax1.text(0.03, 0.96,
-             "Matched 54: +2.86 pp StrictKill (+1.81 pp CovKill; ~65% via cov.)\nBoth-F2P sign test: 11-1-39 (p = 0.00635)",
-             transform=ax1.transAxes, va="top", ha="left", fontsize=6.4, color=C_INK,
+             "Matched 54: +2.86 pp StrictKill (+1.81 pp CovKill)\nBoth-F2P sign test: 11-1-39 (p = 0.00635)",
+             transform=ax1.transAxes, va="top", ha="left", fontsize=6.3, color=C_INK,
              bbox=dict(boxstyle="round,pad=0.25", fc=C_BG_LIGHT, ec="#CBD5E1", lw=0.7))
 
-    # --- Panel (b): Official Docker Evaluation ---
+    # --- Panel (b): Official Docker Evaluation Across Benchmarks ---
     groups = [
-        "Lite Control\n(N=276, host)",
-        "Lite +Cupel\n(N=276, >=37% ok)",
-        "Verified +Cupel*\n(N=433, 93.1% mut)",
+        "Lite Ctrl\n(N=276)",
+        "Lite +Cupel\n(N=276)",
+        "Lite-60 Ctrl\n(N=60)",
+        "Lite-60 v0.11\n(N=60, sel.)",
+        "Ver. v0.10\n(N=433, 1-pass)",
+        "Ver. v0.11\n(N=433, sel.)",
     ]
-    s_vals = [82.97, 81.52, 88.22]
-    d_vals = [80.29, 79.77, 78.80]
+    s_vals = [82.97, 81.52, 81.67, 86.67, 88.22, 92.15]
+    d_vals = [80.29, 79.77, 68.76, 64.63, 78.80, 69.75]
     xg = np.arange(len(groups))
-    wg = 0.30
+    wg = 0.34
 
     ax2.bar(xg - wg / 2, s_vals, width=wg, color=C_COBALT, edgecolor="white", linewidth=0.6,
             label="Official Success Rate (S)")
     ax2.bar(xg + wg / 2, d_vals, width=wg, color=C_TEAL, edgecolor="white", linewidth=0.6,
-            hatch="\\\\\\", label="Coverage Delta (Δall)")
+            hatch="\\\\\\", label="Coverage Delta (src.report Δall)")
 
     for i, (sv, dv) in enumerate(zip(s_vals, d_vals)):
-        ax2.text(xg[i] - wg / 2, sv + 1.3, f"{sv:.2f}%", ha="center", va="bottom",
-                 fontsize=7.3, fontweight="bold", color=C_COBALT)
-        ax2.text(xg[i] + wg / 2, dv + 1.3, f"{dv:.2f}%", ha="center", va="bottom",
-                 fontsize=7.3, fontweight="bold", color=C_TEAL)
+        ax2.text(xg[i] - wg / 2, sv + 1.4, f"{sv:.1f}%", ha="center", va="bottom",
+                 fontsize=6.5, fontweight="bold", color=C_COBALT,
+                 bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="none", alpha=0.85), zorder=4)
+        ax2.text(xg[i] + wg / 2, dv + 1.4, f"{dv:.1f}%", ha="center", va="bottom",
+                 fontsize=6.5, fontweight="bold", color=C_TEAL,
+                 bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="none", alpha=0.85), zorder=4)
 
-    # Local official Gold coverage deltas
-    ax2.axhline(71.97, color=C_SLATE, linestyle="--", linewidth=0.95, alpha=0.85, zorder=3)
-    ax2.axhline(65.29, color=C_CRIMSON, linestyle=":", linewidth=1.05, alpha=0.9, zorder=3)
+    ax2.axhline(87.80, color=C_CRIMSON, linestyle=":", linewidth=0.95, alpha=0.85, zorder=3)
+    ax2.text(5.48, 88.5, "Published Opus 5.5\nVerified S: 87.8%", fontsize=6.3, fontweight="bold", color=C_CRIMSON,
+             ha="left", va="bottom",
+             bbox=dict(boxstyle="round,pad=0.16", fc="white", ec=C_CRIMSON, lw=0.6, alpha=0.95), zorder=5)
 
-    ax2.text(2.43, 73.2, "Gold Lite Δall\n71.97%", fontsize=6.8, fontweight="bold", color=C_SLATE,
-             ha="left", va="center",
-             bbox=dict(boxstyle="round,pad=0.18", fc="white", ec=C_SLATE, lw=0.6, alpha=0.96), zorder=5)
-    ax2.text(2.43, 62.5, "Gold Verified Δall\n65.29%", fontsize=6.8, fontweight="bold", color=C_CRIMSON,
-             ha="left", va="center",
-             bbox=dict(boxstyle="round,pad=0.18", fc="white", ec=C_CRIMSON, lw=0.6, alpha=0.96), zorder=5)
+    ax2.axhline(70.27, color=C_SLATE, linestyle="--", linewidth=0.90, alpha=0.85, zorder=3)
+    ax2.text(5.48, 69.8, "Native Docker Gold\nVerified Δall: 70.27%", fontsize=6.3, fontweight="bold", color=C_SLATE,
+             ha="left", va="top",
+             bbox=dict(boxstyle="round,pad=0.16", fc="white", ec=C_SLATE, lw=0.6, alpha=0.95), zorder=5)
 
-    ax2.set_xlim(-0.55, 3.18)
-    ax2.set_ylim(0, 110)
+    ax2.set_xlim(-0.55, 6.72)
+    ax2.set_ylim(0, 114)
     ax2.set_xticks(xg)
-    ax2.set_xticklabels(groups, fontsize=7.4, color=C_INK)
-    ax2.set_ylabel("Official src.report Score (%)", fontsize=8.3, color=C_INK)
-    ax2.set_title("(b) Official Docker SWT-bench (Opus 5.5)", fontsize=8.6, fontweight="bold", color=C_INK, pad=8)
+    ax2.set_xticklabels(groups, fontsize=6.8, color=C_INK)
+    ax2.set_ylabel("Official src.report Score (%)", fontsize=7.9, color=C_INK)
+    ax2.set_title("(b) Official Docker SWT-bench Progression", fontsize=8.5, fontweight="bold", color=C_INK, pad=8)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
     ax2.grid(axis="y", linestyle=":", alpha=0.45, color=C_MUTED)
     ax2.set_axisbelow(True)
-    ax2.legend(loc="lower right", frameon=True, facecolor="white", edgecolor="#CBD5E1", fontsize=6.9)
+    ax2.legend(loc="lower right", frameon=True, facecolor="white", edgecolor="#CBD5E1", fontsize=6.8)
 
-    ax2.text(0.03, 0.96,
-             "Lite paired McNemar p = 0.6358 (42.4% traces hit host-env errors)\n*Verified is single-arm (no paired control); W = 100%, 382/433",
-             transform=ax2.transAxes, va="top", ha="left", fontsize=6.3, color=C_INK,
+    ax2.text(0.02, 0.965,
+             "Lite-60 paired: +5.00 pp S (4:1), 0.00% P->P, 36/36 PASS_INVARIANT\n"
+             "Verified v0.11.0-select vs v0.10.0: +3.93 pp S (399 vs 382/433, p=0.0396)",
+             transform=ax2.transAxes, va="top", ha="left", fontsize=6.2, color=C_INK,
              bbox=dict(boxstyle="round,pad=0.25", fc=C_BG_LIGHT, ec="#CBD5E1", lw=0.7))
 
     fig.tight_layout(pad=0.6)
@@ -308,8 +313,98 @@ def make_fig3_swt_causal_arc():
     plt.close(fig)
 
 
+def make_fig4_verified_invariance():
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.8, 4.35), gridspec_kw={"width_ratios": [0.95, 1.38]})
+
+    # --- Panel (a): Dual-Oracle Verdict Precision on Verified 433 ---
+    verdicts = [
+        "PASS_INVARIANT\n(n=295)",
+        "OVER_SPECIFIED\n(n=78)",
+        "MISSED_REPRO\n(n=45)",
+        "FIX_DEP_ONLY\n(n=14)",
+    ]
+    prec_vals = [97.63, 82.05, 80.00, 71.43]
+    counts_lbl = ["288/295", "64/78", "36/45", "10/14"]
+    bar_cols = [C_TEAL, C_COBALT, C_SLATE, C_CRIMSON]
+
+    yv = np.arange(len(verdicts))[::-1]
+    ax1.barh(yv, prec_vals, height=0.52, color=bar_cols, edgecolor="white", linewidth=0.6)
+    ax1.axvline(92.15, color=C_INK, linestyle="--", linewidth=0.95, alpha=0.8, zorder=2)
+    for yi, pv, cl in zip(yv, prec_vals, counts_lbl):
+        ax1.text(2.5, yi, cl, va="center", ha="left", fontsize=7.5, fontweight="bold", color="white", zorder=4)
+        ax1.text(pv + 1.5, yi, f"{pv:.2f}%", va="center", ha="left", fontsize=7.5, fontweight="bold", color=C_INK,
+                 bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.92), zorder=5)
+
+    ax1.text(91.0, 3.44, "Overall S = 92.15%", ha="right", va="bottom", fontsize=7.0,
+             fontweight="bold", color=C_INK)
+
+    ax1.set_xlim(0, 120)
+    ax1.set_ylim(-0.92, 3.78)
+    ax1.set_yticks(yv)
+    ax1.set_yticklabels(verdicts, fontsize=7.4, color=C_INK)
+    ax1.set_xlabel("Official SWT-bench Resolution Rate (%)", fontsize=7.9, color=C_INK)
+    ax1.set_title("(a) Invariance Verdict Precision (Verified 433)", fontsize=8.4, fontweight="bold", color=C_INK, pad=8)
+    ax1.spines["top"].set_visible(False)
+    ax1.spines["right"].set_visible(False)
+    ax1.grid(axis="x", linestyle=":", alpha=0.45, color=C_MUTED)
+    ax1.set_axisbelow(True)
+
+    ax1.text(0.03, 0.03,
+             "PRE_FIX_PINNED: 1/1 (100%)\nPost-Fix StrictKill: 70.87% pooled (377/433; 0.55% TO)",
+             transform=ax1.transAxes, va="bottom", ha="left", fontsize=6.2, color=C_INK,
+             bbox=dict(boxstyle="round,pad=0.24", fc=C_BG_LIGHT, ec="#CBD5E1", lw=0.7))
+
+    # --- Panel (b): Per-Repo S Comparison v0.10.0 vs v0.11.0-select (Verified 433) ---
+    repos = [
+        ("astropy (17)", 100*13/17, 100*16/17),
+        ("psf/requests (4)", 100*3/4, 100*4/4),
+        ("matplotlib (32)", 100*27/32, 100*31/32),
+        ("scikit-learn (24)", 100*22/24, 100*24/24),
+        ("pytest (15)", 100*13/15, 100*14/15),
+        ("django (216)", 100*195/216, 100*200/216),
+        ("sympy (73)", 100*62/73, 100*63/73),
+        ("sphinx (28)", 100*24/28, 100*24/28),
+        ("xarray/flask/sb (18)", 100*17/18, 100*18/18),
+        ("pylint (6)", 100*6/6, 100*5/6),
+    ]
+    rnames = [r[0] for r in repos][::-1]
+    v10 = [r[1] for r in repos][::-1]
+    v11 = [r[2] for r in repos][::-1]
+    yr = np.arange(len(repos))
+    hr = 0.36
+
+    ax2.barh(yr - hr / 2, v10, height=hr, color=C_STONE, edgecolor=C_SLATE, linewidth=0.6,
+             label="v0.10.0 Single-Pass (382/433)")
+    ax2.barh(yr + hr / 2, v11, height=hr, color=C_COBALT, edgecolor="white", linewidth=0.5,
+             label="v0.11.0-select Multi-Cand. (399/433)")
+
+    for yi, a, b in zip(yr, v10, v11):
+        delta = b - a
+        if abs(delta) >= 0.05:
+            col = C_TEAL if delta > 0 else C_CRIMSON
+            ax2.text(max(a, b) + 1.2, yi, f"{delta:+.1f} pp", va="center", ha="left",
+                     fontsize=6.6, fontweight="bold", color=col)
+
+    ax2.set_xlim(0, 120)
+    ax2.set_ylim(-0.65, 10.9)
+    ax2.set_yticks(yr)
+    ax2.set_yticklabels(rnames, fontsize=7.2, color=C_INK)
+    ax2.set_xlabel("Verified Repository Success Rate S (%)", fontsize=7.9, color=C_INK)
+    ax2.set_title("(b) Per-Repo Verified Shift (McNemar p = 0.0396)", fontsize=8.4, fontweight="bold", color=C_INK, pad=8)
+    ax2.spines["top"].set_visible(False)
+    ax2.spines["right"].set_visible(False)
+    ax2.grid(axis="x", linestyle=":", alpha=0.45, color=C_MUTED)
+    ax2.set_axisbelow(True)
+    ax2.legend(loc="upper center", ncol=2, frameon=True, facecolor="white", edgecolor="#CBD5E1", fontsize=6.5)
+
+    fig.tight_layout(pad=0.6)
+    fig.savefig(OUT_DIR / "fig4_verified_invariance.pdf", format="pdf", bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     make_fig1_architecture()
     make_fig2_oss_timeout_inflation()
     make_fig3_swt_causal_arc()
-    print("Regenerated 3 audit-verified vector PDF figures in", OUT_DIR)
+    make_fig4_verified_invariance()
+    print("Regenerated 4 audit-verified vector PDF figures in", OUT_DIR)

@@ -95,15 +95,27 @@ Measured locally on Apple silicon (macOS); raw JSON and methodology in [`bench/r
 
   *Honest boundary disclosure:* Agent inference ran in host Python 3.12 venvs rather than inside vintage 2018–2022 Docker containers. Where local tests ran (`N=30` runnable Opus subset and `N=90` 3-tier A/B), Cupel raised Docker-verified `S` by `+3.33 pp` and hidden `strictKillRate` by `+6.72 pp` (`11:1` matched win ratio). On the `246` legacy Python 3.6–3.9 tasks where host Python 3.12 prevented local Cupel execution on `96.7%` of tasks, Arm B received no live mutation feedback and landed at statistical parity (`p = 0.50`)—confirming the gain comes from live fault execution, not prompt placebo. Upstream `src.report` excludes 2 resolved Lite instances (`pydata__xarray-4094`, `scikit-learn__scikit-learn-25747`) via its `all` filter union while retaining denominator `276`.
 
-- **Full `433/433` official Docker-graded `SWT-bench Verified` (`v0.10.0`, unmodified `logic-star-ai/swt-bench` + ETH SRI `validate-verified-gold-1`):** `W = 100.0%`, **`S = 88.22%` (`382/433`)**, `F->X = 99.08%`, `F->P = 95.61%`, `P->P = 70.67%`, **`Δᵃˡˡ = 78.80%`** (`+13.51 pp` above Gold Verified `65.29%`; `403/433` = `93.1%` evaluated `>= 1` mutant; `1/866` conservative `1800s` timeout).
-- **`v0.11.0` Cross-Model Generate-and-Select (`Lite-60` stratified paired A/B across all 12 repos, `$0.00` direct API spend, unmodified `logic-star-ai/swt-bench` Docker eval):** pairing `k=4` fast `Sonnet 5.5` candidates + Hard `F`-Only Gate + cross-model (`Opus 5.5` + `Sonnet 5.5`) plausible fixes + `cupel guard --invariance` + bug-line `--focus-lines` mutation oracle + 1-turn `Opus 5.5` selector:
+- **Full `433/433` official Docker-graded `SWT-bench Verified` (`v0.10.0` single-pass vs `v0.11.0-select` cross-model, unmodified `logic-star-ai/swt-bench` `be12d4c8` + ETH SRI `validate-verified-gold-1`, `$0.00` direct OAuth cash):**
+
+| System / Architecture | Mode (`433` Official Verified) | `W` | `S` (Resolved) | `F->P` | `P->P` | `Δᵃˡˡ` (`src.report` / true) | Post-Fix `StrictKill` / Turns |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **`v0.11.0-select` (`Sonnet+Opus+Cupel`)** | Cross-model generate-and-select (`k=4` + AST `F`-gate + cond. `Opus`) | `100.00%` | **`92.15%` (`399/433`)** | `93.07%` | **`2.08%`** | `69.75%` (`69.43%` 432-mean) | **`70.87%`** (`377/433`, `0.55%` TO) · `28.8` turns (`$206.50` equiv) |
+| **`v0.10.0` (`Opus 5.5 + Cupel`)** | Single-pass `Opus 5.5` + `cupel --agent` | `100.00%` | `88.22%` (`382/433`) | **`95.61%`** | `70.67%` | **`78.80%`** | `6.71` turns (`$89.67` equiv) |
+| Bugstack (`swtbench.com` reported) | External leaderboard entry | — | `91.5%` | — | — | `72.2%` | — |
+| Bare Claude Code Opus 5.5 (`swtbench.com`) | External single-pass baseline | — | `87.8%` | — | — | `70.0%` | — |
+| DPIAgent GPT-5 (`swtbench.com` reported) | External leaderboard entry | — | `87.5%` | — | — | `71.6%` | — |
+| Human Gold (`Verified` references) | Native Gold (`432`) / `delta_gold` (`430`) / README Gold | `99.54%` | `99.08%` | `99.54%` | `14.09%` | `70.27%` / `70.76%` / `69.12%` | `validate-verified-gold-1` stale `pred` `65.29%` |
+
+  *Paired comparison & 5-Gate disclosures:* On Verified (`N=433`), cross-model `v0.11.0-select` outperforms single-pass `v0.10.0` by **`+3.93 pp`** (`360` both, `39` `v0.11`-only, `22` `v0.10`-only, `12` neither; exact McNemar **`p = 0.039617`**), reaches **`288/295 = 97.63%`** resolution precision when cross-model `PASS_INVARIANT` holds, and achieves **`70.87%` pooled / `70.01%` macro `Post-Fix StrictKill`** across `377/433` gold-fixed repos (`K=3,083`, `T=24`, `S=1,243`; file-level `src_files[0]` under `test_files[0]`). `3,178` complete `stream-json` transcripts were audited inside `--network none` containers (`0` gold/sibling/host leaks); `v0.11.0-select` has no in-session bare Verified control arm, so comparisons against Bugstack/DPIAgent/bare Opus are observational rather than causal. Full bundle & receipt: [`bench/results/swt-bench-v011-verified/VERIFIED_433_RECEIPT.md`](bench/results/swt-bench-v011-verified/VERIFIED_433_RECEIPT.md).
+
+- **`v0.11.0` Cross-Model Generate-and-Select (`Lite-60` stratified paired A/B across all 12 repos, `$0.00` direct OAuth cash, unmodified `logic-star-ai/swt-bench` Docker eval):** pairing `k=4` fast `Sonnet 5.5` candidates + Hard `F`-Only Gate + cross-model (`Opus 5.5` + `Sonnet 5.5`) plausible fixes + `cupel guard --invariance` + bug-line `--focus-lines` mutation oracle + 1-turn `Opus 5.5` selector:
 
 | Arm (`N = 60` across all 12 Lite repos, `0` errors) | `W` | `S` (Resolved) | `F->P` | `P->P` | `Δᵃˡˡ` | Cross-Model `PASS_INVARIANT` Precision |
 | --- | ---: | ---: | ---: | ---: | ---: | :---: |
 | **Arm A (`control`, bare `Opus 5.5`)** | `100.00%` | `81.67%` (`49/60`) | `81.67%` | `3.33%` | **`68.76%`** | — |
 | **Arm B (`cupel-v011-select`)** | `100.00%` | **`86.67%` (`52/60`, `+5.00 pp`)** | **`86.67%`** | **`0.00%`** | `64.63%` | **`36 / 36` (`100.0%`)** |
 
-  *Honest disclosure:* Paired McNemar `4` wins vs `1` loss (`both = 48`, `neither = 7`, exact `p = 0.3750`); `django/django` rose `+8.3 pp` (`22/24` vs `20/24`) and `sympy/sympy` `+6.2 pp` (`13/16` vs `12/16`). `Δᵃˡˡ` trailed by `-4.13 pp` because all 4 Stage 1 prompts requested single-function minimal tests before `v0.11.0` added `focusCoveragePct` tie-breaking in `dual-oracle.mjs`. Full `v0.11.0` `SWT-bench Verified (433)` Docker evaluation is currently in progress and will be published upon completion.
+  *Honest disclosure:* Paired McNemar `4` wins vs `1` loss (`both = 48`, `neither = 7`, exact `p = 0.3750`); `django/django` rose `+8.3 pp` (`22/24` vs `20/24`) and `sympy/sympy` `+6.2 pp` (`13/16` vs `12/16`). On `Lite-60`, `Δᵃˡˡ` trailed bare Opus by `-4.13 pp` because all 4 Stage 1 prompts requested single-function minimal tests before Verified added branch-coverage prompts, `focusCoveragePct` tie-breaking in `dual-oracle.mjs`, and conditional Opus fallback.
 
 ---
 
