@@ -1,6 +1,11 @@
 {
   "transcript_dir": "bench/results/swt-bench-v011-verified/cupel-v011-select/transcripts",
   "total_files": 3178,
+  "skipped_appledouble_files": 0,
+  "completed_sessions": 2648,
+  "timed_out_sessions": 530,
+  "truncated_files": 409,
+  "truncated_lines": 409,
   "total_tool_calls": 12716,
   "tool_counts": {
     "Bash": 10695,

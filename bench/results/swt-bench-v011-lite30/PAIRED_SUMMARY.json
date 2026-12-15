@@ -1,14 +1,14 @@
 {
   "experiment": "cupel-v0.11.0-lite30-paired-validation",
   "date_utc": "2026-12-13",
-  "repo": "/Users/vid/vibernt/cupel",
+  "repo": "Vibernt/cupel",
   "branch": "feat/v0.11-guard",
   "git_head": "90ce91a",
   "oracle_script": "bench/swt-bench-v011/cupel_stdlib_oracle.py",
   "oracle_sha256": "f597c5347c9c3bb4e92e6c258f1df0045c5fb6ee86c711895420b7d14f8b080e",
   "swt_bench_commit": "be12d4c8e7a5315a6bd60b0cad72736e96a4af3e",
   "dataset": "princeton-nlp/SWE-bench_Lite (tasks_30.json: 26 sympy, 3 pylint, 1 sphinx)",
-  "model": "claude-opus-5.5 (Claude Code 2.1.346, OAuth only, $0.00 cash)",
+  "model": "claude-opus-5.5 (Claude Code 2.1.346, OAuth subscription; list-price API equiv: $4.23 Control / $19.18 Treatment)",
   "environment": {
     "colima_cpus": 4,
     "colima_mem_bytes": 8307167232,

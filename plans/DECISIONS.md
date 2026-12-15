@@ -290,3 +290,19 @@ report/PR schemas), the owner approved cutting **v0.9.2** (`@vibernt/cupel` **0.
 unchanged at **0.5.0**): syncing docs, bumping versions, tagging **v0.9.2** on `main`, building reproducible tarball and
 wheel assets via `scripts/release-assets.mjs` (`setuptools 80.9.0`), and publishing the GitHub release with verified
 SHA-256 digests. npm and PyPI publishing remain unapproved (L6).
+
+## Owner public npm publication & v0.10.0 / v0.11.0 release record (2026-12-11 – 2026-12-15)
+
+The owner authorized public npm publishing for `@vibernt/cupel` under MIT via GitHub Actions OIDC Trusted Publishing
+(`.github/workflows/release-npm.yml`), removing `"private": true` from `packages/cupel/package.json` and fulfilling
+the npm publication condition in L6:
+
+- **`@vibernt/cupel@0.10.0` (2026-12-11, tag `v0.10.0`):** Published live on public npm with OIDC provenance (`ReuseBasis`
+  content-hash cache, stratified sampling, local `git log` churn, `--agent` pointer format, Ruby reuse, `workerd`
+  file-scoped breakpoints, and retirement of experimental Selective PR).
+- **`@vibernt/cupel@0.11.0` (2026-12-14, tag `v0.11.0` / commit `9f9358a`):** Published live on public npm with OIDC
+  provenance (`cupel guard --invariance`, MCP `cupel_guard_invariance`, and `focusCoveragePct` ranking). Verified live
+  via `npm view @vibernt/cupel versions` returning `["0.0.0-stage", "0.10.0", "0.11.0"]`.
+- **Python collector (`vibernt-cupel` `0.5.0`):** Remains distributed as a reproducible GitHub Releases wheel
+  (`Private :: Do Not Upload` on PyPI; PyPI publication remains unapproved under L6). Any future npm/PyPI publish,
+  git push, release tag, Zenodo mint, or external benchmark submission still requires explicit owner approval.

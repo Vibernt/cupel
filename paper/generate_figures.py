@@ -6,7 +6,6 @@ bench/results/ and verified against official logic-star-ai/swt-bench outputs.
 """
 
 import json
-from collections import defaultdict
 from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
@@ -188,7 +187,7 @@ def make_fig2_oss_timeout_inflation():
                     fontsize=7.4, color=C_CRIMSON)
 
     ax.axvline(76.50, color=C_INK, linestyle="--", linewidth=0.95, alpha=0.8, zorder=4)
-    ax.text(76.50, len(repos) - 0.30, "Weighted mean: 76.50% strict (80.41% naive; +3.92 pp)",
+    ax.text(76.50, len(repos) - 0.30, "Weighted mean: 76.50% CoveredKill (80.41% naive; +3.92 pp)",
             ha="center", va="bottom", fontsize=7.5, color=C_INK, fontweight="bold")
 
     ax.set_yticks(y)
@@ -346,9 +345,7 @@ def make_fig3_swt_causal_arc():
 
 def make_fig4_verified_invariance():
     ver = json.loads((ROOT_DIR / "bench/results/swt-bench-v011-verified/VERIFIED_433_SUMMARY.json").read_text())
-    t433 = {t["instance_id"]: t["repo"] for t in json.loads((ROOT_DIR / "bench/swt-bench-verified/tasks_433.json").read_text())}
-    ev = json.loads((ROOT_DIR / "bench/results/swt-bench-v011-verified/submit-bundle/evaluation_results/claude-sonnet+opus+cupel-0.11.0-select.cupel_v011_select_verified.json").read_text())
-    res_set = set(ev["resolved_ids"])
+    pr = ver["official_swt_bench_verified_eval"]["per_repo_resolved"]
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.8, 4.35), gridspec_kw={"width_ratios": [0.95, 1.38]})
 
@@ -396,32 +393,23 @@ def make_fig4_verified_invariance():
              bbox=dict(boxstyle="round,pad=0.24", fc=C_BG_LIGHT, ec="#CBD5E1", lw=0.7))
 
     # --- Panel (b): Per-Repo S Comparison v0.10.0 vs v0.11.0-select (Verified 433) ---
-    by_r = defaultdict(lambda: [0, 0])
-    for iid, rp in t433.items():
-        by_r[rp][0] += 1
-        if iid in res_set:
-            by_r[rp][1] += 1
-
-    v10_counts = {
-        "astropy/astropy": 13, "psf/requests": 3, "matplotlib/matplotlib": 27,
-        "scikit-learn/scikit-learn": 22, "pytest-dev/pytest": 13, "django/django": 195,
-        "sympy/sympy": 62, "sphinx-doc/sphinx": 24, "pylint-dev/pylint": 6,
-    }
-    xfs_n = by_r["pydata/xarray"][0] + by_r["pallets/flask"][0] + by_r["mwaskom/seaborn"][0]
-    xfs_v11 = by_r["pydata/xarray"][1] + by_r["pallets/flask"][1] + by_r["mwaskom/seaborn"][1]
-    xfs_v10 = 15 + 1 + 1
+    # Loaded directly from tracked VERIFIED_433_SUMMARY.json so this script runs on a clean clone.
+    xfs_keys = ("pydata/xarray", "pallets/flask", "mwaskom/seaborn")
+    xfs_n = sum(pr[k]["n"] for k in xfs_keys)
+    xfs_v10 = sum(pr[k]["v010"] for k in xfs_keys)
+    xfs_v11 = sum(pr[k]["v011"] for k in xfs_keys)
 
     repos = [
-        ("astropy (17)", 100 * v10_counts["astropy/astropy"] / by_r["astropy/astropy"][0], 100 * by_r["astropy/astropy"][1] / by_r["astropy/astropy"][0]),
-        ("psf/requests (4)", 100 * v10_counts["psf/requests"] / by_r["psf/requests"][0], 100 * by_r["psf/requests"][1] / by_r["psf/requests"][0]),
-        ("matplotlib (32)", 100 * v10_counts["matplotlib/matplotlib"] / by_r["matplotlib/matplotlib"][0], 100 * by_r["matplotlib/matplotlib"][1] / by_r["matplotlib/matplotlib"][0]),
-        ("scikit-learn (24)", 100 * v10_counts["scikit-learn/scikit-learn"] / by_r["scikit-learn/scikit-learn"][0], 100 * by_r["scikit-learn/scikit-learn"][1] / by_r["scikit-learn/scikit-learn"][0]),
-        ("pytest (15)", 100 * v10_counts["pytest-dev/pytest"] / by_r["pytest-dev/pytest"][0], 100 * by_r["pytest-dev/pytest"][1] / by_r["pytest-dev/pytest"][0]),
-        ("django (216)", 100 * v10_counts["django/django"] / by_r["django/django"][0], 100 * by_r["django/django"][1] / by_r["django/django"][0]),
-        ("sympy (73)", 100 * v10_counts["sympy/sympy"] / by_r["sympy/sympy"][0], 100 * by_r["sympy/sympy"][1] / by_r["sympy/sympy"][0]),
-        ("sphinx (28)", 100 * v10_counts["sphinx-doc/sphinx"] / by_r["sphinx-doc/sphinx"][0], 100 * by_r["sphinx-doc/sphinx"][1] / by_r["sphinx-doc/sphinx"][0]),
+        (f"astropy ({pr['astropy/astropy']['n']})", 100 * pr["astropy/astropy"]["v010"] / pr["astropy/astropy"]["n"], 100 * pr["astropy/astropy"]["v011"] / pr["astropy/astropy"]["n"]),
+        (f"psf/requests ({pr['psf/requests']['n']})", 100 * pr["psf/requests"]["v010"] / pr["psf/requests"]["n"], 100 * pr["psf/requests"]["v011"] / pr["psf/requests"]["n"]),
+        (f"matplotlib ({pr['matplotlib/matplotlib']['n']})", 100 * pr["matplotlib/matplotlib"]["v010"] / pr["matplotlib/matplotlib"]["n"], 100 * pr["matplotlib/matplotlib"]["v011"] / pr["matplotlib/matplotlib"]["n"]),
+        (f"scikit-learn ({pr['scikit-learn/scikit-learn']['n']})", 100 * pr["scikit-learn/scikit-learn"]["v010"] / pr["scikit-learn/scikit-learn"]["n"], 100 * pr["scikit-learn/scikit-learn"]["v011"] / pr["scikit-learn/scikit-learn"]["n"]),
+        (f"pytest ({pr['pytest-dev/pytest']['n']})", 100 * pr["pytest-dev/pytest"]["v010"] / pr["pytest-dev/pytest"]["n"], 100 * pr["pytest-dev/pytest"]["v011"] / pr["pytest-dev/pytest"]["n"]),
+        (f"django ({pr['django/django']['n']})", 100 * pr["django/django"]["v010"] / pr["django/django"]["n"], 100 * pr["django/django"]["v011"] / pr["django/django"]["n"]),
+        (f"sympy ({pr['sympy/sympy']['n']})", 100 * pr["sympy/sympy"]["v010"] / pr["sympy/sympy"]["n"], 100 * pr["sympy/sympy"]["v011"] / pr["sympy/sympy"]["n"]),
+        (f"sphinx ({pr['sphinx-doc/sphinx']['n']})", 100 * pr["sphinx-doc/sphinx"]["v010"] / pr["sphinx-doc/sphinx"]["n"], 100 * pr["sphinx-doc/sphinx"]["v011"] / pr["sphinx-doc/sphinx"]["n"]),
         (f"xarray/flask/sb ({xfs_n})", 100 * xfs_v10 / xfs_n, 100 * xfs_v11 / xfs_n),
-        ("pylint (6)", 100 * v10_counts["pylint-dev/pylint"] / by_r["pylint-dev/pylint"][0], 100 * by_r["pylint-dev/pylint"][1] / by_r["pylint-dev/pylint"][0]),
+        (f"pylint ({pr['pylint-dev/pylint']['n']})", 100 * pr["pylint-dev/pylint"]["v010"] / pr["pylint-dev/pylint"]["n"], 100 * pr["pylint-dev/pylint"]["v011"] / pr["pylint-dev/pylint"]["n"]),
     ]
     rnames = [r[0] for r in repos][::-1]
     v10 = [r[1] for r in repos][::-1]

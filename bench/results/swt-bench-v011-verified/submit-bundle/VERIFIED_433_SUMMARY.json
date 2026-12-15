@@ -1,7 +1,7 @@
 {
-  "experiment": "cupel-v0.11.0-select-swt-bench-verified-433",
+  "experiment": "cupel-v011.0-select-swt-bench-verified-433",
   "date_utc": "2026-12-15",
-  "repo": "/Users/vid/vibernt/cupel",
+  "repo": "Vibernt/cupel",
   "branch_at_run": "feat/v0.11-guard",
   "run_commits": {
     "4820695": 430,
@@ -9,7 +9,7 @@
   },
   "local_main_commit": "0f82314",
   "origin_main_commit": "9f9358a",
-  "provenance_notes": "All 433 rows of results.jsonl record provenance.cupelVersion='0.10.0' because package.json was bumped afterward; dual-oracle.mjs at 4820695/edce863 is byte-identical to public v0.11.0 tag @9f9358a (which only adds +1 cli/main.mjs line and +91 mcp/tools.mjs lines).",
+  "provenance_notes": "All 433 rows of results.jsonl record provenance.cupelVersion='0.10.0' because package.json was bumped afterward; 430 tasks ran at 4820695 (identical engine/oracle to public v0.11.0 tag @9f9358a, which only adds +1 cli/main.mjs line and +91 mcp/tools.mjs lines), and 3 matplotlib re-runs ran at edce863 (cherry-picked to local main as 0f82314).",
   "oracle_script": "bench/swt-bench-v011/cupel_stdlib_oracle.py",
   "oracle_sha256": {
     "53cc50c351e9c564bf78e96c60b6d4d9f1bc868c46d9e544533b6ada6531d098": 430,
@@ -26,11 +26,15 @@
     "phase2_max_workers": 8,
     "pfsk_workers": 6,
     "test_container_network_mode": "none",
-    "agent_execution": "Host-side Claude Code with --permission-mode bypassPermissions, --disallowedTools WebFetch,WebSearch, --setting-sources '', --strict-mcp-config, --no-session-persistence, host worktree exported via git archive <base_commit> (host disk outside worktree contained tasks_433.json)",
+    "agent_execution": "Host-side Claude Code with --permission-mode bypassPermissions, --disallowedTools WebFetch,WebSearch, --setting-sources '', --strict-mcp-config, --mcp-config '{\"mcpServers\":{}}' (buildHardenedClaudeArgs did not pass --no-session-persistence; sandbox_enabled: false; host tools Task, Workflow, SendMessage, ListAgents, RemoteTrigger and Docker socket were available but unused); host worktree exported via git archive <base_commit> (host disk outside worktree contained tasks_433.json)",
     "docker_eval_image_source": "Epoch AI public GHCR mirror (ghcr.io/epoch-research/swe-bench.eval.x86_64.*) with Docker Hub fallback, retagged swebench/sweb.eval.x86_64.*; linux/amd64 executed via Rosetta emulation on Apple Silicon",
     "transcript_audit": {
       "script": "bench/swt-bench-v011/audit_transcripts.py",
-      "full_transcripts_saved": 3178,
+      "transcripts_saved": 3178,
+      "completed_sessions": 2648,
+      "timed_out_sessions": 530,
+      "truncated_on_sigkill_sessions": 408,
+      "truncated_lines": 409,
       "total_tool_calls": 12716,
       "web_tool_calls": 0,
       "leak_hits": 0,
@@ -71,10 +75,24 @@
       "validate_verified_gold_1_delta_gold_430_pct": 70.76,
       "validate_verified_gold_1_stale_pred_430_pct": 65.29,
       "official_swt_bench_readme_gold_pct": 69.12,
-      "note": "src.report uses denominator 430 from validate-verified-gold-1 (missing psf__requests-1142 and psf__requests-2931) while summing v11 across all 432 countable tasks (+0.33 pp artifact on Delta_all, +2.87 pp on Delta_notS)."
+      "note": "src.report uses denominator 430 from validate-verified-gold-1 (missing psf__requests-1142 and psf__requests-2931) while summing v11 across all 432 countable tasks (+0.32 pp artifact on Delta_all, +2.87 pp on Delta_notS)."
     },
     "mean_coverage_pct": 92.69544552718306,
     "mean_coverage_delta_pct": 69.4283818822443,
+    "per_repo_resolved": {
+      "astropy/astropy": {"n": 17, "v010": 13, "v011": 16},
+      "django/django": {"n": 216, "v010": 195, "v011": 200},
+      "matplotlib/matplotlib": {"n": 32, "v010": 27, "v011": 31},
+      "mwaskom/seaborn": {"n": 2, "v010": 1, "v011": 2},
+      "pallets/flask": {"n": 1, "v010": 1, "v011": 1},
+      "psf/requests": {"n": 4, "v010": 3, "v011": 4},
+      "pydata/xarray": {"n": 15, "v010": 15, "v011": 15},
+      "pylint-dev/pylint": {"n": 6, "v010": 6, "v011": 5},
+      "pytest-dev/pytest": {"n": 15, "v010": 13, "v011": 14},
+      "scikit-learn/scikit-learn": {"n": 24, "v010": 22, "v011": 24},
+      "sphinx-doc/sphinx": {"n": 28, "v010": 24, "v011": 24},
+      "sympy/sympy": {"n": 73, "v010": 62, "v011": 63}
+    },
     "non_overlapping_verified_417": {
       "overlap_with_lite60": 16,
       "non_overlap_total": 417,
@@ -101,11 +119,19 @@
       "v10_only": 22,
       "neither": 12,
       "mcnemar_exact_two_sided_p": 0.039617,
-      "caveat": "System-level difference across models, prompts, turn budgets (28.82 vs 6.71), hardening (WebSearch disabled in v0.11 vs allowed in v0.10), and guard selection; not an isolated guard ablation."
+      "caveat": "System-level difference across models, prompts, turn budgets (>=28.82 completed-session lower bound vs 6.71; >=4.3x turns, >=2.3x list cost), hardening (WebSearch disabled in v0.11 vs allowed in v0.10), and guard selection; not an isolated guard ablation."
     }
   },
   "phase1_generation_telemetry": {
     "architecture": "Cross-model multi-candidate generate-and-select (Sonnet 5.5 k=4 + Deterministic AST F-Only Gate + Claude Opus/Sonnet 5.5 Plausible Fixes + Conditional Opus Fallback + Cupel --focus-lines bug-line oracle + Opus 5.5 1-turn Selector)",
+    "compute_accounting_scope": "completed_sessions_lower_bound",
+    "completed_sessions": 2648,
+    "timed_out_unbilled_sessions": 530,
+    "truncated_on_sigkill_sessions": 408,
+    "unbilled_assistant_messages": 3860,
+    "unbilled_tool_calls": 2640,
+    "estimated_unbilled_extra_turns": 2800,
+    "compute_accounting_note": "Completed-session lower bounds across 2,648/3,178 completed sessions; 530 timed-out/SIGKILL'd sessions (16.7%, 408 truncated) emitted no result event and were booked as 0 turns / $0 by runClaudeSession despite logging 3,860 assistant messages and 2,640 tool calls (~2,800 extra turns, ~+22%).",
     "total_turns": 12480,
     "mean_turns": 28.82,
     "total_list_price_usd_equiv": 206.50,
@@ -117,7 +143,7 @@
     "final_verdicts": {
       "PASS_INVARIANT": {"count": 295, "resolved": 288, "precision_pct": 97.63},
       "OVER_SPECIFIED": {"count": 78, "resolved": 64, "precision_pct": 82.05, "via_zero_fix_default": 38},
-      "MISSED_REPRO": {"count": 45, "resolved": 36, "precision_pct": 80.0},
+      "MISSED_REPRO": {"count": 45, "resolved": 36, "precision_pct": 80.0, "via_zero_fix_default": 4},
       "FIX_DEPENDENT_ONLY": {"count": 14, "resolved": 10, "precision_pct": 71.43},
       "PRE_FIX_PINNED": {"count": 1, "resolved": 1, "precision_pct": 100.0}
     },

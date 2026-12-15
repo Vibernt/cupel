@@ -1,7 +1,7 @@
 {
   "experiment": "cupel-v011-select-lite60-paired-validation",
   "date_utc": "2026-12-13",
-  "repo": "/Users/vid/vibernt/cupel",
+  "repo": "Vibernt/cupel",
   "branch": "feat/v0.11-guard",
   "git_head_arm_a": "e258e05",
   "git_head_arm_b": "ce1be9b",

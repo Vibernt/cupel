@@ -134,7 +134,7 @@ Copy-pasteable inline MCP call example:
 }
 ```
 
-On our stratified 60-task `SWT-bench Lite` paired validation across all 12 repositories, cross-tier `PASS_INVARIANT` achieved **36/36 (`100.0%`)** resolution precision within its `PASS_INVARIANT` subset, differed by **`+5.00 pp`** `S` overall (`86.67%` vs `81.67%` bare Opus 5.5, `p = 0.3750`), and reduced `P->P` regressions to `0.00%` (trading off `-4.13 pp` coverage delta). In a self-evaluated `433`-task `SWT-bench Verified` run (`v0.11.0-select`, `28.82` mean turns, `$206.50` list equiv, `155.7` agent-hours; unmodified `logic-star-ai/swt-bench`), `PASS_INVARIANT` precision was **288/295 (`97.63%`)**, reaching **`92.15%` (`399/433`)** official `S` (`2.08%` `P->P`, `69.75%` `Δall` `src.report` / `-9.05 pp` vs `v0.10.0` single-pass).
+On our stratified 60-task `SWT-bench Lite` paired validation across all 12 repositories, cross-tier `PASS_INVARIANT` achieved **36/36 (`100.0%`)** resolution precision within its `PASS_INVARIANT` subset, differed by **`+5.00 pp`** `S` overall (`86.67%` vs `81.67%` bare Opus 5.5, `p = 0.3750`), and reduced `P->P` regressions to `0.00%` (trading off `-4.13 pp` coverage delta). In a self-evaluated `433`-task `SWT-bench Verified` run (`v0.11.0-select`, completed-session lower bounds `>=28.82` mean turns / `>=$206.50` list equiv across `2,648/3,178` completed sessions [`530` timed-out unbilled, `~2,800` extra turns], `155.7` agent-hours; unmodified `logic-star-ai/swt-bench`), `PASS_INVARIANT` conditional resolution was **288/295 (`97.63%`)**, reaching **`92.15%` (`399/433`)** official `S` (`2.08%` `P->P`, `69.75%` `Δall` `src.report` / `-9.05 pp` vs `v0.10.0` single-pass).
 
 ## Replaying pages of a large report
 

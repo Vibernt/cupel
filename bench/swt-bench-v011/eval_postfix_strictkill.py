@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Post-Fix StrictKill Evaluator (Cupel v0.11.0 — 3rd Signature Metric).
+"""Auxiliary Post-Fix CoveredKill Evaluator (file-level, <=14 sampled mutants).
 
-Measures the fault-detection strength (Post-Fix StrictKill, Post-Fix CoveredKill,
-and Timeout Rate) of generated SWT-bench test patches *after* applying the official
+Measures file-level module fault sensitivity (`Post-Fix CoveredKill = K/(K+T+S)`
+and Timeout Rate) across the whole `test_files[0]` module *after* applying the official
 gold code fix inside each task's isolated `--network none` SWE-bench Docker container.
 
 Zero gold leakage into test generation: this script runs strictly POST-EVALUATION
@@ -117,7 +117,7 @@ def eval_one(task: dict, pred_patch: str, max_mutants: int, timeout_sec: int) ->
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Compute Post-Fix StrictKill (3rd signature metric) on gold-fixed repos.")
+    ap = argparse.ArgumentParser(description="Compute auxiliary Post-Fix CoveredKill (file-level, <=14 sampled mutants) on gold-fixed repos.")
     ap.add_argument("--tasks", required=True, help="Path to tasks JSON (e.g., bench/swt-bench-ab/tasks_30.json)")
     ap.add_argument("--predictions", required=True, help="Path to predictions.jsonl")
     ap.add_argument("--out", required=True, help="Output JSONL path")
