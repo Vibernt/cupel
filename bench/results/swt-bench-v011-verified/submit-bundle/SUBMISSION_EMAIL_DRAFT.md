@@ -1,11 +1,4 @@
-# SWT-Bench Verified Submission Email Draft (LOCAL HOLD — DO NOT SEND BEFORE EXTERNAL RE-AUDIT + OWNER GO)
-
-## Pre-Send Owner Checklist (Complete Before Sending)
-- [ ] Push local commits (`0f82314` / `swt-verified-433` tag) and publish `submit-bundle` + `transcripts_3178_verified_v011.tar.gz` + `pfsk_verified_v011.jsonl` to Cloudflare R2 / GitHub Release
-- [ ] Mint Zenodo DOI for `paper/main.pdf` (`v0.11.0`)
-- [ ] Replace the hosted URL lines in Section 3 below with the live links (never send placeholder tokens; `SUBMISSION_EMAIL_DRAFT.md` is excluded from `SHA256SUMS.txt` so editing URLs never invalidates checksums)
-
----
+# SWT-Bench Verified Submission Email Draft (Ready for Owner Review & Send)
 
 - **To:** `submit@swtbench.com`
 - **Subject:** `SWT-Bench Verified Submission: claude-sonnet+opus+cupel-0.11.0-select (92.15% S, 69.75% Δall)`
@@ -14,7 +7,7 @@
 
 Hello Niels, Mark, and the SWT-Bench team,
 
-We would like to submit our evaluation results on **SWT-Bench Verified (`433` official instances)** for **Cupel (`v0.11.0`, MIT)** (`https://github.com/Vibernt/cupel`).
+We would like to submit our evaluation results on **SWT-Bench Verified (`433` official instances)** for **Cupel (`v0.11.0`, MIT)** (`https://github.com/Vibernt/cupel/tree/swt-verified-433`).
 
 ### 1. Method & Architecture (`claude-sonnet+opus+cupel-0.11.0-select`)
 
@@ -26,7 +19,7 @@ We would like to submit our evaluation results on **SWT-Bench Verified (`433` of
 - **Full environment & provenance disclosures:**
   1. *Host agent execution + post-hoc transcript audit:* Test containers ran with `--network none`; Claude Code (`2.1.346`) ran host-side on Apple M2 Max (`arm64`, macOS `26.6.2`) under `--permission-mode bypassPermissions --disallowedTools WebFetch,WebSearch --setting-sources "" --strict-mcp-config --mcp-config '{"mcpServers":{}}'` (`buildHardenedClaudeArgs` did not pass `--no-session-persistence`; `sandbox_enabled: false`; host tools `Task`, `Workflow`, `SendMessage`, `ListAgents`, `RemoteTrigger`, and Docker socket were available but unused; `tasks_433.json` existed on host disk outside the exported `git archive` worktree). Our reproducible post-hoc audit script (`bench/swt-bench-v011/audit_transcripts.py`, verified `14/14` via `--self-test`) scanned all `3,178` saved session transcripts (`2,648` completed; `530` timed-out, `408` truncated on `SIGKILL`; `409` truncated lines scanned raw; `12,716` tool calls across all tool names case-insensitively) and verified `0` `WebFetch`/`WebSearch`, `0` gold-file/sibling-result accesses, `0` external network (`curl`/`wget`/`pip install`/`urllib`/`requests.*`/`nc`/`ssh`/`git fetch|clone`) calls, and `0` foreign-container `docker exec` calls (`59` sessions/`94` calls used `docker exec` inside own `/testbed`).
   2. *Docker evaluation environment:* Unmodified `logic-star-ai/swt-bench` (`be12d4c8`, clean `git status`) invoked via `bench/swt-bench-ab/eval_docker.py`, which overrides only prebuilt image lookup (`L50-125`), pulling public Epoch AI GHCR mirror images (`ghcr.io/epoch-research/swe-bench.eval.x86_64.*`, Docker Hub fallback), retagging `swebench/sweb.eval.x86_64.*`, and running `linux/amd64` containers under Rosetta on `arm64`.
-  3. *Recorded version string & `3`-task `matplotlib` re-run:* Rows of `results.jsonl` log `provenance.cupelVersion: "0.10.0"` because `package.json` was bumped after the run (`dual-oracle.mjs` at run commit `4820695` and `edce863` is byte-identical to `v0.11.0`). Three `matplotlib` tasks (`25122`, `24026`, `26208`) errored/over-stripped on default `1 MB` / `90s` bounds and were re-run after raising bounds to `64 MB` / `210s` (`edce863`, cherry-picked to local `main` at `0f82314`), changing sensitivity from `396/433` (`91.45%`) to `399/433` (`92.15%`). (For `Lite-60` non-overlap: `384/417 = 92.09%` on tasks outside `Lite-60`.)
+  3. *Recorded version string & `3`-task `matplotlib` re-run:* Rows of `results.jsonl` log `provenance.cupelVersion: "0.10.0"` because `package.json` was bumped after the run (`dual-oracle.mjs` at run commit `4820695` and `edce863` is byte-identical to `v0.11.0`). Three `matplotlib` tasks (`25122`, `24026`, `26208`) errored/over-stripped on default `1 MB` / `90s` bounds and were re-run after raising bounds to `64 MB` / `210s` (`edce863`, cherry-picked to `main` at `0f82314`), changing sensitivity from `396/433` (`91.45%`) to `399/433` (`92.15%`). (For `Lite-60` non-overlap: `384/417 = 92.09%` on tasks outside `Lite-60`.)
 
 ### 2. Official `logic-star-ai/swt-bench` Results (`--dataset verified`, `N = 433`)
 
@@ -45,13 +38,18 @@ Graded against ETH SRI `validate-verified-gold-1` (`--compute_coverage true --ti
 
 *(Upstream `src.report` divides summed coverage deltas across `432` natively countable tasks by `430` from `validate-verified-gold-1`, which omits `psf__requests-1142` and `psf__requests-2931` [`+0.32 pp` offset on $\Delta^{\text{all}}$]; both tasks resolved cleanly in native Docker logs with gold deltas `0.6667` and `0.7500`.)*
 
-### 3. Repository, Trajectories & Artifacts
+### 3. Repository, Preprint & Public Artifact Mirror
 
-- **Repository (MIT):** `https://github.com/Vibernt/cupel` (tag `swt-verified-433`, engine `v0.11.0`)
+- **Repository Tag (MIT):** `https://github.com/Vibernt/cupel/tree/swt-verified-433` (engine `v0.11.0`)
 - **Documentation:** `https://vibernt.github.io/cupel/`
-- **Transcript & Evaluation Bundles (archived offline with SHA-256 verification):**
-  - Attached (`submit-bundle`): `claude-sonnet+opus+cupel-0.11.0-select.predictions.jsonl.zip`, `evaluation_results/claude-sonnet+opus+cupel-0.11.0-select.cupel_v011_select_verified.json`, `src_report_verified.txt`, `src_report_verified_latex.txt`, `VERIFIED_433_SUMMARY.json`, `SHA256SUMS.txt`
-  - **Hosted Bundle Archives Required Before Send (`run_instance_swt_logs_verified.tar.gz` + `transcripts_3178_verified_v011.tar.gz` + `pfsk_verified_v011.jsonl` + Zenodo Paper PDF):** *(Insert live Cloudflare R2 / GitHub Release / Zenodo URLs per checklist above before sending)*
+- **Preprint DOI (Zenodo):** `https://doi.org/10.5281/zenodo.25265553` (`10.5281/zenodo.25265553`)
+- **Public R2 Artifact Mirror (SHA-256 verified):**
+  - `SHA256SUMS.txt`: `https://pub-7fae3e4db1ab4cd49b9228dad685b922.r2.dev/cupel/v0.11.0-select/SHA256SUMS.txt`
+  - `claude-sonnet+opus+cupel-0.11.0-select.predictions.jsonl.zip`: `https://pub-7fae3e4db1ab4cd49b9228dad685b922.r2.dev/cupel/v0.11.0-select/claude-sonnet+opus+cupel-0.11.0-select.predictions.jsonl.zip`
+  - `evaluation_results/claude-sonnet+opus+cupel-0.11.0-select.cupel_v011_select_verified.json`: `https://pub-7fae3e4db1ab4cd49b9228dad685b922.r2.dev/cupel/v0.11.0-select/evaluation_results/claude-sonnet+opus+cupel-0.11.0-select.cupel_v011_select_verified.json`
+  - `run_instance_swt_logs_verified.tar.gz` (`14 MB`, official Docker logs): `https://pub-7fae3e4db1ab4cd49b9228dad685b922.r2.dev/cupel/v0.11.0-select/run_instance_swt_logs_verified.tar.gz`
+  - `transcripts_3178_verified_v011.tar.gz` (`27 MB`, `3,178` transcripts): `https://pub-7fae3e4db1ab4cd49b9228dad685b922.r2.dev/cupel/v0.11.0-select/transcripts_3178_verified_v011.tar.gz`
+  - `pfsk_verified_v011.jsonl`: `https://pub-7fae3e4db1ab4cd49b9228dad685b922.r2.dev/cupel/v0.11.0-select/pfsk_verified_v011.jsonl`
 
 ### 4. SHA-256 Digests (`submit-bundle/SHA256SUMS.txt`)
 
