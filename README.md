@@ -43,57 +43,7 @@ Passing tests and high line coverage do not prove your tests catch bugs. A weake
 
 Every number below is reproducible from [`bench/`](bench/README.md) with raw logs and explicit disclosures (strict timeout-vs-kill separation via `strictKillRate`, exact denominators, and zero hidden exclusions).
 
-### 1. Real-world OSS audit (`11/15` public repos, `$0.00` LLM spend)
-
-Audited 15 public TypeScript/JavaScript and Python repositories with green CI (`v0.9.2`; 4/15 excluded for monorepo/native build prerequisites or a disclosed pytest dynamic-nodeid edge case on `pallets/jinja`). Full report: [`bench/results/state-of-ai-tests-v0.9.2/REPORT.md`](bench/results/state-of-ai-tests-v0.9.2/REPORT.md).
-
-| Metric | Measured Result |
-| --- | --- |
-| Collected tests audited (`11` repos) | **20,679** tests (including `152` skipped) across **5** JS/TS + **6** Python repos |
-| Mutants evaluated (`covered` / `total`) | **1,353** covered / **2,030** evaluated (`677` no-coverage; plus `22` errored) |
-| `CoveredKill` (`K/(K+T+S)`) vs naive kill rate | **76.50%** (`1,035` killed; `50.99%` overall `StrictKill = K/(K+T+S+NC)`) vs **80.41%** naive (**+3.92 pp** timeout inflation; `53` timeouts strictly separated) |
-| Worst timeout inflation | `ai/nanoid`: **32/124** covered timeouts (**+25.81 pp**); `jd/tenacity`: **17/178** covered timeouts (**+9.55 pp**; `196` evaluated incl. `18` uncovered) |
-| Real PR G6 failure behind green CI | `punkpeye/fastmcp` failed guard G6 (`exit 1`) despite **2,208** passing tests (sampled run with unproven witness; lost mutant outside diff) |
-| Certifying witness transparency | `czlonkowski/n8n-mcp` disclosed **202** unmeasured sources up front |
-
-### 2. Speed, sampling & agent-context benchmarks (`v0.10.0`)
-
-Measured locally on Apple silicon (macOS); raw JSON and methodology in [`bench/results/mit-upgrades-v0.9.2/REPORT.md`](bench/results/mit-upgrades-v0.9.2/REPORT.md) and [`CHANGELOG.md`](CHANGELOG.md):
-
-| Workload | Before | After | Safety / Verification |
-| --- | --- | --- | --- |
-| Repeat `guard` (1 of 4 files edited, `.cupel/cache.json`) | `4,799 ms` | **`1,572 ms` (`3.05×` faster)** | `147/166` (`88.6%`) cache hit; `3/3` safety controls caught (`0` false passes) |
-| Repeat `guard` (identical tree, `.cupel/cache.json`) | `5,067 ms` | **`1,014 ms` (`5.00×` faster)** | `166/166` (`100%`) cache hit; invalidates on source/helper/test edits |
-| Stratified sampling (1 large + 3 small PR files, budgets `16/24/40`) | `20/40/53.3%` small-file cov; `13.33%` catch | **`100%` small-file cov; `100%` catch (`7.5×`)** | `7.0` operator diversity across 5 seeds |
-| Local `git log` churn priority (10 files, 2 fix-hotspots) | `16.67%` share; `0/2` caught at budget `6` | **`66.67%` share (`4.0×`); `2/2` caught** | `0` network calls; graceful `{}` fallback outside Git |
-| Compact `--agent` output (`report`/`audit`/`guard`/`diff`) | `928–2,367` tokens (JSON / SARIF) | **`120–237` tokens (`-71.5%` to `-90.0%`)** | All `<= 300` tokens, exact `file:line:col:op` pointers, D5-compliant |
-| Warm Vitest 4/5 & Jest 30 mutation pools | `7.2–9.7 s` (cold spawn) | **`1.6–2.9 s` (`2.9×–5.0×` faster)** | `100%` parity vs cold runs |
-| Engine `audit`/`review` (1,500–4,000 tests) | `5.7–5.9 s` (`O(U²)`) | **`24–56 ms` (`102×–246×` faster)** | Identical reports |
-
-### 3. Paired `SWT-bench Lite` coding-agent evaluation
-
-- **Workflow boundary observed in initial RCT (`v0.9.2` Sonnet, `N=30`):** running unconstrained mutation hardening *pre-fix* on unfixed buggy code caused agents to add `+36%` extra assertions pinning buggy behavior, lowering F2P from `19/30` (`63.33%`) to `14/30` (`46.67%`, `-16.67 pp`), with `3–1–9` `strictKillRate` outcomes across all `13` matched both-F2P pairs ([report](bench/results/swt-bench-ab-v0.9.2/REPORT.md)).
-- **3-Tier `v0.10.0` paired A/B (`N=30` per tier = `90` paired tasks / `180` runs, list-price equiv `\$7.08 → \$7.97`, anti-contamination isolated, official `swtbench.com` `predictions.jsonl`):** pairing compact `--agent` pointer output (`<= 300` tok) with guarded prompting avoided pre-fix over-specification (matching or improving F2P on every tier) and raised matched `StrictKill` on the **54 matched pairs measured in both arms (`2,866` identical mutants/arm)** by **`+2.86 pp`** (`58.48% → 61.34%`, `+82` strictly killed faults: `53` via higher coverage + `29` via assertions; **`11–1–39`** on `51` matched both-F2P pairs, exact two-sided sign test `p = 0.00635`):
-
-| Tier (`30` pairs / matched `M`) | Arm A F2P (Stock) | Arm B F2P (`+ Cupel v0.10.0`) | F2P Delta | Matched `StrictKill` (A → B) | Matched `CoveredKill` (A → B) | Both-F2P `StrictKill` (B win / A win / tie) |
-| --- | ---: | ---: | ---: | ---: | ---: | :---: |
-| **Haiku 5.5** (`30` / `18`) | `18/30` (`60.00%`) | **`18/30` (`60.00%`)** | `0.00 pp` | `52.74% → 61.50%` (**`+8.76 pp`**) | `85.8% → 90.3%` (`+4.5 pp`) | **`4 / 0 / 13`** |
-| **Sonnet 5.5** (`30` / `15`) | `16/30` (`53.33%`) | **`17/30` (`56.67%`)** | **`+3.33 pp`** | `54.58% → 54.58%` (`0.00 pp`) | `86.9% → 86.9%` (`0.0 pp`) | `0 / 0 / 14` |
-| **Opus 5.5** (`30` / `21`) | `22/30` (`73.33%`) | **`23/30` (`76.67%`)** | **`+3.33 pp`** | `65.88% → 65.79%` (`-0.09 pp`) | `89.4% → 90.4%` (`+1.0 pp`) | **`7 / 1 / 12`** |
-| **Aggregate (`90` / `54`)** | `56/90` (`62.22%`) | **`58/90` (`64.44%`)** | **`+2.22 pp`** | `58.48% → 61.34%` (**`+2.86 pp`**) | `87.66% → 89.47%` (`+1.81 pp`) | **`11 / 1 / 39`** (`p = 0.00635`) |
-
-- **Full `276/276` official Docker-graded `SWT-bench Lite` paired A/B (`Opus 5.5`, unmodified `logic-star-ai/swt-bench` harness + ETH SRI `validate-lite-gold-1` baseline):**
-
-| Metric / Exogenous Slice | Arm A (`claude-opus-5.5`) | Arm B (`claude-opus-5.5+cupel-0.10.0`) | Delta / Exact Test |
-| --- | ---: | ---: | --- |
-| Official `src.report` Applicability (`W`) | `98.19%` | `97.10%` | `-1.09 pp` |
-| Official `src.report` Success Rate (`S`) | **`82.97%`** (`229/276`) | **`81.52%`** (`225/276`) | `-1.45 pp` (parity) |
-| Official Coverage Delta (`Δᵃˡˡ`; local Gold Lite `71.97%`, README `71.84%`) | **`80.29%`** | **`79.77%`** | `-0.52 pp` |
-| Unfiltered `276/276` resolved (`evaluation_results`) | `231/276` (`83.70%`, `0` err) | `227/276` (`82.25%`, `1` empty patch) | McNemar `p = 0.6358` (`18` vs `22`) |
-| Stage A runnable (`N=30`; `>=20/30` clean traces) | `23/30` (`76.67%`) | **`24/30` (`80.00%`)** | `+3.33 pp` (statistically indistinguishable, McNemar `p = 1.0`) |
-| Stage B legacy-env (`N=246`; `>=82/246` clean traces) | `208/246` (`84.55%`) | `203/246` (`82.52%`) | `-2.03 pp` (`p = 0.4996`) |
-
-  *Honest boundary disclosure:* Agent inference ran in host Python 3.12 venvs rather than inside vintage 2018–2022 Docker containers. Post-hoc host evaluation measured only `32/276` (`11.6%`) Treatment patches, while final response trace scans logged `>=102/276` (`37.0%`: `>=20/30` modern and `>=82/246` legacy) clean `cupel-audit-tests` runs alongside `117/276` (`42.4%`) host-environment failures (`p = 0.6358` overall; no causal claim on `N=30` `p = 1.0`). Upstream `src.report` excludes 2 resolved Lite instances (`pydata__xarray-4094`, `scikit-learn__scikit-learn-25747`) via its `all` filter union while retaining denominator `276`.
+### 1. SWT-bench Verified & Lite dual-oracle invariance (`v0.11.0`)
 
 - **Self-evaluated `433/433` official Docker-graded `SWT-bench Verified` (not yet submitted; unmodified `logic-star-ai/swt-bench` `be12d4c8` via Epoch AI GHCR mirror / Docker Hub fallback + Rosetta `linux/amd64` + ETH SRI `validate-verified-gold-1`):**
 
@@ -122,6 +72,58 @@ Measured locally on Apple silicon (macOS); raw JSON and methodology in [`bench/r
 | **Arm B (`cupel-v011-select`)** | `100.00%` | **`86.67%` (`52/60`, `[75.83%, 93.09%]`, `+5.00 pp`)** | **`86.67%`** | **`0.00%`** | `64.63%` | **`36 / 36` (`100.0%`)** |
 
   *Honest disclosure:* Paired McNemar `4` wins vs `1` loss (`both = 48`, `neither = 7`, exact `p = 0.3750`); `Δᵃˡˡ` trailed bare Opus by `-4.13 pp` because all 4 Stage 1 prompts requested single-function minimal tests before `focusCoveragePct` ranking (`4820695`) and conditional Opus fallback were added for Verified (`34.4` turns / `$28.21` list equiv vs `5.4` turns / `$8.71` Control).
+
+### 2. Speed, sampling & agent-context benchmarks (measured on `v0.10.0`, unchanged in `v0.11.0`)
+
+Measured locally on Apple silicon (macOS) on `v0.10.0` (core cache, sampling, churn, `--agent`, warm-pool, and engine paths remain unchanged in `v0.11.0`); raw JSON and methodology in [`bench/results/mit-upgrades-v0.9.2/REPORT.md`](bench/results/mit-upgrades-v0.9.2/REPORT.md) and [`CHANGELOG.md`](CHANGELOG.md):
+
+| Workload | Before | After | Safety / Verification |
+| --- | --- | --- | --- |
+| Repeat `guard` (1 of 4 files edited, `.cupel/cache.json`) | `4,799 ms` | **`1,572 ms` (`3.05×` faster)** | `147/166` (`88.6%`) cache hit; `3/3` safety controls caught (`0` false passes) |
+| Repeat `guard` (identical tree, `.cupel/cache.json`) | `5,067 ms` | **`1,014 ms` (`5.00×` faster)** | `166/166` (`100%`) cache hit; invalidates on source/helper/test edits |
+| Stratified sampling (1 large + 3 small PR files, budgets `16/24/40`) | `20/40/53.3%` small-file cov; `13.33%` catch | **`100%` small-file cov; `100%` catch (`7.5×`)** | `7.0` operator diversity across 5 seeds |
+| Local `git log` churn priority (10 files, 2 fix-hotspots) | `16.67%` share; `0/2` caught at budget `6` | **`66.67%` share (`4.0×`); `2/2` caught** | `0` network calls; graceful `{}` fallback outside Git |
+| Compact `--agent` output (`report`/`audit`/`guard`/`diff`) | `928–2,367` tokens (JSON / SARIF) | **`120–237` tokens (`-71.5%` to `-90.0%`)** | All `<= 300` tokens, exact `file:line:col:op` pointers, D5-compliant |
+| Warm Vitest 4/5 & Jest 30 mutation pools | `7.2–9.7 s` (cold spawn) | **`1.6–2.9 s` (`2.9×–5.0×` faster)** | `100%` parity vs cold runs |
+| Engine `audit`/`review` (1,500–4,000 tests) | `5.7–5.9 s` (`O(U²)`) | **`24–56 ms` (`102×–246×` faster)** | Identical reports |
+
+### 3. Prior `SWT-bench Lite` coding-agent A/B evaluations (`v0.9.2`–`v0.10.0`)
+
+- **Workflow boundary observed in initial RCT (`v0.9.2` Sonnet, `N=30`):** running unconstrained mutation hardening *pre-fix* on unfixed buggy code caused agents to add `+36%` extra assertions pinning buggy behavior, lowering F2P from `19/30` (`63.33%`) to `14/30` (`46.67%`, `-16.67 pp`), with `3–1–9` `strictKillRate` outcomes across all `13` matched both-F2P pairs ([report](bench/results/swt-bench-ab-v0.9.2/REPORT.md)).
+- **3-Tier `v0.10.0` paired A/B (`N=30` per tier = `90` paired tasks / `180` runs, list-price equiv `$7.08 → $7.97`, anti-contamination isolated, official `swtbench.com` `predictions.jsonl`):** pairing compact `--agent` pointer output (`<= 300` tok) with guarded prompting avoided pre-fix over-specification (matching or improving F2P on every tier) and raised matched `StrictKill` on the **54 matched pairs measured in both arms (`2,866` identical mutants/arm)** by **`+2.86 pp`** (`58.48% → 61.34%`, `+82` strictly killed faults: `53` via higher coverage + `29` via assertions; **`11–1–39`** on `51` matched both-F2P pairs, exact two-sided sign test `p = 0.00635`):
+
+| Tier (`30` pairs / matched `M`) | Arm A F2P (Stock) | Arm B F2P (`+ Cupel v0.10.0`) | F2P Delta | Matched `StrictKill` (A → B) | Matched `CoveredKill` (A → B) | Both-F2P `StrictKill` (B win / A win / tie) |
+| --- | ---: | ---: | ---: | ---: | ---: | :---: |
+| **Haiku 5.5** (`30` / `18`) | `18/30` (`60.00%`) | **`18/30` (`60.00%`)** | `0.00 pp` | `52.74% → 61.50%` (**`+8.76 pp`**) | `85.8% → 90.3%` (`+4.5 pp`) | **`4 / 0 / 13`** |
+| **Sonnet 5.5** (`30` / `15`) | `16/30` (`53.33%`) | **`17/30` (`56.67%`)** | **`+3.33 pp`** | `54.58% → 54.58%` (`0.00 pp`) | `86.9% → 86.9%` (`0.0 pp`) | `0 / 0 / 14` |
+| **Opus 5.5** (`30` / `21`) | `22/30` (`73.33%`) | **`23/30` (`76.67%`)** | **`+3.33 pp`** | `65.88% → 65.79%` (`-0.09 pp`) | `89.4% → 90.4%` (`+1.0 pp`) | **`7 / 1 / 12`** |
+| **Aggregate (`90` / `54`)** | `56/90` (`62.22%`) | **`58/90` (`64.44%`)** | **`+2.22 pp`** | `58.48% → 61.34%` (**`+2.86 pp`**) | `87.66% → 89.47%` (`+1.81 pp`) | **`11 / 1 / 39`** (`p = 0.00635`) |
+
+- **Full `276/276` official Docker-graded `SWT-bench Lite` paired A/B (`Opus 5.5`, unmodified `logic-star-ai/swt-bench` harness + ETH SRI `validate-lite-gold-1` baseline):**
+
+| Metric / Exogenous Slice | Arm A (`claude-opus-5.5`) | Arm B (`claude-opus-5.5+cupel-0.10.0`) | Delta / Exact Test |
+| --- | ---: | ---: | --- |
+| Official `src.report` Applicability (`W`) | `98.19%` | `97.10%` | `-1.09 pp` |
+| Official `src.report` Success Rate (`S`) | **`82.97%`** (`229/276`) | **`81.52%`** (`225/276`) | `-1.45 pp` (parity) |
+| Official Coverage Delta (`Δᵃˡˡ`; local Gold Lite `71.97%`, README `71.84%`) | **`80.29%`** | **`79.77%`** | `-0.52 pp` |
+| Unfiltered `276/276` resolved (`evaluation_results`) | `231/276` (`83.70%`, `0` err) | `227/276` (`82.25%`, `1` empty patch) | McNemar `p = 0.6358` (`18` vs `22`) |
+| Stage A runnable (`N=30`; `>=20/30` clean traces) | `23/30` (`76.67%`) | **`24/30` (`80.00%`)** | `+3.33 pp` (statistically indistinguishable, McNemar `p = 1.0`) |
+| Stage B legacy-env (`N=246`; `>=82/246` clean traces) | `208/246` (`84.55%`) | `203/246` (`82.52%`) | `-2.03 pp` (`p = 0.4996`) |
+
+  *Honest boundary disclosure:* Agent inference ran in host Python 3.12 venvs rather than inside vintage 2018–2022 Docker containers. Post-hoc host evaluation measured only `32/276` (`11.6%`) Treatment patches, while final response trace scans logged `>=102/276` (`37.0%`: `>=20/30` modern and `>=82/246` legacy) clean `cupel-audit-tests` runs alongside `117/276` (`42.4%`) host-environment failures (`p = 0.6358` overall; no causal claim on `N=30` `p = 1.0`). Upstream `src.report` excludes 2 resolved Lite instances (`pydata__xarray-4094`, `scikit-learn__scikit-learn-25747`) via its `all` filter union while retaining denominator `276`.
+
+### 4. Real-world OSS audit (`11/15` public repos, `v0.9.2`, `$0.00` LLM spend)
+
+Audited 15 public TypeScript/JavaScript and Python repositories with green CI (`v0.9.2`; 4/15 excluded for monorepo/native build prerequisites or a disclosed pytest dynamic-nodeid edge case on `pallets/jinja`). Full report: [`bench/results/state-of-ai-tests-v0.9.2/REPORT.md`](bench/results/state-of-ai-tests-v0.9.2/REPORT.md).
+
+| Metric | Measured Result |
+| --- | --- |
+| Collected tests audited (`11` repos) | **20,679** tests (including `152` skipped) across **5** JS/TS + **6** Python repos |
+| Mutants evaluated (`covered` / `total`) | **1,353** covered / **2,030** evaluated (`677` no-coverage; plus `22` errored) |
+| `CoveredKill` (`K/(K+T+S)`) vs naive kill rate | **76.50%** (`1,035` killed; `50.99%` overall `StrictKill = K/(K+T+S+NC)`) vs **80.41%** naive (**+3.92 pp** timeout inflation; `53` timeouts strictly separated) |
+| Worst timeout inflation | `ai/nanoid`: **32/124** covered timeouts (**+25.81 pp**); `jd/tenacity`: **17/178** covered timeouts (**+9.55 pp**; `196` evaluated incl. `18` uncovered) |
+| Real PR G6 failure behind green CI | `punkpeye/fastmcp` failed guard G6 (`exit 1`) despite **2,208** passing tests (sampled run with unproven witness; lost mutant outside diff) |
+| Certifying witness transparency | `czlonkowski/n8n-mcp` disclosed **202** unmeasured sources up front |
 
 ---
 
