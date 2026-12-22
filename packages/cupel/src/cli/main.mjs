@@ -203,10 +203,33 @@ function version() {
   return JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 }
 
+function expandVariadicTests(argv) {
+  const out = [];
+  for (let i = 0; i < argv.length; i++) {
+    const tok = argv[i];
+    if (tok === '--tests') {
+      out.push(tok);
+      if (i + 1 < argv.length) out.push(argv[++i]);
+      while (i + 1 < argv.length && !argv[i + 1].startsWith('-')) {
+        out.push('--tests', argv[++i]);
+      }
+    } else if (tok.startsWith('--tests=')) {
+      out.push(tok);
+      while (i + 1 < argv.length && !argv[i + 1].startsWith('-')) {
+        out.push('--tests', argv[++i]);
+      }
+    } else {
+      out.push(tok);
+    }
+  }
+  return out;
+}
+
 function parse(command, argv) {
   const spec = COMMANDS[command];
+  const normalized = command === 'collect-node' ? expandVariadicTests(argv) : argv;
   try {
-    return parseArgs({ args: argv, options: { ...COMMON, ...spec.options }, allowPositionals: !!spec.positionals, strict: true });
+    return parseArgs({ args: normalized, options: { ...COMMON, ...spec.options }, allowPositionals: !!spec.positionals, strict: true });
   } catch (e) {
     throw usage(`${command}: ${e.message}\nusage: ${spec.usage}`);
   }

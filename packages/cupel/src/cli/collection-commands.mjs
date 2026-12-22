@@ -3,6 +3,7 @@ import { readFileSync, rmSync, mkdirSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve, relative, sep, join, dirname, isAbsolute } from 'node:path';
 import { run } from '../engine/index.mjs';
+import { globMatches, isGlobPattern } from '../engine/match.mjs';
 import { validate as schemaValidate } from '../engine/schema.mjs';
 import { cmp } from '../engine/order.mjs';
 import { usage, environment, EXIT_OK, EXIT_FAILED } from './errors.mjs';
@@ -45,16 +46,23 @@ export const collectionCommands = {
     const configErrors = schemaValidate(ctx.schemas.config, ctx.config);
     if (configErrors.length) throw usage(`invalid config: ${configErrors[0].path}: ${configErrors[0].message}`);
     const cfg = ctx.effective();
-    const { collectNode, resolveTestFiles, CollectorError } = await import('../collect/node/index.mjs');
+    const { collectNode, defaultNodeTestGlobs, resolveTestFiles, CollectorError } = await import('../collect/node/index.mjs');
     let files;
     if (o.tests) {
-      const suite = new Set(resolveTestFiles(ctx.root, null, cfg.runners?.node?.tests ?? 'tests/**/*.test.mjs'));
-      files = [...new Set(o.tests.map((file) => {
+      const suiteList = resolveTestFiles(ctx.root, null, cfg.runners?.node?.tests ?? defaultNodeTestGlobs(ctx.root));
+      const suite = new Set(suiteList);
+      files = [...new Set(o.tests.flatMap((file) => {
+        if (isGlobPattern(file)) {
+          const clean = file.replace(/^\.\//, '');
+          const matched = suiteList.filter((rel) => globMatches(clean, rel));
+          if (!matched.length) throw usage(`--tests pattern matched 0 files in configured suite: ${file}`);
+          return matched;
+        }
         let relativeFile;
         try { relativeFile = relative(ctx.root, realpathSync(resolve(ctx.root, file))).split(sep).join('/'); }
         catch { throw usage(`--tests file does not exist: ${file}`); }
         if (!suite.has(relativeFile)) throw usage(`--tests file is not in configured suite: ${file}`);
-        return relativeFile;
+        return [relativeFile];
       }))].sort(cmp);
     }
     const output = ctx.path(o.out ?? join(ctx.root, '.cupel/input.json'));

@@ -11,7 +11,7 @@ import { cmp } from '../engine/order.mjs';
 import { pct } from '../engine/rational.mjs';
 import { validate as schemaValidate } from '../engine/schema.mjs';
 import { isDeclarationFile } from '../lang/js/declaration.mjs';
-import { resolveTestFiles } from '../collect/node/index.mjs';
+import { defaultNodeTestGlobs, resolveTestFiles } from '../collect/node/index.mjs';
 import { previousInput } from '../mutate/reuse.mjs';
 import { applyBuiltInto, applyScopeUnmeasured } from './built-into.mjs';
 import { collectTree, mutate, requireCollector } from './collect.mjs';
@@ -424,7 +424,7 @@ export async function diffCommand(ctx) {
 
   if (isNodeOnly) {
     const configuredGlob = cfg.runners?.node?.tests;
-    suiteFiles = resolveTestFiles(ctx.root, null, configuredGlob ?? DEFAULT_NODE_TESTS, ctx.log, ctx.skipped);
+    suiteFiles = resolveTestFiles(ctx.root, null, configuredGlob ?? defaultNodeTestGlobs(ctx.root, ctx.log, ctx.skipped), ctx.log, ctx.skipped);
     if (!suiteFiles.length && !configuredGlob) suiteFiles = detectedNodeFiles(ctx.root).sort(cmp);
     const suiteSet = new Set(suiteFiles);
 

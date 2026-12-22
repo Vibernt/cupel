@@ -33,7 +33,7 @@ import { availableParallelism } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { scriptRel } from './script-path.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { globMatches } from '../../engine/match.mjs';
+import { globMatches, isGlobPattern } from '../../engine/match.mjs';
 import { isDeclarationFile } from '../../lang/js/declaration.mjs';
 import { cmp } from '../../engine/order.mjs';
 import { analyse, coveredLines, formatLines, unionLines } from './lines.mjs';
@@ -50,7 +50,81 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const HOOK = pathToFileURL(join(HERE, 'hook.mjs')).href;
 const REPORTER = pathToFileURL(join(HERE, 'reporter.mjs')).href;
 const SPEC = 'cupel-spec/1';
-const DEFAULT_TESTS = 'tests/**/*.test.mjs';
+const DEFAULT_TESTS = '{test,tests}/**/*.test.{mjs,js,cjs}';
+const NODE_TEST_VALUE_FLAGS = new Set([
+  '--test-reporter', '--test-reporter-destination', '--test-name-pattern', '--test-skip-pattern',
+  '--test-concurrency', '--test-shard', '--test-timeout', '--test-global-setup',
+  '--import', '--require', '-r', '--loader', '--conditions', '-C', '--env-file', '--env-file-if-exists',
+]);
+
+function splitShellWords(cmd) {
+  const words = [];
+  let cur = '';
+  let quote = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+      else if (ch === '\\' && quote === '"' && i + 1 < cmd.length) cur += cmd[++i];
+      else cur += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (/\s/.test(ch)) {
+      if (cur) { words.push(cur); cur = ''; }
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur) words.push(cur);
+  return words;
+}
+
+/**
+ * Extracts explicit `node --test <glob>...` patterns from `package.json` `scripts.test` when present.
+ */
+export function extractNodeTestGlobsFromPackageJson(root) {
+  const pkgPath = join(root, 'package.json');
+  if (!existsSync(pkgPath)) return [];
+  let script;
+  try {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    script = typeof pkg?.scripts?.test === 'string' ? pkg.scripts.test : '';
+  } catch {
+    return [];
+  }
+  if (!script || !/\bnode\b/.test(script) || !/--test\b/.test(script)) return [];
+  const patterns = [];
+  for (const segment of script.split(/&&|\|\||;/)) {
+    const words = splitShellWords(segment.trim());
+    const testIdx = words.indexOf('--test');
+    if (testIdx < 0) continue;
+    const nodeIdx = words.findIndex((w) => /(?:^|\/)node(?:\.exe)?$/.test(w));
+    if (nodeIdx < 0 || nodeIdx > testIdx) continue;
+    for (let i = testIdx + 1; i < words.length; i++) {
+      const w = words[i];
+      if (w === '--') break;
+      if (w.startsWith('-')) {
+        if (!w.includes('=') && NODE_TEST_VALUE_FLAGS.has(w)) i++;
+        continue;
+      }
+      const clean = w.replace(/^\.\//, '');
+      if (clean) patterns.push(clean);
+    }
+  }
+  return patterns;
+}
+
+// Resolves default node:test glob(s) for root: prefers package.json scripts.test
+// `node --test <glob>` patterns when they match files, else `{test,tests}/**/*.test.{mjs,js,cjs}`.
+export function defaultNodeTestGlobs(root, log = () => {}, diagnostics = []) {
+  const fromPkg = extractNodeTestGlobsFromPackageJson(root);
+  if (fromPkg.length) {
+    const allFiles = walk(root, () => false, log, diagnostics);
+    const matched = fromPkg.filter((pat) => allFiles.some((f) => globMatches(pat, f)));
+    if (matched.length) return matched;
+  }
+  return [DEFAULT_TESTS];
+}
 const SOURCE_EXT = /\.(mjs|cjs|js|mts|cts|ts|jsx|tsx)$/;
 const JSX_SOURCE = /\.[jt]sx$/;
 import { JSX_IN_CHILD, JSX_NOT_LOADED, JSX_NO_MAP, JSX_NO_TYPESCRIPT, JSX_UNPARSED, SOURCE_NO_MAP } from './jsx-reasons.mjs';
@@ -98,7 +172,13 @@ function walk(root, skipDir = () => false, log = () => {}, diagnostics = []) {
 
 export function resolveTestFiles(root, files, glob, log = () => {}, diagnostics = []) {
   if (files && files.length) {
+    let allFiles = null;
     return [...new Set(files.flatMap((f) => {
+      if (isGlobPattern(f)) {
+        allFiles ??= walk(root, () => false, log, diagnostics);
+        const clean = f.replace(/^\.\//, '');
+        return allFiles.filter((p) => globMatches(clean, p));
+      }
       try {
         const abs = isAbsolute(f) ? f : join(root, f);
         if (!existsSync(abs)) throw new Error('test file not found');
@@ -109,7 +189,8 @@ export function resolveTestFiles(root, files, glob, log = () => {}, diagnostics 
       }
     }))].sort(cmp);
   }
-  return walk(root, () => false, log, diagnostics).filter((f) => globMatches(glob, f));
+  const globs = glob == null ? defaultNodeTestGlobs(root, log, diagnostics) : (Array.isArray(glob) ? glob : [glob]);
+  return walk(root, () => false, log, diagnostics).filter((f) => globs.some((g) => globMatches(g, f)));
 }
 
 /**
@@ -254,13 +335,15 @@ export async function collectNode({ root, config = {}, files, runs = 2, recheck 
   root = realpathSync(resolve(root));
   runs = Math.max(1, Math.trunc(runs ?? 1));
   const runner = config?.runners?.node ?? {};
-  const suiteFiles = resolveTestFiles(root, null, runner.tests ?? DEFAULT_TESTS, log, diagnostics);
-  if (!suiteFiles.length && (shard || !files)) throw new CollectorError(`no test files match ${runner.tests ?? DEFAULT_TESTS} in ${root}`);
-  const selected = files ? resolveTestFiles(root, files, runner.tests ?? DEFAULT_TESTS, log, diagnostics) : suiteFiles;
+  const effectiveGlobs = runner.tests ?? defaultNodeTestGlobs(root, log, diagnostics);
+  const globLabel = Array.isArray(effectiveGlobs) ? effectiveGlobs.join(', ') : effectiveGlobs;
+  const suiteFiles = resolveTestFiles(root, null, effectiveGlobs, log, diagnostics);
+  if (!suiteFiles.length && (shard || !files)) throw new CollectorError(`no test files match ${globLabel} in ${root}`);
+  const selected = files ? resolveTestFiles(root, files, effectiveGlobs, log, diagnostics) : suiteFiles;
   const allowed = new Set(suiteFiles);
   if (strict) for (const file of selected) if (!allowed.has(file)) throw new CollectorError(`test file is not in configured suite: ${file}`);
   const testFiles = shard ? suiteFiles.filter((_, k) => k % shard.total === shard.index - 1) : selected;
-  if (!testFiles.length && !shard) throw new CollectorError(`no test files match ${runner.tests ?? DEFAULT_TESTS} in ${root}`);
+  if (!testFiles.length && !shard) throw new CollectorError(`no test files match ${globLabel} in ${root}`);
   const digest = (value) => `sha256:${createHash('sha256').update(value).digest('hex')}`;
   const fileHashes = (list) => sortedObject(list.map((file) => [file, digest(readFileSync(join(root, file)))]));
   const suiteHash = shard ? digest(JSON.stringify(Object.entries(fileHashes(suiteFiles)))) : null;

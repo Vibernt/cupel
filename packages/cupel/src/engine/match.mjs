@@ -53,18 +53,82 @@ export const anyWordMatches = (words, text) => {
 
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const cache = new Map();
+const MAX_BRACE_EXPANSIONS = 128;
 
 /**
- * Compiles a glob to an anchored regular expression.
- * - A segment that is exactly `**` matches zero or more whole path segments.
- * - `*` matches any run of characters except `/`; `?` one character except `/`.
- * - `**` inside a segment (such as `a**b`) is not a whole segment: with `loose` it matches any
- *   run including `/`, otherwise it behaves as `*`. Critical globs are loose and minor globs
- *   strict, so the ambiguous form always errs towards protecting tests (SPEC section 5).
+ * Expands balanced `{a,b}` brace groups (containing at least one `,`) into a list of globs.
+ * Groups without `,` (like `{foo}`) and unbalanced braces are kept literal.
  */
-export function globToRegExp(glob, loose) {
-  const key = `${loose ? 1 : 0}\u0000${glob}`;
-  if (cache.has(key)) return cache.get(key);
+export function expandBraces(glob) {
+  let results = [glob];
+  let expanded = true;
+  while (expanded) {
+    expanded = false;
+    const next = [];
+    for (const pat of results) {
+      let open = -1;
+      let close = -1;
+      let depth = 0;
+      let hasCommaAtDepth1 = false;
+      for (let i = 0; i < pat.length; i++) {
+        const ch = pat[i];
+        if (ch === '{') {
+          if (depth === 0) {
+            open = i;
+            hasCommaAtDepth1 = false;
+          }
+          depth++;
+        } else if (ch === ',' && depth === 1) {
+          hasCommaAtDepth1 = true;
+        } else if (ch === '}' && depth > 0) {
+          depth--;
+          if (depth === 0) {
+            if (hasCommaAtDepth1) {
+              close = i;
+              break;
+            }
+            open = -1;
+          }
+        }
+      }
+      if (open >= 0 && close > open) {
+        const prefix = pat.slice(0, open);
+        const suffix = pat.slice(close + 1);
+        const inner = pat.slice(open + 1, close);
+        const parts = [];
+        let start = 0;
+        let d = 0;
+        for (let i = 0; i < inner.length; i++) {
+          if (inner[i] === '{') d++;
+          else if (inner[i] === '}') d--;
+          else if (inner[i] === ',' && d === 0) {
+            parts.push(inner.slice(start, i));
+            start = i + 1;
+          }
+        }
+        parts.push(inner.slice(start));
+        if (next.length + parts.length <= MAX_BRACE_EXPANSIONS) {
+          for (const part of parts) next.push(`${prefix}${part}${suffix}`);
+          expanded = true;
+        } else {
+          next.push(pat);
+        }
+      } else {
+        next.push(pat);
+      }
+    }
+    results = next;
+  }
+  return results;
+}
+
+export function isGlobPattern(text) {
+  if (typeof text !== 'string') return false;
+  if (text.includes('*') || text.includes('?')) return true;
+  return expandBraces(text).length > 1;
+}
+
+function singleGlobToSource(glob, loose) {
   const isGlobstar = (s) => /^\*\*+$/.test(s);
   // Consecutive `**` segments match the same as one.
   const segs = glob.split('/').filter((s, i, all) => !(isGlobstar(s) && i > 0 && isGlobstar(all[i - 1])));
@@ -84,7 +148,26 @@ export function globToRegExp(glob, loose) {
     if (!first && !isGlobstar(segs[i - 1])) re += '/';
     re += segmentToRegExp(seg, loose);
   }
-  const compiled = new RegExp(`^${re}$`, 'su');
+  return re;
+}
+
+/**
+ * Compiles a glob to an anchored regular expression.
+ * - A segment that is exactly `**` matches zero or more whole path segments.
+ * - `*` matches any run of characters except `/`; `?` one character except `/`.
+ * - Balanced `{a,b}` brace groups expand into alternatives.
+ * - `**` inside a segment (such as `a**b`) is not a whole segment: with `loose` it matches any
+ *   run including `/`, otherwise it behaves as `*`. Critical globs are loose and minor globs
+ *   strict, so the ambiguous form always errs towards protecting tests (SPEC section 5).
+ */
+export function globToRegExp(glob, loose) {
+  const key = `${loose ? 1 : 0}\u0000${glob}`;
+  if (cache.has(key)) return cache.get(key);
+  const alts = expandBraces(glob);
+  const body = alts.length === 1
+    ? singleGlobToSource(alts[0], loose)
+    : `(?:${alts.map((a) => singleGlobToSource(a, loose)).join('|')})`;
+  const compiled = new RegExp(`^${body}$`, 'su');
   cache.set(key, compiled);
   return compiled;
 }

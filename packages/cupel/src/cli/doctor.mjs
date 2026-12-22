@@ -7,14 +7,14 @@ import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { effectiveConfig } from '../engine/config.mjs';
 import { run } from '../engine/index.mjs';
-import { resolveTestFiles } from '../collect/node/index.mjs';
+import { defaultNodeTestGlobs, resolveTestFiles } from '../collect/node/index.mjs';
 import { resolveVitest } from '../collect/vitest/index.mjs';
 import { resolveJest } from '../collect/jest/process.mjs';
 import { llvmCandidateDirs } from '../collect/cargo/index.mjs';
 import { EXIT_FAILED, EXIT_OK, usage } from './errors.mjs';
 import { gitRoot } from './git.mjs';
 import { painter } from './human.mjs';
-import { detectRunners, detectedConfig } from './runner-discovery.mjs';
+import { detectRunners, detectedConfig, workspaceDirs } from './runner-discovery.mjs';
 
 const PY_SRC = fileURLToPath(new URL('../../../cupel-py/src/', import.meta.url));
 const CUPEL_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
@@ -67,13 +67,29 @@ function probe(cmd, args, { cwd, env } = {}) {
   return { ok: !r.error && r.status === 0, stdout: (r.stdout ?? '').trim(), stderr: (r.stderr ?? '').trim(), error: r.error?.message };
 }
 
+function hasRootPythonProject(root) {
+  try {
+    return readdirSync(root).some((name) =>
+      name === 'pyproject.toml'
+      || name === 'pytest.ini'
+      || name === 'setup.cfg'
+      || name === 'setup.py'
+      || name === 'tox.ini'
+      || /^requirements(?:[-_.].+)?\.txt$/i.test(name),
+    );
+  } catch {
+    return false;
+  }
+}
+
 function checkNodeRunner(root, cfg, autoDetected) {
-  const glob = cfg.runners?.node?.tests ?? (autoDetected ? detectedConfig(root, 'node').tests : undefined) ?? 'tests/**/*.test.mjs';
+  const glob = cfg.runners?.node?.tests ?? (autoDetected ? detectedConfig(root, 'node').tests : undefined) ?? defaultNodeTestGlobs(root);
+  const globLabel = Array.isArray(glob) ? glob.join(', ') : glob;
   const files = resolveTestFiles(root, null, glob);
   if (!files.length) {
-    return { id: 'runner:node', status: 'fail', message: `node:test matched 0 files for "${glob}"`, remedy: 'Set runners.node.tests in cupel.json to your test file glob.' };
+    return { id: 'runner:node', status: 'fail', message: `node:test matched 0 files for "${globLabel}"`, remedy: 'Set runners.node.tests in cupel.json to your test file glob.' };
   }
-  return { id: 'runner:node', status: 'ok', message: `node:test ready (${files.length} test file${files.length === 1 ? '' : 's'} matched for "${glob}")` };
+  return { id: 'runner:node', status: 'ok', message: `node:test ready (${files.length} test file${files.length === 1 ? '' : 's'} matched for "${globLabel}")` };
 }
 
 function checkVitestRunner(root) {
@@ -81,6 +97,14 @@ function checkVitestRunner(root) {
     const v = resolveVitest(root);
     return { id: 'runner:vitest', status: 'ok', message: `Vitest ${v.version} resolved` };
   } catch (e) {
+    for (const dir of workspaceDirs(root)) {
+      try {
+        const v = resolveVitest(dir);
+        return { id: 'runner:vitest', status: 'ok', message: `Vitest ${v.version} resolved (workspace)` };
+      } catch {
+        // try next workspace
+      }
+    }
     return { id: 'runner:vitest', status: 'fail', message: e.message, remedy: 'Install Vitest 3, 4 or 5 in the project dependencies.' };
   }
 }
@@ -91,22 +115,33 @@ function checkJestRunner(root) {
     const note = j.version === '30.2.0' ? '' : ' (verified support target is 30.2.0)';
     return { id: 'runner:jest', status: j.version === '30.2.0' ? 'ok' : 'warn', message: `Jest ${j.version} resolved${note}` };
   } catch (e) {
+    for (const dir of workspaceDirs(root)) {
+      try {
+        const j = resolveJest(dir);
+        const note = j.version === '30.2.0' ? '' : ' (verified support target is 30.2.0)';
+        return { id: 'runner:jest', status: j.version === '30.2.0' ? 'ok' : 'warn', message: `Jest ${j.version} resolved (workspace)${note}` };
+      } catch {
+        // try next workspace
+      }
+    }
     return { id: 'runner:jest', status: 'fail', message: e.message, remedy: 'Install Jest 30.2.0 with jest-environment-node in the project dependencies.' };
   }
 }
 
-function checkPytestRunner(root, env) {
+function checkPytestRunner(root, env, { optional = false } = {}) {
   const pyEnv = { ...env, PYTHONPATH: [PY_SRC, env.PYTHONPATH].filter(Boolean).join(delimiter), PYTHONDONTWRITEBYTECODE: '1' };
+  const failStatus = optional ? 'warn' : 'fail';
+  const wrapMsg = (msg) => (optional ? `optional pytest skipped (no root pyproject.toml/pytest.ini/requirements*.txt; ${msg})` : msg);
   const ver = probe('python3', ['-c', 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}")'], { cwd: root, env: pyEnv });
-  if (!ver.ok) return { id: 'runner:pytest', status: 'fail', message: 'python3 not found on PATH', remedy: 'Install Python 3.12+ and make python3 available on PATH.' };
+  if (!ver.ok) return { id: 'runner:pytest', status: failStatus, message: wrapMsg('python3 not found on PATH'), remedy: 'Install Python 3.12+ and make python3 available on PATH.' };
   const [maj, min] = ver.stdout.split('.').map(Number);
   if (maj < 3 || (maj === 3 && min < 12)) {
-    return { id: 'runner:pytest', status: 'fail', message: `Python ${ver.stdout} is below 3.12 (sys.monitoring required)`, remedy: 'Use Python 3.12 or newer.' };
+    return { id: 'runner:pytest', status: failStatus, message: wrapMsg(`Python ${ver.stdout} is below 3.12 (sys.monitoring required)`), remedy: 'Use Python 3.12 or newer.' };
   }
   const mods = probe('python3', ['-c', 'import vibernt_cupel, pytest; print(pytest.__version__)'], { cwd: root, env: pyEnv });
   if (!mods.ok) {
     const detail = mods.stderr.split('\n').at(-1) || mods.error || 'import failed';
-    return { id: 'runner:pytest', status: 'fail', message: `Python ${ver.stdout}: ${detail}`, remedy: 'Install pytest and the vibernt-cupel Python collector wheel into the active environment.' };
+    return { id: 'runner:pytest', status: failStatus, message: wrapMsg(`Python ${ver.stdout}: ${detail}`), remedy: 'Install pytest and the vibernt-cupel Python collector wheel into the active environment.' };
   }
   return { id: 'runner:pytest', status: 'ok', message: `Python ${ver.stdout} + pytest ${mods.stdout} + vibernt_cupel ready` };
 }
@@ -202,7 +237,10 @@ export async function doctorCommand(ctx) {
       if (name === 'node') checks.push(checkNodeRunner(root, cfg ?? {}, !configured.length));
       else if (name === 'vitest') checks.push(checkVitestRunner(root));
       else if (name === 'jest') checks.push(checkJestRunner(root));
-      else if (name === 'pytest') checks.push(checkPytestRunner(root, ctx.env));
+      else if (name === 'pytest') {
+        const optional = !configured.includes('pytest') && !hasRootPythonProject(root) && runners.some((r) => r !== 'pytest');
+        checks.push(checkPytestRunner(root, ctx.env, { optional }));
+      }
       else if (name === 'cargo') checks.push(checkCargoRunner(root, ctx.env));
       else if (name === 'go') checks.push(checkGoRunner(root, ctx.env));
       else if (name === 'minitest') checks.push(checkRubyRunner(root, ctx.env));

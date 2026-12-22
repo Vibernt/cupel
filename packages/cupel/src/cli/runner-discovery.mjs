@@ -1,6 +1,107 @@
 // Find every configured-free test runner with tests in a repository.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { extractNodeTestGlobsFromPackageJson } from '../collect/node/index.mjs';
+
+/**
+ * Discovers workspace package directories in a monorepo (`package.json` `workspaces`,
+ * plus conventional `apps/*` and `packages/*` subdirectories).
+ */
+export function workspaceDirs(root) {
+  const dirs = [];
+  const seen = new Set([root]);
+  const addDir = (dir) => {
+    if (seen.has(dir) || !existsSync(dir)) return;
+    try {
+      if (!statSync(dir).isDirectory()) return;
+    } catch {
+      return;
+    }
+    seen.add(dir);
+    dirs.push(dir);
+  };
+
+  const pkgFile = join(root, 'package.json');
+  if (existsSync(pkgFile)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgFile, 'utf8'));
+      const raw = Array.isArray(pkg?.workspaces)
+        ? pkg.workspaces
+        : (Array.isArray(pkg?.workspaces?.packages) ? pkg.workspaces.packages : []);
+      for (const pat of raw) {
+        if (typeof pat !== 'string' || pat.startsWith('!')) continue;
+        const clean = pat.replace(/^\.\//, '').replace(/\/+$/, '');
+        if (clean.endsWith('/*')) {
+          const base = join(root, clean.slice(0, -2));
+          if (existsSync(base)) {
+            for (const e of readdirSync(base, { withFileTypes: true })) {
+              if (e.isDirectory() && !e.name.startsWith('.')) addDir(join(base, e.name));
+            }
+          }
+        } else if (!clean.includes('*')) {
+          addDir(join(root, clean));
+        }
+      }
+    } catch {
+      // ignore malformed package.json
+    }
+  }
+
+  for (const parent of ['apps', 'packages']) {
+    const base = join(root, parent);
+    if (!existsSync(base)) continue;
+    try {
+      for (const e of readdirSync(base, { withFileTypes: true })) {
+        if (!e.isDirectory() || e.name.startsWith('.')) continue;
+        const sub = join(base, e.name);
+        if (existsSync(join(sub, 'package.json')) || existsSync(join(sub, 'test')) || existsSync(join(sub, 'tests'))) {
+          addDir(sub);
+        }
+      }
+    } catch {
+      // ignore unreadable dirs
+    }
+  }
+
+  return dirs;
+}
+
+function hasVitestInDir(dir) {
+  const packageFile = join(dir, 'package.json');
+  if (existsSync(packageFile)) {
+    try {
+      const pkg = JSON.parse(readFileSync(packageFile, 'utf8'));
+      if (pkg.dependencies?.vitest || pkg.devDependencies?.vitest || pkg.optionalDependencies?.vitest) return true;
+    } catch {
+      // ignore
+    }
+  }
+  try {
+    return readdirSync(dir).some((name) => {
+      if (/^vitest\.config\.[cm]?[jt]s$/.test(name)) return true;
+      return /^vite\.config\.[cm]?[jt]s$/.test(name) && /\btest\s*:/.test(readFileSync(join(dir, name), 'utf8'));
+    });
+  } catch {
+    return false;
+  }
+}
+
+function hasJestInDir(dir) {
+  const packageFile = join(dir, 'package.json');
+  if (existsSync(packageFile)) {
+    try {
+      const pkg = JSON.parse(readFileSync(packageFile, 'utf8'));
+      if (pkg.dependencies?.jest || pkg.devDependencies?.jest || pkg.optionalDependencies?.jest) return true;
+    } catch {
+      // ignore
+    }
+  }
+  try {
+    return readdirSync(dir).some((name) => /^jest\.config\.[cm]?[jt]s$/.test(name));
+  } catch {
+    return false;
+  }
+}
 
 function jsTestFiles(root) {
   const found = [];
@@ -53,25 +154,14 @@ function hasRubyTests(dir) {
 
 export function isVitestProject(root, cfg) {
   if (cfg.runners?.vitest) return true;
-  const packageFile = join(root, 'package.json');
-  if (existsSync(packageFile)) {
-    const pkg = JSON.parse(readFileSync(packageFile, 'utf8'));
-    if (pkg.dependencies?.vitest || pkg.devDependencies?.vitest || pkg.optionalDependencies?.vitest) return true;
-  }
-  return readdirSync(root).some((name) => {
-    if (/^vitest\.config\.[cm]?[jt]s$/.test(name)) return true;
-    return /^vite\.config\.[cm]?[jt]s$/.test(name) && /\btest\s*:/.test(readFileSync(join(root, name), 'utf8'));
-  });
+  if (hasVitestInDir(root)) return true;
+  return workspaceDirs(root).some((dir) => hasVitestInDir(dir));
 }
 
 export function isJestProject(root, cfg) {
   if (cfg.runners?.jest) return true;
-  const packageFile = join(root, 'package.json');
-  if (existsSync(packageFile)) {
-    const pkg = JSON.parse(readFileSync(packageFile, 'utf8'));
-    if (pkg.dependencies?.jest || pkg.devDependencies?.jest || pkg.optionalDependencies?.jest) return true;
-  }
-  return readdirSync(root).some(name => /^jest\.config\.[cm]?[jt]s$/.test(name));
+  if (hasJestInDir(root)) return true;
+  return workspaceDirs(root).some((dir) => hasJestInDir(dir));
 }
 
 export function detectRunners(root, cfg) {
@@ -94,6 +184,8 @@ export function detectRunners(root, cfg) {
 
 export function detectedConfig(root, name) {
   if (name === 'node') {
+    const pkgGlobs = extractNodeTestGlobsFromPackageJson(root);
+    if (pkgGlobs.length === 1) return { tests: pkgGlobs[0] };
     const file = detectedNodeFiles(root)[0];
     const extension = file?.match(/\.(test|spec)\.([cm]?[jt]sx?)$/);
     return extension ? { tests: `**/*.${extension[1]}.${extension[2]}` } : {};
