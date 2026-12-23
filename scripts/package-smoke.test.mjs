@@ -69,7 +69,7 @@ test('npm tarball installs offline and runs CLI, guard, and MCP smoke checks', (
   assert.equal(manifest.private, undefined);
   assert.equal(manifest.publishConfig?.access, 'public');
   assert.equal(manifest.license, 'MIT');
-  assert.equal(manifest.version, '0.11.0');
+  assert.equal(manifest.version, '0.11.1');
   for (const legalFile of ['LICENSE', 'NOTICE']) {
     assert.deepEqual(readFileSync(join(PACKAGE, legalFile)), readFileSync(join(ROOT, legalFile)), `${legalFile} copy drifted`);
   }

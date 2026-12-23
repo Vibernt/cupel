@@ -1,6 +1,6 @@
 {
   "name": "@vibernt/cupel",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Know what your tests actually protect, and catch lost protection before it merges. Zero-dependency offline mutation guard and MCP server for humans and coding agents.",
   "license": "MIT",
   "type": "module",

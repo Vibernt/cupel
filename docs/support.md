@@ -1,9 +1,9 @@
 # Support contract
 
-<p class="lead">The authoritative support matrix for Cupel 0.11.0 (Python collector 0.5.0): all 7 Core runtimes (0 Preview, 0 Experimental), pure dual-oracle invariance guard, exact tested versions, platform boundaries, and recorded acceptance gates.</p>
+<p class="lead">The authoritative support matrix for Cupel 0.11.1 (Python collector 0.5.0): all 7 Core runtimes (0 Preview, 0 Experimental), pure dual-oracle invariance guard, optional TypeScript mutant pre-filtering, exact tested versions, platform boundaries, and recorded acceptance gates.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">CLI v0.11.0 · MIT</span>
+  <span class="badge badge-core">CLI v0.11.1 · MIT</span>
   <span class="badge badge-core">Python collector v0.5.0</span>
   <span class="badge badge-core">7/7 Core runtimes</span>
   <span class="badge">Public GitHub source</span>
@@ -11,11 +11,11 @@
 </div>
 
 Owner direction: **2026-10-26**. This is the authoritative support matrix for
-Cupel **0.11.0**. All seven language runtimes ship at **Core** support (zero
+Cupel **0.11.1**. All seven language runtimes ship at **Core** support (zero
 Preview, zero Experimental; the former experimental selective PR commands were
-retired in `v0.10.0`). The **0.11.0** source is MIT-licensed; **public GitHub
+retired in `v0.10.0`). The **0.11.1** source is MIT-licensed; **public GitHub
 source publication is authorized** by the owner on **2026-10-26** for
-`Vibernt/cupel`. **`@vibernt/cupel@0.11.0` publishes to npm** via OIDC provenance; PyPI remains
+`Vibernt/cupel`. **`@vibernt/cupel@0.11.1` publishes to npm** via OIDC provenance; PyPI remains
 unpublished (the Python collector wheel is distributed via GitHub Releases).
 Ordinary full guard is the whole-suite protection path; `cupel guard --invariance`
 and MCP `cupel_guard_invariance` (`v0.11.0`) add pure zero-LLM dual-oracle

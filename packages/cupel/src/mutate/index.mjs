@@ -34,6 +34,7 @@ import { SourceFacts } from './source-facts.mjs';
 import { orderTestFiles } from './order.mjs';
 import { eventsAfter, markedSource } from './jsx-mark.mjs';
 import { projectTypeScript } from '../lang/js/project-typescript.mjs';
+import { TypecheckFilter, isTypeScriptSource, resolveTypecheckMode } from './typecheck-filter.mjs';
 
 export { EnvironmentError } from './runner.mjs';
 export { generateMutants, applyMutant, sample, OPERATORS } from './operators.mjs';
@@ -660,7 +661,7 @@ export function wholeUnits(sites, own, cap) {
  * with `scope.only` (ids) it runs just those of the chosen faults, and a unit is targeted when its
  * faults in this slice all have results (the other slices answer for theirs).
  */
-async function planOrSlice({ scope, ordered, candidates, maxMutants, seed, skipped, facts, root, metrics, diagnostics, log, session, reuse, reusable, own, deadline, validitySession }) {
+async function planOrSlice({ scope, ordered, candidates, maxMutants, seed, skipped, facts, root, metrics, diagnostics, log, session, reuse, reusable, own, deadline, validitySession, typecheckFilter }) {
   if (scope.functions) throw new TypeError('plans and slices are not available for function-scope mutation');
   const chosen = [];
   const invalid = new Set();
@@ -678,7 +679,15 @@ async function planOrSlice({ scope, ordered, candidates, maxMutants, seed, skipp
     }
     const validity = built.length ? await candidateValidity(root, built, metrics, validitySession) : { errors: [] };
     const textOf = new Map();
-    built.forEach(({ m, text }, i) => { if (validity.errors[i] === null) textOf.set(m.id, text); else invalid.add(m.id); });
+    for (let i = 0; i < built.length; i++) {
+      const { m, text } = built[i];
+      if (validity.errors[i] !== null) { invalid.add(m.id); continue; }
+      if (typecheckFilter?.enabled && isTypeScriptSource(m.source)) {
+        const tc = await typecheckFilter.checkMutant(m.source, text);
+        if (!tc.valid) { invalid.add(m.id); continue; }
+      }
+      textOf.set(m.id, text);
+    }
     for (const m of batch) {
       if (chosen.length >= maxMutants) break;
       if (skipped.has(m.source)) continue;
@@ -724,7 +733,7 @@ async function planOrSlice({ scope, ordered, candidates, maxMutants, seed, skipp
  * Mutation testing of the scope's lines. Returns `input.mutation`: { mutants, targeted, seed, sampled }.
  * Throws EnvironmentError when the unmutated tests do not run cleanly.
  */
-export async function mutateNode({ root, config = {}, input, scope = {}, log = noop, jobs, timeoutFloorMs, metrics, collectorKind, diagnostics = [], scratch = false }) {
+export async function mutateNode({ root, config = {}, input, scope = {}, log = noop, jobs, timeoutFloorMs, metrics, collectorKind, diagnostics = [], scratch = false, env = process.env }) {
   const started = performance.now();
   const cfg = effectiveConfig(config ?? {}, CONFIG_SCHEMA);
   const { maxMutants, maxSeconds, seed } = cfg.mutation;
@@ -735,7 +744,7 @@ export async function mutateNode({ root, config = {}, input, scope = {}, log = n
   if (metrics) Object.assign(metrics, { sourceReads: 0, sourceBytesHashed: 0,
     sourceChecks: 0, factSources: 0, factBytes: 0, factHits: 0,
     lexScans: 0, bracketScans: 0, typescriptScans: 0,
-    validityCalls: 0, validityItems: 0 });
+    validityCalls: 0, validityItems: 0, typecheckCalls: 0, typecheckInvalid: 0 });
   const facts = new SourceFacts(root, input, metrics);
   const validitySession = new ValiditySession();
   try {
@@ -792,9 +801,23 @@ export async function mutateNode({ root, config = {}, input, scope = {}, log = n
   const reuse = scope.reuse && Object.keys(scope.reuse).length ? scope.reuse : null;
   let reusedCount = 0;
   const reusable = (m) => !!reuse && !skipped.has(m.source) && Object.hasOwn(reuse, m.id) && !session.select(m).needsFull;
+  const typecheckMode = resolveTypecheckMode(cfg);
+  const hasFreshTsCandidate = typecheckMode !== 'off' && candidates.some((m) => isTypeScriptSource(m.source) && !reusable(m));
+  const typecheckFilter = hasFreshTsCandidate
+    ? new TypecheckFilter({
+      root,
+      mode: typecheckMode,
+      tmpDir: session.tmp,
+      timeoutMs: (cfg.mutation.typecheckTimeoutSeconds ?? 15) * 1000,
+      env,
+      log,
+      metrics,
+    })
+    : null;
   try {
+    if (typecheckFilter) await typecheckFilter.prepare();
     if (scope.plan || scope.only) return await planOrSlice({ scope, ordered, candidates, maxMutants, seed, skipped, facts, root,
-      metrics, diagnostics, log, session, reuse, reusable, own, deadline, validitySession });
+      metrics, diagnostics, log, session, reuse, reusable, own, deadline, validitySession, typecheckFilter });
     const invalid = new Set();
     const byId = new Map();
     let claimed = 0;
@@ -850,6 +873,14 @@ export async function mutateNode({ root, config = {}, input, scope = {}, log = n
               if (metrics) metrics.invalid++;
               continue;
             }
+            if (typecheckFilter?.enabled && isTypeScriptSource(m.source)) {
+              const tc = await typecheckFilter.checkMutant(m.source, text);
+              if (!tc.valid) {
+                invalid.add(m.id);
+                if (metrics) metrics.invalid++;
+                continue;
+              }
+            }
             if (metrics) metrics.valid++;
             claimed++;
             return { m, text };
@@ -904,7 +935,8 @@ export async function mutateNode({ root, config = {}, input, scope = {}, log = n
     const sampled = eligible.some((m) => !byId.has(m.id) && !invalid.has(m.id));
     if (sampled) log(`mutate: sampled ${mutants.length} of ${eligible.length - invalid.size} known valid sites (seed ${seed})`);
     if (performance.now() >= deadline) log(`mutate: maxSeconds (${maxSeconds}) reached; ${ordered.length - drawnTotal} sites not drawn`);
-    log(`mutate: ${metrics?.valid ?? byId.size} valid, ${invalid.size} invalid, ${mutants.length - reusedCount} run with ${session.jobs} processes${reusedCount ? `, ${reusedCount} reused from an earlier run` : ''}`);
+    const tcPruned = typecheckFilter?.pruned ?? 0;
+    log(`mutate: ${metrics?.valid ?? byId.size} valid, ${invalid.size} invalid${tcPruned ? ` (${tcPruned} typecheck-invalid)` : ''}, ${mutants.length - reusedCount} run with ${session.jobs} processes${reusedCount ? `, ${reusedCount} reused from an earlier run` : ''}`);
     const targeted = targetedUnits({ own, eligible: eligible.filter((m) => !invalid.has(m.id)), results: byId, skipped });
     return { mutants, targeted, seed, sampled };
   } finally {
@@ -913,6 +945,7 @@ export async function mutateNode({ root, config = {}, input, scope = {}, log = n
       const baseline = Math.round(session.baselineElapsedMs);
       log(`mutate: timings total ${total}ms, baseline ${baseline}ms (${total ? Math.round(100 * baseline / total) : 0}%)`);
     }
+    typecheckFilter?.close();
     session.close();
   }
   } finally {

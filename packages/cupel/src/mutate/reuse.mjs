@@ -19,6 +19,7 @@ import { basename, delimiter, dirname, join, relative, sep } from 'node:path';
 import { anyGlobMatches } from '../engine/match.mjs';
 import { lines as parseLines } from '../engine/lines.mjs';
 import { cmp } from '../engine/order.mjs';
+import { resolveTypecheckMode } from './typecheck-filter.mjs';
 
 export const REUSABLE = Object.freeze(['killed', 'survived', 'no-coverage']);
 const SKIP_DIRS = new Set(['.git', '.hg', '.svn', 'node_modules', 'target', '.cupel', '.scratch',
@@ -287,10 +288,12 @@ export class ReuseBasis {
     const envKeys = [...new Set([...ENV_KEYS, ...reuseOption(cfg, 'env')])].sort(cmp);
     const isRuby = input?.runtime?.name === 'ruby' || Boolean(input?.runtimes?.some((r) => r.name === 'ruby'));
     for (const [key, hash] of outsideState(root, env, { ruby: isRuby })) this.hashes.set(key, hash);
+    const typecheckMode = resolveTypecheckMode(cfg);
     this.context = JSON.stringify({
       format: 'cupel-reuse/1', cupel: VERSION, platform: process.platform, arch: process.arch,
       runtime: input.runtime ?? null, runtimes: input.runtimes ?? null, runners: cfg?.runners ?? {},
       ignore: this.ignore, env: Object.fromEntries(envKeys.filter((k) => env[k] !== undefined).map((k) => [k, env[k]])),
+      ...(typecheckMode !== 'off' ? { typecheck: typecheckMode } : {}),
     });
     const cov = input.coverage ?? {};
     this.byTest = cov.byTest ?? {};

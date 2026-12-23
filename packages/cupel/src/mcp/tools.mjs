@@ -15,6 +15,7 @@ const collectOpts = {
 const mutateOpts = {
   ...collectOpts,
   noMutation: { type: 'boolean' },
+  typecheck: { enum: ['off', 'auto', 'oj', 'tsgo', 'tsc'] },
   reuse: string,
   noReuse: { type: 'boolean' },
 };
@@ -63,7 +64,7 @@ export const TOOLS = [
   {
     name: 'cupel_diff',
     description: 'Fast, explicitly scoped inner-loop check on changed lines while editing (selects only covering tests from a saved coverage map and mutates changed lines only; wholeGuardPass is always false — run cupel_guard before merging). Cupel never advises removing tests; no-unique-evidence means a person may review, never delete.',
-    inputSchema: schema({ input: string, config: string, base: string, files: { type: 'array', items: string }, runs: { type: 'integer', minimum: 1 }, noMutation: { type: 'boolean' }, maxMutants: { type: 'integer', minimum: 1 }, reuse: string, noReuse: { type: 'boolean' } }),
+    inputSchema: schema({ input: string, config: string, base: string, files: { type: 'array', items: string }, runs: { type: 'integer', minimum: 1 }, noMutation: { type: 'boolean' }, typecheck: { enum: ['off', 'auto', 'oj', 'tsgo', 'tsc'] }, maxMutants: { type: 'integer', minimum: 1 }, reuse: string, noReuse: { type: 'boolean' } }),
   },
   {
     name: 'cupel_doctor',
@@ -170,6 +171,7 @@ function commandArgs(name, p, { quiet = true } = {}) {
     option('input', p.input);
     if (p.runs !== undefined) option('runs', String(p.runs));
     if (p.noMutation === true) args.push('--no-mutation');
+    if (p.typecheck !== undefined) option('typecheck', p.typecheck);
     if (p.maxMutants !== undefined) option('max-mutants', String(p.maxMutants));
     if (p.reuse !== undefined) option('reuse', p.reuse);
     if (p.noReuse === true) args.push('--no-reuse');
@@ -178,6 +180,7 @@ function commandArgs(name, p, { quiet = true } = {}) {
   if (p.runs !== undefined) option('runs', String(p.runs));
   if (p.out !== undefined) option('out', p.out);
   if (p.noMutation === true) args.push('--no-mutation');
+  if (p.typecheck !== undefined) option('typecheck', p.typecheck);
   if (p.reuse !== undefined) option('reuse', p.reuse);
   if (p.noReuse === true) args.push('--no-reuse');
   if (cmd === 'guard') {

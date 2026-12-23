@@ -15,6 +15,7 @@ import { EXIT_FAILED, EXIT_OK, usage } from './errors.mjs';
 import { gitRoot } from './git.mjs';
 import { painter } from './human.mjs';
 import { detectRunners, detectedConfig, workspaceDirs } from './runner-discovery.mjs';
+import { detectTypecheckers } from '../mutate/typecheck-filter.mjs';
 
 const PY_SRC = fileURLToPath(new URL('../../../cupel-py/src/', import.meta.url));
 const CUPEL_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
@@ -187,6 +188,39 @@ function checkDartRunner(root, env) {
   return { id: 'runner:dart', status: 'ok', message: `${(d.stdout || d.stderr).split('\n')[0]} ready` };
 }
 
+function checkTypeScriptAccelerator(root, env) {
+  const found = detectTypecheckers({ root, env });
+  if (found.oj) {
+    return {
+      id: 'ts-typecheck',
+      status: 'ok',
+      message: `oj typecheck detected (${found.oj.version || 'ready'}) — fast Rust TypeScript mutant pre-filter available (--typecheck auto|oj)`,
+    };
+  }
+  if (found.tsgo) {
+    return {
+      id: 'ts-typecheck',
+      status: 'ok',
+      message: `tsgo detected (${found.tsgo.version || 'ready'}) for --typecheck auto|tsgo; oj not found (optional faster Rust pre-filter)`,
+      remedy: 'Optional accelerator: brew install lovable-oj (then use --typecheck auto or "typecheck": "auto" in cupel.json).',
+    };
+  }
+  if (found.tsc) {
+    return {
+      id: 'ts-typecheck',
+      status: 'ok',
+      message: `tsc fallback detected (${found.tsc.version || 'ready'}) for --typecheck auto|tsc; oj not found (optional faster Rust pre-filter)`,
+      remedy: 'Optional accelerator: brew install lovable-oj (then use --typecheck auto or "typecheck": "auto" in cupel.json).',
+    };
+  }
+  return {
+    id: 'ts-typecheck',
+    status: 'warn',
+    message: 'tsconfig.json found, but no TypeScript checker (oj, tsgo, tsc) found for optional --typecheck pre-filter',
+    remedy: 'Optional accelerator: brew install lovable-oj (or install typescript for tsc fallback).',
+  };
+}
+
 export async function doctorCommand(ctx) {
   if (ctx.o['check-updates'] && (ctx.o.json || ctx.o.agent)) {
     throw usage('--check-updates is for interactive human checks only and cannot be combined with --json or --agent');
@@ -247,6 +281,11 @@ export async function doctorCommand(ctx) {
       else if (name === 'dart') checks.push(checkDartRunner(root, ctx.env));
       else checks.push({ id: `runner:${name}`, status: cfg?.runners?.[name]?.collector ? 'ok' : 'fail', message: cfg?.runners?.[name]?.collector ? `external collector configured (${cfg.runners[name].collector})` : `runner ${name} has no collector command` });
     }
+  }
+
+  // Optional TypeScript mutant pre-filter accelerator (never fails doctor.ok).
+  if (existsSync(join(root, 'tsconfig.json'))) {
+    checks.push(checkTypeScriptAccelerator(root, ctx.env));
   }
 
   // Reuse / saved input hint.

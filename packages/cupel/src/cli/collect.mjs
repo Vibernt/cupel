@@ -476,10 +476,10 @@ async function mutateRuns(mutator, { root, cfg, input, scope, log, collectorKind
     }
     const nodeScope = { ...(scope.functions ? { functions: true } : {}), critical: !!scope.critical, changed: scope.changed ?? null, targeted: scope.targeted ?? [],
       ...Object.fromEntries(['reuse', 'plan', 'only', 'history', 'catchers', 'timings', 'firstCatch', 'churn'].filter((k) => scope[k] !== undefined).map((k) => [k, scope[k]])) };
-    const ordinary = await mutator.mutateNode({ root, config: cfg, input, scope: nodeScope, log, collectorKind, diagnostics });
+    const ordinary = await mutator.mutateNode({ root, config: cfg, input, scope: nodeScope, log, collectorKind, diagnostics, env: runEnvironment ?? process.env });
     // Phase 5: sources the tests run in workerd get their mutants in a scratch copy of the project.
     if (collectorKind || !Object.values(input.sources).some((s) => s.measuredIn)) return ordinary;
-    const scratch = await mutator.mutateNode({ root, config: cfg, input, scope: nodeScope, log, collectorKind, diagnostics, scratch: true });
+    const scratch = await mutator.mutateNode({ root, config: cfg, input, scope: nodeScope, log, collectorKind, diagnostics, scratch: true, env: runEnvironment ?? process.env });
     if (scope.plan) return { plan: [...(ordinary?.plan ?? []), ...(scratch?.plan ?? [])], sampled: !!(ordinary?.sampled || scratch?.sampled), seed: ordinary?.seed };
     return mergePasses(input, ordinary, scratch);
   } catch (e) {

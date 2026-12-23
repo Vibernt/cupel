@@ -4,10 +4,17 @@ All notable changes to Cupel (`@vibernt/cupel` CLI/engine and `vibernt-cupel` Py
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Release digests and verification evidence are recorded per tag on GitHub Releases and summarized below.
 
-## [Unreleased]
+## [0.11.1] - 2026-12-23
+
+CLI `@vibernt/cupel` **0.11.1**, Python collector `vibernt-cupel` **0.5.0** (GitHub Releases wheel, unchanged). Release: [v0.11.1][0.11.1].
 
 ### Added
+- **Optional fast TypeScript mutant pre-filter (`--typecheck off|auto|oj|tsgo|tsc`, `"typecheck"` / `"mutation": { "typecheck", "typecheckTimeoutSeconds" }` in `cupel.json`, `src/mutate/typecheck-filter.mjs`)**: Pre-filters `.ts`/`.tsx`/`.mts`/`.cts` mutants in an isolated scratch mirror before running expensive test suites—defaulting to `"off"` for 100% zero-regression parity. In `"auto"` mode, prefers Lovable's Rust **`oj typecheck`** (`lovablelabs/oj` / `tsrs`), then `tsgo --noEmit`, then `tsc --noEmit --incremental false` (preferring local `node_modules/.bin/tsc`). Enforces a clean-tree baseline check first (disabling itself with a warning on repos with pre-existing TS errors), spawns all checkers with `shell: false` and a safe 15s default timeout (failing open on checker timeout/crash), and prunes type-invalid mutants as non-viable (`invalid`) without ever crediting them as test `killed` (never inflating `StrictKill` or `CoveredKill`).
+- **`cupel doctor` TypeScript accelerator check (`src/cli/doctor.mjs`)**: When `tsconfig.json` is present, reports whether `oj typecheck` is ready or `tsgo`/`tsc` fallback is available (with an optional `brew install lovable-oj` hint) without ever failing `doctor.ok`.
 - **Self-Evaluated `SWT-bench Verified (433)` `v0.11.0-select` Bundle, Transcript Audit & Paper v2 (`paper/`, `bench/swt-bench-v011/audit_transcripts.py`, `bench/results/swt-bench-v011-verified/`)**: Completed full 433-task cross-tier generate-and-select evaluation (completed-session compute lower bounds across `2,648/3,178` completed sessions: `12,480` turns / `28.82`/task, `$206.50` list equiv, `155.7` summed agent-hours, with `530/3,178 = 16.7%` timed-out/`SIGKILL`'d sessions [`408` truncated] unbilled at `0` turns / `$0`, `~2,800` extra turns; test containers `--network none`, Claude Code `2.1.346` host-side without `--no-session-persistence`, hardened `audit_transcripts.py` [`14/14` `--self-test`] scanning all `3,178` transcripts / `12,716` tool calls / `409` truncated lines with `0` leaks) graded with unmodified `logic-star-ai/swt-bench` (`be12d4c8`) against ETH SRI `validate-verified-gold-1`: **`W = 100.00%` (`433/433`), `S = 92.15%` (`399/433`, 95% CI `[89.23%, 94.33%]`; `384/417 = 92.09%` excl. `16`-task `Lite-60` overlap; `396/433 = 91.45%` sensitivity excl. `3` `matplotlib` re-runs), `F->P = 93.07%`, `P->P = 2.08%`, `Δall = 69.75%` (`69.43%` true 432-mean, `-9.05 pp` vs `v0.10.0`), `288/295 = 97.63%` `PASS_INVARIANT` precision**, plus auxiliary module-level `Post-Fix CoveredKill` (`70.87%` pooled / `70.01%` macro on `377/433`, `<=14` sampled mutants across whole `test_files[0]`). Remediated Paper v2 (`paper/main.tex`, `paper/main.pdf`), `README.md`, `bench/README.md`, `docs/`, `eval_docker.py`, `plans/DECISIONS.md`, `AGENTS.md`, and `plans/HANDOFF.md`.
+
+### Fixed
+- **Brace globs, variadic `--tests`, `package.json` `scripts.test` discovery, monorepo workspaces, and optional pytest in `cupel doctor`** (`48d4a3f`): Added brace-expansion glob matching, variadic `--tests` arguments in `collect-node`, `scripts.test` discovery, workspace Vitest/Jest resolution, and non-blocking optional pytest warnings in polyglot repos without root Python manifests.
 
 ## [0.11.0] - 2026-12-14
 
@@ -196,6 +203,7 @@ CLI `@vibernt/cupel` **0.1.0**, Python collector `vibernt-cupel` **0.1.0**. Rele
 ### Added
 - Initial public MIT source release: pure deterministic `cupel-spec/1` engine, `report`, `review`, `check`, `guard`, `plan`, `label`, `import`, `validate`, `conformance`, local stdio MCP server (`cupel mcp`), core `node:test`, Vitest, Jest 30.2.0, and Python/pytest runners, and bounded Go/Ruby/Rust previews.
 
+[0.11.1]: https://github.com/Vibernt/cupel/releases/tag/v0.11.1
 [0.11.0]: https://github.com/Vibernt/cupel/releases/tag/v0.11.0
 [0.10.0]: https://github.com/Vibernt/cupel/releases/tag/v0.10.0
 [0.9.2]: https://github.com/Vibernt/cupel/releases/tag/v0.9.2

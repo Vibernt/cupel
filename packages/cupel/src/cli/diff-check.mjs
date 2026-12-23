@@ -495,6 +495,7 @@ export async function diffCommand(ctx) {
         log: ctx.log,
         collectorKind: collector.kind,
         diagnostics: ctx.skipped,
+        environment: ctx.env,
       });
       mutation = summarizeDiffMutation(rawMutation);
     } else {

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE">MIT</a> · version <code>0.11.0</code> · zero dependencies · 100% offline · 7/7 Core runtimes
+  <a href="LICENSE">MIT</a> · version <code>0.11.1</code> · zero dependencies · 100% offline · 7/7 Core runtimes
 </p>
 
 <p align="center">
@@ -30,6 +30,7 @@ Passing tests and high line coverage do not prove your tests catch bugs. A weake
 - **Guard pull requests (`cupel guard --base main`):** exits `1` when coverage drops, a critical fault is no longer killed, a killed fault degrades to a timeout, or a protected test is removed without explicit human approval—even when every test passes.
 - **Guard AI-written test invariance (`cupel guard --invariance` & MCP `cupel_guard_invariance`, new in `v0.11.0`):** zero-LLM, deterministic dual-oracle ranker that classifies candidate tests across `base_commit` and independent plausible fixes (`VERIFIED_INVARIANT`, `OVER_SPECIFIED`, `PRE_FIX_PINNED`, `FIX_DEPENDENT`), lints brittle assertions, and ranks clean invariant candidates by bug-line coverage and `StrictKill`.
 - **Audit weak spots (`cupel audit`):** surfaces tests that catch nothing, lines where faults go unnoticed, overlap, and slow tests in plain text, JSON, SARIF 2.1.0, or a `<= 300`-token `--agent` pointer format.
+- **Fast TypeScript mutant pre-filtering (`--typecheck auto|oj|tsgo|tsc`, new in `v0.11.1`):** opt-in pre-execution filter that checks `.ts`/`.tsx`/`.mts`/`.cts` mutants in an isolated scratch mirror before running tests—preferring Lovable's Rust **`oj typecheck`** (`lovablelabs/oj`), then `tsgo --noEmit`, then `tsc --noEmit --incremental false`. Verifies clean baseline first and prunes type-invalid mutants as non-viable without inflating `StrictKill` or `CoveredKill`.
 - **Zero lock-in, zero telemetry:** MIT-licensed, zero runtime dependencies, zero model calls (`$0.00` verifier tax), zero network traffic by default. Cupel never edits or deletes your tests or source code.
 
 <picture>
@@ -132,12 +133,12 @@ Audited 15 public TypeScript/JavaScript and Python repositories with green CI (`
 Copy and paste this prompt into **Claude Code**, **Cursor**, **Codex**, or any MCP-compatible coding agent to install Cupel locally and wire up its stdio MCP server in your repo:
 
 ```text
-Install Cupel v0.11.0 locally (MIT, zero dependencies, 100% offline runtime) and connect its MCP server for this repository:
+Install Cupel v0.11.1 locally (MIT, zero dependencies, 100% offline runtime) and connect its MCP server for this repository:
 
 1. Check Node >= 22 (`node -v`) and Git (`git --version`).
 2. Install `@vibernt/cupel` from npm:
    npm install -g @vibernt/cupel
-   (Air-gapped / offline alternative: download `vibernt-cupel-0.11.0.tgz` from https://github.com/Vibernt/cupel/releases/tag/v0.11.0 and install with `npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.11.0.tgz`. For Python/pytest repos, also install `vibernt_cupel-0.5.0-py3-none-any.whl` into the project's Python 3.12+ environment.)
+   (Air-gapped / offline alternative: download `vibernt-cupel-0.11.1.tgz` from https://github.com/Vibernt/cupel/releases/tag/v0.11.1 and install with `npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.11.1.tgz`. For Python/pytest repos, also install `vibernt_cupel-0.5.0-py3-none-any.whl` into the project's Python 3.12+ environment.)
 3. Register the local stdio MCP server for this project:
    - Name: `cupel`
    - Command: `cupel` (or `npx`, args `["-y", "@vibernt/cupel", "mcp", "--root", "<ABSOLUTE_PATH_TO_THIS_REPO>"]`)
@@ -159,10 +160,10 @@ You need Node **22+** and Git, with your project's own dependencies installed (p
 npm install -g @vibernt/cupel
 ```
 
-Or install air-gapped from the [v0.11.0 release tarball](https://github.com/Vibernt/cupel/releases/tag/v0.11.0):
+Or install air-gapped from the [v0.11.1 release tarball](https://github.com/Vibernt/cupel/releases/tag/v0.11.1):
 
 ```sh
-npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.11.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund --prefix ~/.cupel ./vibernt-cupel-0.11.1.tgz
 alias cupel=~/.cupel/node_modules/.bin/cupel
 ```
 

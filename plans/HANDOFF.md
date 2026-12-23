@@ -1,13 +1,13 @@
 # Handoff: where Cupel stands and how to resume
 
-Updated 2026-12-15. Read this first when picking the work up again; then
+Updated 2026-12-23. Read this first when picking the work up again; then
 `AGENTS.md` (rules), `plans/DECISIONS.md` (why), `plans/ARCHITECTURE.md` (structure),
 the [support matrix](../docs/support.md) (contract), and [CHANGELOG.md](../CHANGELOG.md) (release history & asset digests).
 
 ## Current state
 
-- **Version:** npm package `@vibernt/cupel` **0.11.0** (published on npm with OIDC Trusted Publishing at tag `v0.11.0` / commit `9f9358a`), Python collector `vibernt-cupel` **0.5.0** (GitHub Releases wheel).
-- **`main`:** `@vibernt/cupel` `0.11.0` adds `cupel guard --invariance`, MCP `cupel_guard_invariance`, and `focusCoveragePct` ranking (`packages/cupel/src/engine/dual-oracle.mjs`, `packages/cupel/src/mcp/tools.mjs`). Local unpushed commits ahead of `origin/main` (`9f9358a`) hold the `433`-task `SWT-bench Verified` `v0.11.0-select` harness fix (`0f82314`) and remediated Paper v2 / bundle receipts under strict local hold pending external re-audit + Owner GO.
+- **Version:** npm package `@vibernt/cupel` **0.11.1** prepared locally (prior published npm release: `0.11.0` via OIDC Trusted Publishing at tag `v0.11.0` / commit `9f9358a`), Python collector `vibernt-cupel` **0.5.0** (GitHub Releases wheel).
+- **`main`:** `@vibernt/cupel` `0.11.1` adds optional fast TypeScript mutant pre-filtering (`--typecheck off|auto|oj|tsgo|tsc`, `"typecheck"` / `"mutation": { "typecheck" }` in `cupel.json`, preferring `oj typecheck` > `tsgo --noEmit` > `tsc --noEmit --incremental false`, clean baseline guard, non-viable pruning without inflating `StrictKill`/`CoveredKill`, and `cupel doctor` TS accelerator reporting), plus commit `48d4a3f` (brace globs, variadic `--tests`, `scripts.test` discovery, workspace Vitest/Jest, optional pytest in doctor). Local unpushed commits ahead of `origin/main` hold `0.11.1` ready for Owner GO (`npm publish` + git tag `v0.11.1`).
 - **npm & PyPI status:** `@vibernt/cupel` is published cleanly on npm (`v0.10.0` and `v0.11.0` via `.github/workflows/release-npm.yml` OIDC Trusted Publishing); `vibernt-cupel` (`0.5.0`) remains a GitHub Releases wheel (`Private :: Do Not Upload` on PyPI). Any new tag/push/email/Zenodo release requires explicit Owner approval.
 - **Spec:** `cupel-spec/1`, 116 conformance cases (`node spec/conformance/build.mjs` regenerates them).
 - **Hosted CI** passes on Linux, macOS and Windows with Node 22 and 26; Dart and Flutter run on Linux and macOS and refuse on Windows.
@@ -106,4 +106,4 @@ Keep private projects' names, paths and findings out of this public repository; 
 - Dart and Flutter (phases 1–7 shipped in `0.7.0`, bounded preview; see [docs/dart.md](../docs/dart.md)):
   - **Design & real-repo evidence:** `cupel_dart_helper.dart` uses resolved `package:analyzer` 14.x from the project or Flutter SDK (`flutter_tools`); coverage instruments a scratch copy (`.scratch/cupel-dart/`), installs root `setUp`/`tearDown` first in each test file's `main`, suppresses analytics (`--suppress-analytics`), skips type-narrowing (`is`, `== null`, narrowing bools), logging calls, and identity arithmetic (`x * 1`), runs switched faults in parallel with lazy per-file baselines, and refuses on Windows (`flutter.bat` cmd.exe quoting breaks test-name patterns). Validated on `petitparser/dart-petitparser` (`0b798c8`: 18 files, 1,890 tests, 200/298 faults in 4 min 11 s, 92% score) and `wger-project/flutter` (`6fc0158`: 197 files, 2,200 tests, 58/128 faults in 15 min at ~10 s/process).
   - **Open (phase 8 & deferred):** batched faults per test process with verify mode (Flutter costs ~10 s per process; lazy top-level finals require care), pub workspaces (`resolution: workspace`), `integration_test` and web tests, golden-test brittleness tagging, and analyzer majors other than 14.
-- npm and PyPI publication: not approved.
+- ~~npm~~ (`@vibernt/cupel` `0.11.0` published on npm via OIDC Trusted Publishing) and PyPI publication: not approved (any new release/tag/PyPI upload requires explicit Owner approval).

@@ -3,7 +3,7 @@
 <p class="lead">Every Cupel command, option, output format, and exit code. All scoring commands run the same pure deterministic engine and write zero network traffic.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">CLI v0.11.0</span>
+  <span class="badge badge-core">CLI v0.11.1</span>
   <span class="badge">cupel-spec/1</span>
   <span class="badge">text · json · sarif · agent</span>
   <span class="badge">Exit 0 · 1 · 2 · 3</span>
@@ -24,7 +24,7 @@ Cupel never substitutes mutant bytes into your original source or test files. Co
 | Command | What it does |
 | --- | --- |
 | `cupel init [--root <dir>] [--write] [--force] [--json]` | Scans the project without running tests and proposes (or writes with `--write`) a minimal, schema-valid `cupel.json` for detected runners, critical paths, and `mutation.reuse.ignore`. Never overwrites without `--force`. |
-| `cupel doctor [--root <dir>] [--config <file>] [--json]` | Fast (&lt; 1 s) read-only preflight of Git, `cupel.json`, runtimes, collectors, mutators, and reuse hints without running project tests. Exits `0` if ready, `1` on blocking issues. |
+| `cupel doctor [--root <dir>] [--config <file>] [--json]` | Fast (&lt; 1 s) read-only preflight of Git, `cupel.json`, runtimes, collectors, mutators, optional TypeScript pre-filter accelerator (`oj typecheck` / `tsgo` / `tsc` when `tsconfig.json` exists), and reuse hints without running project tests. Exits `0` if ready, `1` on blocking issues. |
 | `cupel report [--input <file>] [--evidence] [--no-mutation] [--runs N] [--out <file>] [--format text\|json\|sarif]` | Scores every test and writes advice. Without `--input`, collects, mutates per config, and saves `.cupel/input.json`. `--evidence` re-checks and targets units needing more evidence. |
 | `cupel audit [--input <file>] [--limit N] [--format text\|json\|sarif] [--json]` | Read-only suite audit (SPEC 11b): possibly wrong tests, tests catching nothing (or only via crashes), unnoticed faults with readable code snippets, overlap, tests to combine, coverage with unmeasured sources apart, slowest tests, and section 7 certifying witness &amp; unproven assumptions. |
 | `cupel diff [--base <ref> \| --files <file>...] [--input <file>] [--runs N] [--no-mutation] [--max-mutants N] [--reuse <file> \| --no-reuse] [--json]` | Fast scoped inner-loop check on changed lines using a saved coverage map (default `.cupel/input.json`) and first-catch mutation. Separates timed-out faults from true kills (`strictKillRate`), emits `witness`, and always sets `wholeGuardPass: false`; run `cupel guard` before merging. |
@@ -78,6 +78,7 @@ Cupel never substitutes mutant bytes into your original source or test files. Co
 | `--out <file>` | `report`, `review`, `audit`, `check`, `guard`, `plan`, `label`, `import` | Output path for collected/imported input (`report`/`review`/`audit` default to `.cupel/input.json`). |
 | `--runs N` | `report`, `review`, `audit`, `diff`, `check`, `guard`, `plan`, `label` | Collection passes for duration and instability detection (default `2`; `diff` defaults to `1`). |
 | `--no-mutation` | `report`, `review`, `audit`, `diff`, `check`, `guard` | Explicitly skip mutation and `--evidence`. |
+| `--typecheck off\|auto\|oj\|tsgo\|tsc` | `report`, `review`, `audit`, `diff`, `check`, `guard`, `mutate`, `pseudo` | Optional TypeScript mutant pre-filter (`v0.11.1`, default `off`). Checks `.ts`/`.tsx`/`.mts`/`.cts` mutants in a scratch copy before running tests (`auto` prefers `oj typecheck`, then `tsgo --noEmit`, then `tsc --noEmit --incremental false`). Skips automatically if the clean baseline fails typechecking; prunes type-invalid mutants as non-viable without counting them as test kills. |
 | `--format text\|json\|sarif` | `report`, `audit`, `check`, `guard` | Output format (default `text`). `sarif` writes deterministic SARIF 2.1.0. |
 | `--files <file>...`, `--max-mutants N` | `diff` | Target explicit files without Git (`--files`, repeatable); cap faults planted (`--max-mutants`). |
 | `--write`, `--force` | `init` | Write proposed `cupel.json` (`--write`); allow overwrite (`--force`, requires `--write`). |

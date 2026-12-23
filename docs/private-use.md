@@ -4,7 +4,7 @@
 
 <div class="meta-bar">
   <span class="badge badge-core">Core (7/7): JS/TS · Python · Rust · Go · Ruby · Dart · workerd</span>
-  <span class="badge">CLI v0.11.0</span>
+  <span class="badge">CLI v0.11.1</span>
 </div>
 
 The [support matrix](support.md) defines all seven Core runtimes (`JS/TS`, `Python`, `Rust`, `Go`, `Ruby Minitest`, `Dart & Flutter`, and `Cloudflare workerd`). Full `guard` is the whole-suite protection path; `cupel diff` is an explicitly scoped inner-loop check (`wholeGuardPass: false`) that never replaces `cupel guard`.
@@ -99,13 +99,13 @@ For pytest projects, use Python **3.12+** with `pytest` and the installed `viber
 
 <div class="callout callout-info">
   <strong>Source release vs. installed artifact</strong>
-  The owner authorized public GitHub source publication under MIT on <strong>2026-10-26</strong>; <code>@vibernt/cupel@0.11.0</code> is published on npm, and PyPI remains unpublished (the Python collector wheel is on GitHub Releases). The current source version is <strong>0.11.0</strong> (Python collector <strong>0.5.0</strong>). See <a href="https://github.com/Vibernt/cupel/blob/main/CHANGELOG.md">CHANGELOG.md</a> for verified archive SHA-256 digests.
+  The owner authorized public GitHub source publication under MIT on <strong>2026-10-26</strong>; <code>@vibernt/cupel@0.11.1</code> publishes to npm, and PyPI remains unpublished (the Python collector wheel is on GitHub Releases). The current source version is <strong>0.11.1</strong> (Python collector <strong>0.5.0</strong>). See <a href="https://github.com/Vibernt/cupel/blob/main/CHANGELOG.md">CHANGELOG.md</a> for verified archive SHA-256 digests.
 </div>
 
 <details>
 <summary>Maintainer retained install path &amp; historical provenance records (0.0.0 / 0.1.0)</summary>
 
-Build/install the current **0.11.0 source release** using [the local installation guide](install.md), which installs to `.scratch/local-install`. To use a maintainer's retained local installation:
+Build/install the current **0.11.1 source release** using [the local installation guide](install.md), which installs to `.scratch/local-install`. To use a maintainer's retained local installation:
 
 ```sh
 CUPEL="$CUPEL_REPO/.scratch/cupel-install/node_modules/.bin/cupel"

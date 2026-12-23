@@ -3,7 +3,7 @@
 <p class="lead">Give Claude Code, Cursor, or Codex CLI direct, local access to Cupel's preflight, audit, fast changed-lines diff, review packs, dual-oracle invariance guard, and merge guard over stdio—with zero network or model calls.</p>
 
 <div class="meta-bar">
-  <span class="badge badge-core">CLI v0.11.0</span>
+  <span class="badge badge-core">CLI v0.11.1</span>
   <span class="badge badge-core">MCP 2025-06-18 · 2025-03-26</span>
   <span class="badge">Local stdio JSON-RPC 2.0</span>
   <span class="badge">Progress &amp; cancellation</span>

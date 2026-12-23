@@ -12,6 +12,10 @@
       "description": "Sources (glob keys) built into an artifact that other tests load, such as Rust crates compiled to a WebAssembly module: uncovered matching sources are reported as unmeasured with the artifact and how many tests loaded it."
     },
     "spec": { "type": "string", "pattern": "^cupel-spec/1(\\.[0-9]+)?$" },
+    "typecheck": {
+      "enum": ["off", "auto", "oj", "tsgo", "tsc"],
+      "description": "Optional TypeScript mutant typecheck pre-filter (off | auto | oj | tsgo | tsc); shorthand for mutation.typecheck."
+    },
     "scope": {
       "type": "object",
       "additionalProperties": false,
@@ -95,6 +99,17 @@
         "maxMutants": { "type": "integer", "minimum": 1, "default": 200 },
         "maxSeconds": { "type": "integer", "minimum": 1, "default": 300 },
         "seed": { "type": "integer", "default": 20261021 },
+        "typecheck": {
+          "enum": ["off", "auto", "oj", "tsgo", "tsc"],
+          "default": "off",
+          "description": "Optional fast TypeScript mutant typecheck pre-filter before running tests (off | auto | oj | tsgo | tsc). In auto mode, prefers oj typecheck, then tsgo --noEmit, then tsc --noEmit --incremental false. Non-viable type-invalid mutants are pruned and never credited as test kills."
+        },
+        "typecheckTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 15,
+          "description": "Per-check timeout in seconds for TypeScript mutant typecheck pre-filtering (default 15)."
+        },
         "reuse": {
           "description": "K15: copy fault results of an earlier input whose basis still holds. false switches reuse off; ignore lists project files whose changes never affect test outcomes (for example docs no test reads); env adds environment variables whose values change test outcomes.",
           "default": true,
