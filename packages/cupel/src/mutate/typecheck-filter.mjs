@@ -11,13 +11,27 @@
 //      crashes fail open (proceed to test execution) rather than discarding valid mutants.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { killLeftovers, killTree, trackChild } from '../process-tree.mjs';
 
 export const TYPECHECK_MODES = Object.freeze(['off', 'auto', 'oj', 'tsgo', 'tsc']);
 export const DEFAULT_TYPECHECK_TIMEOUT_MS = 15_000;
+
+// Unused / unreachable lint diagnostics under strict tsconfig options (noUnusedLocals,
+// noUnusedParameters, allowUnreachableCode: false, allowUnusedLabels: false): valid
+// mutants such as statement deletion, `if (false)`, or early returns legitimately emit
+// these and must NOT be pruned as compile-invalid.
+export const LINT_ONLY_TS_CODES = Object.freeze(new Set([
+  'TS6133', 'TS6138', 'TS6192', 'TS6196', 'TS6198', 'TS6199', 'TS6205', 'TS7027', 'TS7028',
+]));
+const RELAXED_LINT_FLAGS = Object.freeze([
+  '--noUnusedLocals', 'false',
+  '--noUnusedParameters', 'false',
+  '--allowUnreachableCode', 'true',
+  '--allowUnusedLabels', 'true',
+]);
 
 const TS_SOURCE_RE = /\.(?:[cm]?ts|tsx)$/i;
 const PROBE_TIMEOUT_MS = 5_000;
@@ -177,8 +191,52 @@ function firstDiagnostic(stdout, stderr) {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-  const tsErr = combined.find((line) => /\berror\s+TS\d+\b/i.test(line));
+  const nonLintTsErr = combined.find((line) => {
+    const m = /\berror\s+(TS\d+)\b/i.exec(line);
+    return m && !LINT_ONLY_TS_CODES.has(m[1].toUpperCase());
+  });
+  const tsErr = nonLintTsErr ?? combined.find((line) => /\berror\s+TS\d+\b/i.test(line));
   return (tsErr ?? combined[0] ?? '').slice(0, 240);
+}
+
+/** Extracts all emitted TypeScript diagnostic codes (e.g. `TS2322`, `TS6133`) from checker output. */
+export function extractTsErrorCodes(stdout, stderr) {
+  const combined = `${stdout ?? ''}\n${stderr ?? ''}`;
+  const codes = [];
+  for (const match of combined.matchAll(/\berror\s+(TS\d+)\b/gi)) {
+    codes.push(match[1].toUpperCase());
+  }
+  return codes;
+}
+
+function isContainedPath(rootReal, candidateReal) {
+  const rel = relative(rootReal, candidateReal);
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel) && rel.split(sep)[0] !== '..');
+}
+
+function validateScratchTarget(workReal, source) {
+  const target = resolve(workReal, source);
+  const rel = relative(workReal, target);
+  if (!rel || rel.startsWith('..') || isAbsolute(rel) || rel.split(sep)[0] === '..') {
+    return { ok: false, reason: 'path outside workspace' };
+  }
+  let st;
+  try { st = lstatSync(target); } catch { return { ok: false, reason: 'file absent in mirror' }; }
+  if (st.isSymbolicLink() || !st.isFile()) {
+    return { ok: false, reason: 'symlink-target-refused' };
+  }
+  let parentReal;
+  let targetReal;
+  try {
+    parentReal = realpathSync(dirname(target));
+    targetReal = realpathSync(target);
+  } catch {
+    return { ok: false, reason: 'symlink-escape-refused' };
+  }
+  if (!isContainedPath(workReal, parentReal) || !isContainedPath(workReal, targetReal)) {
+    return { ok: false, reason: 'symlink-escape-refused' };
+  }
+  return { ok: true, target };
 }
 
 /** Spawns a typechecker command with `shell: false`, bounded capture, and timeout cleanup. */
@@ -264,6 +322,7 @@ export class TypecheckFilter {
     this.log = log;
     this.metrics = metrics;
     this.checker = null;
+    this.activeArgs = null;
     this.workDir = null;
     this.ownedWorkDir = false;
     this.enabled = false;
@@ -305,13 +364,31 @@ export class TypecheckFilter {
     this.workDir = mirrorProject(this.root, targetDir);
     if (this.ownedWorkDir) this._ownedContainer = baseParent;
 
-    const base = await runCheckerProcess({
+    // Prefer relaxed unused/unreachable lint flags so strict tsconfig options never prune
+    // viable statement-deletion / early-return mutants; fall back cleanly to base args if
+    // the checker rejects any flag on baseline.
+    const relaxedArgs = [...this.checker.args, ...RELAXED_LINT_FLAGS];
+    let activeArgs = relaxedArgs;
+    let base = await runCheckerProcess({
       bin: this.checker.bin,
-      args: this.checker.args,
+      args: relaxedArgs,
       cwd: this.workDir,
       env: this.env,
       timeoutMs: this.timeoutMs,
     });
+    if (base.code !== 0 && !base.timedOut && !base.signal && !base.error) {
+      const plain = await runCheckerProcess({
+        bin: this.checker.bin,
+        args: this.checker.args,
+        cwd: this.workDir,
+        env: this.env,
+        timeoutMs: this.timeoutMs,
+      });
+      if (plain.code === 0 && !plain.timedOut && !plain.signal && !plain.error) {
+        activeArgs = this.checker.args;
+        base = plain;
+      }
+    }
     if (this.metrics) this.metrics.typecheckBaselineMs = base.durationMs;
 
     if (base.error || base.timedOut || base.signal || base.code !== 0) {
@@ -323,6 +400,7 @@ export class TypecheckFilter {
       return { enabled: false, checker: this.checker.name, baselinePassed: false, reason: this.skipReason };
     }
 
+    this.activeArgs = activeArgs;
     this.baselinePassed = true;
     this.enabled = true;
     if (this.metrics) this.metrics.typecheckChecker = this.checker.name;
@@ -342,12 +420,12 @@ export class TypecheckFilter {
 
   async _checkOne(source, mutatedText) {
     if (!this.enabled || !this.workDir || !this.checker) return { valid: true, skipped: true };
-    const target = resolve(this.workDir, source);
-    const rel = relative(this.workDir, target);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel) || rel.split(sep)[0] === '..') {
-      return { valid: true, skipped: true, reason: 'path outside workspace' };
+    const workReal = realpathSync(this.workDir);
+    const safe = validateScratchTarget(workReal, source);
+    if (!safe.ok) {
+      return { valid: true, skipped: true, reason: safe.reason };
     }
-    if (!existsSync(target)) return { valid: true, skipped: true, reason: 'file absent in mirror' };
+    const { target } = safe;
 
     let original = this._originals.get(source);
     if (original === undefined) {
@@ -361,7 +439,7 @@ export class TypecheckFilter {
       if (this.metrics) this.metrics.typecheckCalls = (this.metrics.typecheckCalls ?? 0) + 1;
       const res = await runCheckerProcess({
         bin: this.checker.bin,
-        args: this.checker.args,
+        args: this.activeArgs ?? this.checker.args,
         cwd: this.workDir,
         env: this.env,
         timeoutMs: this.timeoutMs,
@@ -373,6 +451,20 @@ export class TypecheckFilter {
       }
       if (res.code === 0) {
         return { valid: true, checker: this.checker.name, durationMs: res.durationMs };
+      }
+      // Standard TypeScript / oj / tsgo compile-diagnostic exit codes are 1 or 2; any other exit
+      // code (e.g. > 2 crash/panic/OOM) fails open so a crashed checker never drops valid mutants.
+      if (res.code !== 1 && res.code !== 2) {
+        this.log(`mutate: typecheck (${this.checker.name}) crashed on ${source} (exit ${res.code}); proceeding to test runner`);
+        return { valid: true, skipped: true, reason: 'checker-crash', code: res.code };
+      }
+      const codes = extractTsErrorCodes(res.stdout, res.stderr);
+      if (codes.length === 0) {
+        this.log(`mutate: typecheck (${this.checker.name}) exited ${res.code} on ${source} without TS diagnostics; proceeding to test runner`);
+        return { valid: true, skipped: true, reason: 'no-ts-diagnostic', code: res.code };
+      }
+      if (codes.every((code) => LINT_ONLY_TS_CODES.has(code))) {
+        return { valid: true, checker: this.checker.name, reason: 'lint-only-diagnostics', durationMs: res.durationMs };
       }
       this.pruned++;
       if (this.metrics) this.metrics.typecheckInvalid = (this.metrics.typecheckInvalid ?? 0) + 1;
@@ -386,7 +478,9 @@ export class TypecheckFilter {
         diagnostic: firstDiagnostic(res.stdout, res.stderr),
       };
     } finally {
-      try { writeFileSync(target, original, 'utf8'); } catch { /* ignore cleanup error */ }
+      try {
+        if (validateScratchTarget(workReal, source).ok) writeFileSync(target, original, 'utf8');
+      } catch { /* ignore cleanup error */ }
     }
   }
 

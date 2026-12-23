@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -459,5 +459,130 @@ test('CLI --typecheck flag wires end-to-end and overrides cupel.json config with
   const prep = await filter.prepare();
   assert.equal(prep.enabled, false); // mock oj reads src/calc.ts which doesn't exist -> fails baseline cleanly
   assert.throws(() => readFileSync(marker), /ENOENT/, 'shell metacharacters must never be executed');
+});
+
+test('R2-11: lint-only TS6133/TS7027 diagnostics stay viable, relaxed flags fall back cleanly, and checker crashes fail open', { skip: SKIP_POSIX }, async (t) => {
+  const p = makeProject({
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: { noEmit: true, strict: true, noUnusedLocals: true, allowUnreachableCode: false },
+    }),
+    'src/strict.ts': 'export function f(x: number): number {\n  return x + 1;\n}\n',
+  });
+  t.after(p.cleanup);
+
+  // Mock oj that rejects relaxed CLI flags (forcing baseline fallback to base args) and simulates:
+  //  - LINT_ONLY -> emits TS6133 + TS7027 (must remain viable!)
+  //  - MIXED_ERR -> emits TS6133 + TS2322 (must be pruned!)
+  //  - CRASH_EXIT -> exits 101 (Rust panic, exit > 2 -> must fail open!)
+  //  - CRASH_STDERR -> exits 1 with stderr crash and no TSxxxx diagnostic (must fail open!)
+  const bins = makeNodeMockBinDir({
+    oj: `
+      const args = process.argv.slice(2);
+      if (args.includes('--version')) { console.log('oj 0.5.0'); process.exit(0); }
+      if (args.includes('--noUnusedLocals')) {
+        console.error('error: unexpected argument --noUnusedLocals');
+        process.exit(2);
+      }
+      const text = fs.readFileSync('src/strict.ts', 'utf8');
+      if (text.includes('LINT_ONLY')) {
+        console.log("src/strict.ts(1,19): error TS6133: 'x' is declared but its value is never read.");
+        console.log("src/strict.ts(2,3): error TS7027: Unreachable code detected.");
+        process.exit(2);
+      }
+      if (text.includes('MIXED_ERR')) {
+        console.log("src/strict.ts(1,19): error TS6133: 'x' is declared but its value is never read.");
+        console.log("src/strict.ts(2,3): error TS2322: Type 'string' is not assignable to type 'number'.");
+        process.exit(2);
+      }
+      if (text.includes('CRASH_EXIT')) {
+        console.error("thread 'main' panicked at tsrs/src/check.rs:42");
+        process.exit(101);
+      }
+      if (text.includes('CRASH_STDERR')) {
+        console.error('FATAL ERROR: heap out of memory');
+        process.exit(1);
+      }
+      process.exit(0);
+    `,
+  });
+  t.after(bins.cleanup);
+  const env = { ...process.env, PATH: `${bins.dir}${delimiter}${process.env.PATH ?? ''}` };
+
+  const logs = [];
+  const filter = new TypecheckFilter({ root: p.root, mode: 'oj', env, log: (m) => logs.push(m) });
+  t.after(() => filter.close());
+  const prep = await filter.prepare();
+  assert.equal(prep.enabled, true, 'fallback to base args succeeds when checker rejects relaxed flags');
+  assert.deepEqual(filter.activeArgs, ['typecheck', '--noEmit']);
+
+  // 1. Unused/unreachable lint-only errors remain viable (not pruned)
+  const lintOnly = await filter.checkMutant('src/strict.ts', 'export function f(x: number): number { return 0; // LINT_ONLY\n}\n');
+  assert.equal(lintOnly.valid, true);
+  assert.equal(lintOnly.reason, 'lint-only-diagnostics');
+  assert.equal(filter.pruned, 0);
+
+  // 2. Mixed lint + real type error IS pruned
+  const mixed = await filter.checkMutant('src/strict.ts', 'export function f(x: number): number { return ""; // MIXED_ERR\n}\n');
+  assert.equal(mixed.valid, false);
+  assert.equal(mixed.unviable, true);
+  assert.match(mixed.diagnostic, /TS2322/);
+  assert.equal(filter.pruned, 1);
+
+  // 3. Checker crash with exit > 2 fails open
+  const crashExit = await filter.checkMutant('src/strict.ts', 'export function f(x: number): number { return x; // CRASH_EXIT\n}\n');
+  assert.equal(crashExit.valid, true);
+  assert.equal(crashExit.skipped, true);
+  assert.equal(crashExit.reason, 'checker-crash');
+  assert.equal(filter.pruned, 1);
+
+  // 4. Checker exit 1 with stderr crash & zero TS diagnostics fails open
+  const crashStderr = await filter.checkMutant('src/strict.ts', 'export function f(x: number): number { return x; // CRASH_STDERR\n}\n');
+  assert.equal(crashStderr.valid, true);
+  assert.equal(crashStderr.skipped, true);
+  assert.equal(crashStderr.reason, 'no-ts-diagnostic');
+  assert.equal(filter.pruned, 1);
+});
+
+test('R2-12: symlink file and symlinked directory targets never allow writes outside scratch mirror', { skip: SKIP_POSIX }, async (t) => {
+  const outside = makeProject({ 'secret.ts': 'export const secret: number = 42;\n' });
+  t.after(outside.cleanup);
+
+  const p = makeProject({
+    'tsconfig.json': JSON.stringify({ compilerOptions: { noEmit: true } }),
+    'src/ok.ts': 'export const ok: number = 1;\n',
+  });
+  t.after(p.cleanup);
+
+  // Create both a direct file symlink and a directory symlink pointing outside the repo/scratch
+  symlinkSync(join(outside.root, 'secret.ts'), join(p.root, 'src/link.ts'));
+  symlinkSync(outside.root, join(p.root, 'src/linked-dir'));
+
+  const bins = makeNodeMockBinDir({
+    oj: `
+      const args = process.argv.slice(2);
+      if (args.includes('--version')) { console.log('oj 0.5.0'); process.exit(0); }
+      process.exit(0);
+    `,
+  });
+  t.after(bins.cleanup);
+  const env = { ...process.env, PATH: `${bins.dir}${delimiter}${process.env.PATH ?? ''}` };
+
+  const filter = new TypecheckFilter({ root: p.root, mode: 'oj', env });
+  t.after(() => filter.close());
+  const prep = await filter.prepare();
+  assert.equal(prep.enabled, true);
+
+  const directLink = await filter.checkMutant('src/link.ts', 'export const secret: number = 999;\n');
+  assert.equal(directLink.valid, true);
+  assert.equal(directLink.skipped, true);
+  assert.equal(directLink.reason, 'symlink-target-refused');
+
+  const dirLink = await filter.checkMutant('src/linked-dir/secret.ts', 'export const secret: number = 999;\n');
+  assert.equal(dirLink.valid, true);
+  assert.equal(dirLink.skipped, true);
+  assert.equal(dirLink.reason, 'symlink-escape-refused');
+
+  // External file outside .scratch must remain 100% untouched
+  assert.equal(readFileSync(join(outside.root, 'secret.ts'), 'utf8'), 'export const secret: number = 42;\n');
 });
 
